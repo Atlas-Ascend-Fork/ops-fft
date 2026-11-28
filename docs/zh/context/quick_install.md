@@ -18,6 +18,7 @@
    - make
 
    上述依赖包可通过项目根目录install\_deps.sh安装，命令如下，若遇到不支持系统，请参考该文件自行适配。
+
    ```bash
    bash install_deps.sh
    ```
