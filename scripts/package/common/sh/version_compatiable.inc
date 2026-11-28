@@ -93,9 +93,15 @@ _get_required_package_info() {
 
     _required_pkg_name="required_package_${_pkg_name}_version"
     _required_value="$(grep "^${_required_pkg_name}=" "${_version_info_path}" | cut -d= -f2-)"
-    # _required_value取得的值带有双引号，eval时不可以在外侧再添加双引号
-
-    eval "${_outvar}=${_required_value}"
+    # issue #456：原 eval "${_outvar}=${_required_value}" 经 eval 二次展开，
+    # _required_value 为 version.info 文件派生值，含 shell 元字符时构成命令注入面
+    # （同 #427/#430 eval 文件派生值模式）。改用去除外侧双引号后 read -r 赋值，
+    # 与本文件 :19/:24/:33/:43 既有 read -r 口径一致，移除 eval。
+    _required_value="${_required_value%\"}"
+    _required_value="${_required_value#\"}"
+    read -r "$_outvar" <<EOF
+${_required_value}
+EOF
 }
 
 # 检查版本与需求版本兼容性。
