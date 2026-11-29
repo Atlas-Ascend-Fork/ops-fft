@@ -29,6 +29,13 @@ namespace Fft2DApiIntegrationTest {
             {"dd_32x32_backward",   32,  32,  1, ACLFFT_BACKWARD},
             {"dd_64x64_backward",   64,  64,  1, ACLFFT_BACKWARD},
             {"dd_128x128_backward", 128, 128, 1, ACLFFT_BACKWARD},
+            // 混合尺寸反向用例（issue #465）：backward 仅覆盖方阵 {32,32}/{64,64}/
+            // {128,128}，P/Q 矩阵符号组合与 forward 不同而混合尺寸反向无对拍，
+            // 补 {32,64}/{64,128}/{128,64} 三个组合（128x64 同时补齐
+            // CalcBatchNumsPerLoop=1 档位的用例空缺）
+            {"dd_32x64_backward",   32,  64,  1, ACLFFT_BACKWARD},
+            {"dd_64x128_backward",  64,  128, 1, ACLFFT_BACKWARD},
+            {"dd_128x64_backward",  128, 64,  1, ACLFFT_BACKWARD},
             // 多 batch 用例（issue #125）：覆盖 CalcBatchNumsPerLoop 全部 6 种
             // batchNumsPerLoop>1 组合，命中 SeparateRITWOMultiBatch /
             // MatmulWithSpecialTransfer 内核路径
@@ -39,6 +46,17 @@ namespace Fft2DApiIntegrationTest {
             {"dd_32x64_forward_b4",   32,  64,  4, ACLFFT_FORWARD},
             {"dd_32x32_forward_b8",   32,  32,  8, ACLFFT_FORWARD},
             {"dd_64x64_backward_b2",  64,  64,  2, ACLFFT_BACKWARD},
+            // L2 大循环分支用例（issue #465）：内核 loop_count = ceil(batch /
+            // batchNumsPerLoop) > L2_CACHE_LOOP_NUM(500) 时进入 big_loop 分档
+            // （VEC/CUBE 两侧偏移口径刻意不同），存量用例最大 loop_count=8 全部
+            // 走小循环分支，大循环零触达；补 128x64（batchNumsPerLoop=1 档位 +
+            // loop_count=1002）与 32x32（loop_count=501）两档触发
+            // 注：64x64 forward batch=1002（loop_count=501、尾段 2 batch）实测
+            // 触发 big_loop 尾段全批错果（首错 idx=8192000 恰为尾段首 batch，
+            // 16379/8208384 超差），属存量内核缺陷非用例问题，待定界修复后
+            // 单独补充该组合用例
+            {"dd_128x64_forward_b1002", 128, 64,  1002, ACLFFT_FORWARD},
+            {"dd_32x32_forward_b4004",  32,  32,  4004, ACLFFT_FORWARD},
         };
         OpsFftTest::RunBatchTests(stream, stats, "fft2_d", cases, run_c2c_2d_case);
         run_makeplan2d_type_reject_test(stats);

@@ -32,6 +32,15 @@ configs = {
     "dd_32x64_forward_b4": {"atol": 1e-2, "rtol": 1e-3},
     "dd_32x32_forward_b8": {"atol": 1e-2, "rtol": 1e-3},
     "dd_64x64_backward_b2": {"atol": 1.0, "rtol": 1e-2},
+    # issue #465: mixed-size backward + L2 big-loop cases (loop_count > 500),
+    # tolerances follow the same-family conventions (forward 1e-2/1e-3,
+    # backward 1.0/1e-2). Keep this file ASCII-only: tests/host parses it
+    # with locale encoding and non-ASCII comments break the GBK locale runs
+    "dd_32x64_backward": {"atol": 1.0, "rtol": 1e-2},
+    "dd_64x128_backward": {"atol": 1.0, "rtol": 1e-2},
+    "dd_128x64_backward": {"atol": 1.0, "rtol": 1e-2},
+    "dd_128x64_forward_b1002": {"atol": 1e-2, "rtol": 1e-3},
+    "dd_32x32_forward_b4004": {"atol": 1e-2, "rtol": 1e-3},
 }
 
 curr_dir = os.path.dirname(os.path.realpath(__file__))
