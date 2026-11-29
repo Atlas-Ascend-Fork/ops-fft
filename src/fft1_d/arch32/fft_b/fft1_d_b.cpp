@@ -8,6 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <limits>
+
 #include "../../fft1_d.h"
 #include "fft_common_core.h"
 #include "fft_radix2_host_common.h"
@@ -109,6 +111,13 @@ static aclError ValidateFft1BParams(const float *x, const float *y, int32_t norm
     // 原 needCoreNum==0 兜底掩盖了该非法输入
     if (batches == 0) {
         std::cerr << "[ops-fft] aclfftFft1DB: batches=0 is not supported" << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    // batch 上界校验（issue #462，对齐 fft_n issue #119 口径）：API 签名为 uint32_t，
+    // batches > INT32_MAX 时 kernel 按 int32 读取 tiling.batchSize 结果为负、全部
+    // 计算循环跳过，D2H 回拷未初始化输出仍返回成功
+    if (batches > static_cast<uint32_t>(std::numeric_limits<int32_t>::max())) {
+        std::cerr << "[ops-fft] aclfftFft1DB: batches=" << batches << " exceeds INT32_MAX" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     return ACL_SUCCESS;

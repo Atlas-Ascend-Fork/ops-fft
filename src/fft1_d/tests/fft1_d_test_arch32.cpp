@@ -143,6 +143,9 @@ namespace Fft1DApiIntegrationTest {
         if (aclfftFft1DN(&dummy, &dummy, 32768, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftRfft1DDft(&dummy, &dummy, 256, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftFft1DDft(&dummy, &dummy, 256, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        //    fft_b 补齐（issue #462，对齐 #119 口径）：kernel 按 int32 读
+        //    tiling.batchSize，超界读负值后全循环跳过、假成功返回
+        if (aclfftFft1DB(&dummy, &dummy, 512, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         // 5) isForward 非法值拒绝（issue #147/#167/#168/#169）
         if (aclfftFft1DDft(&dummy, &dummy, 256, 0, 1, 2, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftIrfft1DDft(&dummy, &dummy, 256, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;

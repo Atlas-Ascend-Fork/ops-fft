@@ -786,8 +786,12 @@ __aicore__ __inline__ void step_reduce(__gm__ float *__restrict__ gm_input, __gm
     }
 
     // 计算每个核要处理的batch数量
-    int32_t batch_id = batch_id_begin;
-    int32_t batch_end = N >= FFT_B_MERGE_N_BASE ? min(batch_id_end, batch_id + batch_size) : batch_id_end;
+    // batch_id 提升为 int64（issue #462，对齐 fft_n 大 batch 偏移溢出修复 !86 口径）：
+    // N 最大 16384 时 batch_id*N*2 在 batch > 2^30/N 即超 int32 回绕，GM 偏移交叠
+    // 导致越界读写；batch 维偏移相关乘法按 int64 计算
+    int64_t batch_id = batch_id_begin;
+    int32_t batch_end =
+        N >= FFT_B_MERGE_N_BASE ? min(batch_id_end, static_cast<int32_t>(batch_id + batch_size)) : batch_id_end;
     int32_t batch_num =
         N >= FFT_B_MERGE_N_BASE ? 1 : min(max_repeat_count * 64 / N, min(N0 / N_radix, batch_size));  // 一次迭代处理的batch数量
 
@@ -799,7 +803,8 @@ __aicore__ __inline__ void step_reduce(__gm__ float *__restrict__ gm_input, __gm
     SET_FLAG(MTE3, MTE2, EVENT_ID1);
 
     for (; batch_id < batch_end; batch_id += batch_num) {  // 一个核处理batch_num_sum个batch，一次处理batch_num个batch
-        int32_t batch_actual = ((batch_id + batch_num) >= batch_end) ? (batch_end - batch_id) : batch_num;
+        int32_t batch_actual =
+            ((batch_id + batch_num) >= batch_end) ? static_cast<int32_t>(batch_end - batch_id) : batch_num;
         int32_t all_repeats = batch_actual * N / 64;
         int32_t repeat = N >= FFT_B_MERGE_N_BASE ? 192 : batch_num * N / 64;
         int32_t loop = (all_repeats + max_repeat_count - 1) / max_repeat_count;
@@ -968,7 +973,9 @@ __aicore__ __inline__ void SeparateRIwithRadix2(__gm__ float *__restrict__ gm_in
     int32_t aiv_id = AscendC::GetSubBlockIdx();
 
     // 计算每个核要处理的batch数量
-    int32_t batch_id = batch_id_begin;
+    // batch_id 提升为 int64（issue #462，对齐 fft_n 大 batch 偏移溢出修复 !86 口径）：
+    // batch 维 GM 偏移乘法按 int64 计算，避免 batch*n 超 2^30 后回绕
+    int64_t batch_id = batch_id_begin;
     int32_t batch_end = batch_id_end;
 
     // load t_matrix
@@ -998,12 +1005,13 @@ __aicore__ __inline__ void SeparateRIwithRadix2(__gm__ float *__restrict__ gm_in
 
             int32_t fft_batch_actual = 2;
 
-            int32_t offset_input1 =
+            // batch 维偏移 int64（issue #462）：batch_id*2*inputN 超 int32 会回绕
+            int64_t offset_input1 =
                 batch_id * 2 * inputN + n_idx * N0 * 2 + aiv_id * N / 2 * 2;  // AIV 0 负责前一半， AIV 1负责后一半
             int32_t offset_input2 = inputN + aiv_id * N / 2 + n_idx * N0;  // inputN表示只读入后一半
-            int32_t offset_output_R = batch_id * 2 * inputN + n_idx * N0 * fft_batch_actual +
+            int64_t offset_output_R = batch_id * 2 * inputN + n_idx * N0 * fft_batch_actual +
                                       aiv_id * fft_batch_actual * N / 2;  // batch_actual为1时 2048
-            int32_t offset_output_I = batch_id * 2 * inputN + n_idx * N0 * fft_batch_actual +
+            int64_t offset_output_I = batch_id * 2 * inputN + n_idx * N0 * fft_batch_actual +
                                       aiv_id * fft_batch_actual * N / 2 + fft_batch_actual * inputN / 2;
 
             WAIT_FLAG(MTE3, MTE2, event_id);
@@ -1225,7 +1233,9 @@ __aicore__ __inline__ void SeparateRIwithRadix4(__gm__ float *__restrict__ gm_in
     int32_t aiv_id = AscendC::GetSubBlockIdx();
 
     // 计算每个核要处理的batch数量
-    int32_t batch_id = batch_id_begin;
+    // batch_id 提升为 int64（issue #462，对齐 fft_n 大 batch 偏移溢出修复 !86 口径）：
+    // batch 维 GM 偏移乘法按 int64 计算，避免 batch*n 超 2^30 后回绕
+    int64_t batch_id = batch_id_begin;
     int32_t batch_end = batch_id_end;
 
     SET_FLAG(MTE3, MTE2, EVENT_ID0);
@@ -1243,11 +1253,12 @@ __aicore__ __inline__ void SeparateRIwithRadix4(__gm__ float *__restrict__ gm_in
 
             int32_t fft_batch_actual = 1;
 
-            int32_t offset_input1 =
+            // batch 维偏移 int64（issue #462）：batch_id*2*inputN 超 int32 会回绕
+            int64_t offset_input1 =
                 batch_id * 2 * inputN + n_idx * N0 * 2 + aiv_id * N / 2 * 2;  // AIV 0 负责前一半， AIV 1负责后一半
             int32_t offset_input2 = inputN + aiv_id * N / 2 + n_idx * N0;  // inputN表示只读入后一半
-            int32_t offset_output_R = batch_id * 2 * inputN + n_idx * N0 + aiv_id * N / 2;  // batch_actual为1时 2048
-            int32_t offset_output_I = batch_id * 2 * inputN + n_idx * N0 * fft_batch_actual +
+            int64_t offset_output_R = batch_id * 2 * inputN + n_idx * N0 + aiv_id * N / 2;  // batch_actual为1时 2048
+            int64_t offset_output_I = batch_id * 2 * inputN + n_idx * N0 * fft_batch_actual +
                                       aiv_id * fft_batch_actual * N / 2 + fft_batch_actual * inputN / 2;
 
             WAIT_FLAG(MTE3, MTE2, event_id);
@@ -1759,8 +1770,10 @@ __aicore__ __inline__ void step_complex_mul_0_1(__gm__ float *__restrict__ input
 
     int32_t N_radix = col;
 
-    int32_t batch_id = batch_id_begin;
-    int32_t batch_end = min(batch_id_end, batch_id + batch_size);
+    // batch_id 提升为 int64（issue #462，对齐 fft_n 大 batch 偏移溢出修复 !86 口径）：
+    // batch_id*fftN*2 超 int32 会回绕，batch 维 GM 偏移乘法按 int64 计算
+    int64_t batch_id = batch_id_begin;
+    int32_t batch_end = min(batch_id_end, static_cast<int32_t>(batch_id + batch_size));
 
     int32_t batch_num = fftN >= FFT_B_MERGE_N_BASE ? 1 : min(192 * 64 / fftN, min(N0 / N_radix, batch_size));
     int32_t fft_batch_actual = fftN >= FFT_B_MERGE_N_BASE ? 2 : 1;
@@ -1791,7 +1804,8 @@ __aicore__ __inline__ void step_complex_mul_0_1(__gm__ float *__restrict__ input
     SET_FLAG(MTE3, V, EVENT_ID1);
 
     for (; batch_id < batch_end; batch_id += batch_num) {
-        int32_t batch_actual = ((batch_id + batch_num) >= batch_end) ? (batch_end - batch_id) : batch_num;
+        int32_t batch_actual =
+            ((batch_id + batch_num) >= batch_end) ? static_cast<int32_t>(batch_end - batch_id) : batch_num;
         batch_actual = batch_actual * fft_batch_actual;
         for (int32_t fft_batch_id = 0; fft_batch_id < fft_batch_size; ++fft_batch_id) {
             for (int32_t m_idx = 0; m_idx < m_loop; ++m_idx) {
@@ -2067,8 +2081,10 @@ __aicore__ __inline__ void step_2iter_count_gather_real_imag(__gm__ float *__res
 
     int32_t N_radix = col;
 
-    int32_t batch_id = batch_id_begin;
-    int32_t batch_end = min(batch_id_end, batch_id + batch_size);
+    // batch_id 提升为 int64（issue #462，对齐 fft_n 大 batch 偏移溢出修复 !86 口径）：
+    // batch_id*fftN*2 超 int32 会回绕，batch 维 GM 偏移乘法按 int64 计算
+    int64_t batch_id = batch_id_begin;
+    int32_t batch_end = min(batch_id_end, static_cast<int32_t>(batch_id + batch_size));
     int32_t batch_num = fftN >= FFT_B_MERGE_N_BASE ? 1 : min(192 * 64 / fftN, N0 / N_radix);
     int32_t fft_batch_actual = fftN >= FFT_B_MERGE_N_BASE ? FFT_B_BATCH_GROUP_BASE / (fftN / FFT_B_MERGE_N_BASE) : 1;
 
@@ -2079,7 +2095,8 @@ __aicore__ __inline__ void step_2iter_count_gather_real_imag(__gm__ float *__res
     SET_FLAG(MTE3, V, EVENT_ID1);
 
     for (; batch_id < batch_end; batch_id += batch_num) {
-        int32_t batch_actual = ((batch_id + batch_num) >= batch_end) ? (batch_end - batch_id) : batch_num;
+        int32_t batch_actual =
+            ((batch_id + batch_num) >= batch_end) ? static_cast<int32_t>(batch_end - batch_id) : batch_num;
         batch_actual = batch_actual * fft_batch_actual;
         for (int64_t fft_batch_id = 0; fft_batch_id < fft_batch_size; ++fft_batch_id) {
             for (int64_t m_idx = 0; m_idx < m_loop; ++m_idx) {
