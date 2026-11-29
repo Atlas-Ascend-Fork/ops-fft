@@ -140,6 +140,10 @@ namespace Rfft1DApiIntegrationTest {
         if (aclfftRfft1DR2CFft2(&dummy, &dummy, 4194304, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftRfft1DR2CFft2(&dummy, &dummy, 16, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftRfft1DR2CFft2(&dummy, &dummy, 128, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        // 10) 幂次路径 n 上界拒绝（issue #464）：文档承诺域 2 <= nx <= 2^29，batch=1、
+        //    n=2^30 满足 batch*(n+2) <= 2^31 却超文档域直达 Fft5 内核，入口显式拒绝
+        //    （n=2^30 守卫先行返回，不触达设备分配，dummy 指针安全）
+        if (aclfftRfft1DR2CFft5(&dummy, &dummy, (1u << 30), 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (all_ok) {
             TEST_CASE_PASS_DETAIL(stats, "entry_reject_regression",
                                   "all rfft1_d reject paths return the documented error codes");

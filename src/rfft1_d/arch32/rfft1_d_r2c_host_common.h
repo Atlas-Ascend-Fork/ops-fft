@@ -333,6 +333,14 @@ inline aclError ValidateR2CPowerOfTwoEntry(const char *entryName, int64_t n, uin
         std::cerr << "[ops-fft] " << entryName << ": n=" << n << " is not a power of two" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
+    // n 上界校验（issue #464）：文档 FFT_1D.md R2C 幂次路径承诺域为 2 <= nx <= 2^29，
+    // batch=1 时 n=2^30 满足 batch*(n+2) <= 2^31 却超文档域直达 Fft5 内核
+    // （twiddle 约 672MB、work 约 2GB，行为未定义且未测），显式拒绝
+    if (n > (1LL << 29)) {
+        std::cerr << "[ops-fft] " << entryName << ": n=" << n
+                  << " exceeds documented R2C power-of-two domain [2, 2^29]" << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
     if (static_cast<uint64_t>(batches) * (static_cast<uint64_t>(n) + 2) > (1ULL << 31)) {
         std::cerr << "[ops-fft] " << entryName << ": batch*(n+2)="
                   << static_cast<uint64_t>(batches) * (static_cast<uint64_t>(n) + 2)
