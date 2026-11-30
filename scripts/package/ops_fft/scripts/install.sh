@@ -123,7 +123,12 @@ get_package_version() {
           return
       fi
   fi
-  eval "${var_name}=\"9.0.0\""
+  # issue #414：version.cmake 声明包版本唯一来源为 OPS_FFT_PROJECT_VERSION，此处不再
+  # 静默兜底硬编码 9.0.0 构成第二版本来源；version.info 缺失或无 Version 键属安装包
+  # 损坏，显式报错退出（调用方在 init_env 已按 install/upgrade 门控，卸载不进入本函数）
+  logandprint "[ERROR]: ERR_NO:${FILE_NOT_EXIST};ERR_DES:version.info (${version_file}) missing or has no ${KEY_RUNPKG_VERSION} entry, cannot determine package version."
+  exitlog
+  exit 1
 }
 
 get_installed_info() {
@@ -206,8 +211,10 @@ check_install_path() {
       if [ "$(id -u)" -eq 0 ]; then
           TARGET_INSTALL_PATH="/root${temp_path_value}"
       else
-          local home_path=$(eval echo "${HOME}")
-          home_path=$(echo "${home_path}%/")
+          # issue #425：${HOME%/} 去除尾部斜杠即可；原 eval 二次展开 $HOME 存在命令注入
+          # 风险，且 echo "${home_path}%/" 是字面追加 %/ 而非去尾斜杠，HOME 以 / 结尾时
+          # 会拼出 /home/alice/%//Ascend 类损坏路径
+          local home_path="${HOME%/}"
           TARGET_INSTALL_PATH="${home_path}${temp_path_value}"
       fi
   fi
@@ -351,12 +358,16 @@ init_env() {
   logandprint "[INFO]: OperationLogFile path: ${_INSTALL_LOG_FILE}."
   logandprint "[INFO]: Input params: $CMD_LIST"
 
-  get_package_version "RUN_PKG_VERSION" "$VERSION_INFO_FILE"
-  local installed_version=$(get_installed_info "${KEY_INSTALLED_VERSION}")
-  if [ "${installed_version}" = "" ]; then
-      logandprint "[INFO]: Version of installing ops_fft module is ${RUN_PKG_VERSION}."
-  else
-      logandprint "[INFO]: Existed ops_fft module version is ${installed_version}, the new version is ${RUN_PKG_VERSION}."
+  # issue #414：版本强校验仅适用于安装/升级路径；卸载（含被卸载的损坏安装）不依赖
+  # RUN_PKG_VERSION，version.info 缺失时不得阻断卸载-重装自愈流程（!269 检视意见）
+  if [ "${IS_INSTALL}" = "y" ] || [ "${IS_UPGRADE}" = "y" ]; then
+      get_package_version "RUN_PKG_VERSION" "$VERSION_INFO_FILE"
+      local installed_version=$(get_installed_info "${KEY_INSTALLED_VERSION}")
+      if [ "${installed_version}" = "" ]; then
+          logandprint "[INFO]: Version of installing ops_fft module is ${RUN_PKG_VERSION}."
+      else
+          logandprint "[INFO]: Existed ops_fft module version is ${installed_version}, the new version is ${RUN_PKG_VERSION}."
+      fi
   fi
 }
 
