@@ -27,28 +27,27 @@ check_path_pre() {
     logandprint "[WARNING]: please input correct path"
     exit 1
   fi
-  local arr=$(echo "${in_checkpath_1}" | awk '{split($0,arr," ");for(i in arr) print arr[i]}')
-  local index=0
-  local id
-  for i in ${arr}; do
-    id=$((${id:=-1} + 1))
-    eval "arr_${id}=\$i"
-    index=$(expr "$index" + 1)
+  # issue #430：改用标准 bash 数组替代 eval 动态变量构造（eval echo "\$arr_$i" 双层
+  # 展开对输入路径中的 shell 元字符存在命令注入风险），并顺带消除 seq 0 ${len} 多出
+  # 一次的越界迭代（末次访问未定义的 arr_${len}，经 select_last_dir_component 缺省串
+  # 向结果集混入伪路径）
+  local -a arr_items=()
+  local item
+  for item in ${in_checkpath_1}; do
+    arr_items+=("${item}")
   done
-  local len="${index}"
-  local b=0
+  local -a checked_items=()
   local ret
-  for i in $(seq 0 "${len}"); do
-    select_last_dir_component "$(eval echo "\$arr_$i")"
+  for item in "${arr_items[@]}"; do
+    select_last_dir_component "${item}"
     ret="$last_component"
     if [ "${ret}" != "" ]; then
-      eval "checked_path_temp_${b}=\$(eval echo \"\$arr_$i\")"
-      b=$(expr "$b" + 1)
+      checked_items+=("${item}")
     fi
   done
   local check_all_path=""
-  for i in $(seq 0 "${len}"); do
-    check_all_path="$(eval echo "\$checked_path_temp_$i") ${check_all_path}"
+  for item in "${checked_items[@]}"; do
+    check_all_path="${item} ${check_all_path}"
   done
   checked_path="${check_all_path}"
   return

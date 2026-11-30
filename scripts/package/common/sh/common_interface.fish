@@ -19,7 +19,10 @@ function mk_custom_path
         if test -z $_custom_path
             continue
         end
-        set -l _custom_path (eval echo "$_custom_path")
+        # issue #427：不使用 eval 展开配置路径（配置项含 shell 元字符时会执行任意命令），
+        # 仅安全展开前导 ~ / ~/，与 common_interface.sh 口径一致（!272 检视意见）
+        set _custom_path (string replace -r '^~$' "$HOME" -- "$_custom_path")
+        set _custom_path (string replace -r '^~/' "$HOME/" -- "$_custom_path")
         if not test -d $_custom_path
             mkdir -p "$_custom_path"
             if not test $status -eq 0

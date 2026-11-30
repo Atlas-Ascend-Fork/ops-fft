@@ -20,7 +20,12 @@ mk_custom_path() {
         if [ -z "$_custom_path" ]; then
             continue
         fi
-        eval "_custom_path=$_custom_path"
+        # issue #427：不使用 eval 展开配置路径（配置项含 shell 元字符时会执行任意命令），
+        # 仅安全展开前导 ~ / ~/
+        case "$_custom_path" in
+            "~") _custom_path="$HOME" ;;
+            "~/"*) _custom_path="$HOME/${_custom_path#"~/"}" ;;
+        esac
         if [ ! -d "$_custom_path" ]; then
             mkdir -p "$_custom_path"
             if [ $? -ne 0 ]; then
@@ -29,7 +34,7 @@ mk_custom_path() {
                 return 1
             fi
         fi
-    done < $_custom_path_file
+    done < "$_custom_path_file"
     return 0
 }
 
@@ -46,7 +51,7 @@ py_version_check(){
                     return 0
                 fi
             done
-            
+
             echo "[Common] [$cur_date] [WARNING]: $python_version is not in Python3.7.x, Python3.8.x, Python3.9.x, Python3.10.x, Python3.11.x."
             return 1
         else
@@ -58,4 +63,3 @@ py_version_check(){
         return 1
     fi
 }
-

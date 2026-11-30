@@ -21,7 +21,18 @@ switch ( "$func_name" )
             if ( "$custom_path" == "" ) then
                 continue
             endif
-            set custom_path = "` eval echo $custom_path `"
+            # issue #427：不使用 eval 展开配置路径（配置项含 shell 元字符时会执行任意命令），
+            # 仅安全展开前导 ~ / ~/，与 common_interface.sh 口径一致（!272 检视意见）
+            switch ( "$custom_path" )
+                case "~":
+                    set custom_path = "$HOME"
+                    breaksw
+                case "~/*":
+                    set custom_path = "$HOME`echo '$custom_path' | cut -c3-`"
+                    breaksw
+                default:
+                    breaksw
+            endsw
             if ( ! -d "$custom_path" ) then
                 mkdir -p "$custom_path"
                 if ( $status != 0 ) then

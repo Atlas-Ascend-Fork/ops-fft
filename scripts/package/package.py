@@ -45,10 +45,12 @@ from common.py.utils.comm_log import CommLog
 
 def get_comments(package_name: PackageName) -> str:
     """获取run包注释。"""
-    comments = '_'.join(
+    # issue #431：注释返回原始值，不在此处手工包裹成对双引号——转义统一由
+    # packer.compose_makeself_command 的 shlex.quote 完成，避免上游预加引号
+    # 被 shlex.quote 二次转义后改变 makeself 实际收到的参数取值（!272 检视意见）
+    return '_'.join(
         [package_name.chip_name.upper(), package_name.func_name.upper(), 'RUN_PACKAGE']
     )
-    return f'"{comments}"'
 
 
 def get_compress_cmd(delivery_dir: str,

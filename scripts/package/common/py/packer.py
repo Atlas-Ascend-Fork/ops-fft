@@ -125,33 +125,39 @@ def compose_makeself_command(params: MakeselfPkgParams) -> str:
 
     def get_cleanup_commands() -> List[str]:
         if params.cleanup:
-            return ['--cleanup', params.cleanup]
+            return ['--cleanup', shlex.quote(params.cleanup)]
         return []
     independent_pkg = params.independent_pkg
     compress_tool = get_compress_tool()
     tar_format = get_compress_format()
+    # issue #431：变量参数经 shlex.quote 转义后再拼接——source_target/package_name/
+    # comments 等含空格或 shell 元字符时不再被 shell 拆分或注入（comments 上游现为
+    # 原始值，本处为唯一转义边界，!272 检视意见）；'TMPDIR=$PWD' 保留为
+    # 前导环境变量赋值（issue #207）；compress_tool 为空时跳过，避免转义产生空参数 ''
+    compress_args = [shlex.quote(compress_tool)] if compress_tool else []
     if independent_pkg:
         commands = chain(
         [
             # TMPDIR 用大写 PWD（issue #207）：小写 pwd 非标准变量，shell 展开恒为空，
             # makeself 对空 TMPDIR 回退 /tmp，"以当前目录作临时目录"的意图被静默丢弃
-            'TMPDIR=$PWD', params.makeself_tool, "--header", params.makeself_header,
-            "--help-header", params.help_info, compress_tool, '--complevel', '4',
-            '--nomd5', '--sha256', '--nooverwrite', '--chown', '--tar-format', tar_format,
+            'TMPDIR=$PWD', shlex.quote(params.makeself_tool), "--header", shlex.quote(params.makeself_header),
+            "--help-header", shlex.quote(params.help_info), *compress_args, '--complevel', '4',
+            '--nomd5', '--sha256', '--nooverwrite', '--chown', '--tar-format', shlex.quote(tar_format),
             '--tar-extra', '--numeric-owner', '--tar-quietly'
         ],
         get_cleanup_commands(),
-        [params.source_target, params.package_name, params.comments, params.install_script]
+        [shlex.quote(params.source_target), shlex.quote(params.package_name),
+         shlex.quote(params.comments), shlex.quote(params.install_script)]
         )
     else:
         commands = chain(
         [
-            compress_tool, '--complevel', '4',
-            '--nomd5', '--sha256', '--nooverwrite', '--chown', '--tar-format', tar_format,
+            *compress_args, '--complevel', '4',
+            '--nomd5', '--sha256', '--nooverwrite', '--chown', '--tar-format', shlex.quote(tar_format),
             '--tar-extra', '--numeric-owner', '--tar-quietly'
         ],
         get_cleanup_commands(),
-        [params.package_name, params.comments]
+        [shlex.quote(params.package_name), shlex.quote(params.comments)]
        )
 
     command = ' '.join(commands)
