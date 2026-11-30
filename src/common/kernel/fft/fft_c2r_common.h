@@ -101,7 +101,8 @@ __aicore__ __inline__ void common_fft_c2r_mix_cube_by_batch(
             batch_actual,
             tiling_data.fftN,
             tiling_data.radixListLen,
-            tiling_data.isInverse,
+            // 方向形参名义域为 ±1（issue #463）：isInverse(0/1) 显式转换
+            tiling_data.isInverse ? ASCENDFFT_INVERSE : ASCENDFFT_FORWARD,
             max_floats
         );
     }
@@ -217,7 +218,8 @@ __aicore__ __inline__ void common_fft_c2r_mix_vector_by_batch(
             batch_actual,
             tiling_data.fftN,
             tiling_data.radixListLen,
-            tiling_data.isInverse,
+            // 方向形参名义域为 ±1（issue #463）：isInverse(0/1) 显式转换
+            tiling_data.isInverse ? ASCENDFFT_INVERSE : ASCENDFFT_FORWARD,
             odd
         );
 
@@ -333,7 +335,8 @@ __aicore__ __inline__ void common_fft_c2r_mix_even_vector_by_batch(
             batch_actual,
             tiling_data.fftN,
             tiling_data.radixListLen,
-            tiling_data.isInverse,
+            // 方向形参名义域为 ±1（issue #463）：isInverse(0/1) 显式转换
+            tiling_data.isInverse ? ASCENDFFT_INVERSE : ASCENDFFT_FORWARD,
             max_floats
         );
 

@@ -39,7 +39,9 @@ common_fft_mix_vector(__gm__ uint8_t *__restrict__ ffts_addr, __gm__ float *__re
     stock_fft_mix_aiv<is_vec_vtranspose_load, aiv_split_way>(
         gm_input, gm_dft_matrix_array, gm_tw_matrix_array, gm_workspace_input, gm_workspace_output, gm_workspace_sync,
         gm_radix_list, gm_output, gm_auxil, tiling_data.batchSize, tiling_data.fftN, tiling_data.radixListLen,
-        tiling_data.isInverse);
+        // 方向形参名义域为 ±1 枚举（issue #463）：tiling 的 isInverse 为 0/1，
+        // 直传时 forward 判定依赖 0!=1 巧合，此处显式转换到 ±1 域
+        tiling_data.isInverse ? ASCENDFFT_INVERSE : ASCENDFFT_FORWARD);
 }
 
 #endif
