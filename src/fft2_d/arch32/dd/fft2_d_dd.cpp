@@ -100,7 +100,14 @@ extern "C" aclError aclfftFft2DDd(float *x, float *y, uint32_t fftX, uint32_t ff
                   << ", fftY=" << fftY << ")" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
+    // 平台管理器实例判空（issue #469，与 #468 同口径）：GetInstance() 在平台信息
+    // 初始化失败时返回 nullptr，未判空即解引用取 AIC 核数导致进程崩溃；实例为空
+    // 时返回内部错误码，coreNum == 0 的既有兜底保持不变
     auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    if (ascendcPlatform == nullptr) {
+        std::cerr << "[ops-fft] aclfftFft2DDd: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
     uint32_t coreNum = ascendcPlatform->GetCoreNumAic();
     if (coreNum == 0) {
         coreNum = 1;

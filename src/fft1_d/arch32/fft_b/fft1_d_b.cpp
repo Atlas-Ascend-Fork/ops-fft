@@ -208,7 +208,15 @@ static void FillFft1BTiling(Fft1DBTilingData &tilingData, uint32_t n, uint32_t b
 extern "C" aclError aclfftFft1DB(float *x, float *y, uint32_t n, int32_t norm,
                                   uint32_t batches, int isForward, void *stream) {
     CHECK_ACL(ValidateFft1BParams(x, y, norm, isForward, batches));
+    // 平台管理器实例判空（issue #468）：GetInstance() 在平台信息初始化失败时返回
+    // nullptr（platform_ascendc.h PlatformAscendCManagerInit 失败路径），未判空即
+    // 解引用取 AIC 核数导致进程崩溃；实例为空时返回内部错误码，
+    // coreNum == 0 的既有兜底保持不变
     auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    if (ascendcPlatform == nullptr) {
+        std::cerr << "[ops-fft] aclfftFft1DB: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
     uint32_t coreNum = ascendcPlatform->GetCoreNumAic();
     if (coreNum == 0) {
         coreNum = 1;

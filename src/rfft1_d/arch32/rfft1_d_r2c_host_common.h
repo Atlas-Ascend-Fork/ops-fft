@@ -47,7 +47,14 @@ constexpr int TILE_LENGTH = 4096;
 
 inline uint32_t GetCoreNum()
 {
+    // 平台管理器实例判空（issue #470，与 #468 同口径）：GetInstance() 在平台信息
+    // 初始化失败时返回 nullptr，解引用取 AIC 核数导致进程崩溃；实例为空时返回 0
+    // 作为哨兵值，由调用方统一判 0 返回 ACL_ERROR_INTERNAL_ERROR（既有
+    // coreNum == 0 降级语义不变）
     auto platform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    if (platform == nullptr) {
+        return 0;
+    }
     uint32_t coreNum = platform->GetCoreNumAic();
     return coreNum == 0 ? 1 : coreNum;
 }
@@ -356,7 +363,13 @@ inline aclError RunFft3(float *x, float *y, uint32_t n,
 {
     int n1 = 0, n2 = 0, n3 = 0;
     if (!GetFft3Factors(n, n1, n2, n3)) return ACL_ERROR_INVALID_PARAM;
+    // 平台管理器实例判空（issue #470）：实例为空时 GetCoreNum 返回 0，此处统一判 0
+    // 返回内部错误码，避免核数哨兵值继续下发 tiling 与核启动（fft3_1/fft3_2 共用）
     uint32_t coreNum = GetCoreNum();
+    if (coreNum == 0) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft3: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
     int64_t fftN = static_cast<int64_t>(n);
     int64_t halfN = fftN / 2;
     size_t inputSize = batches * fftN * sizeof(float);

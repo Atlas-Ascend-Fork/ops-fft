@@ -102,7 +102,13 @@ extern "C" aclError aclfftRfft1DR2CFft2(float *x, float *y, uint32_t n,
                   << " is not supported (fft2 path supports 128 < n <= 16384)" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
+    // 平台管理器实例判空（issue #470）：实例为空时 GetCoreNum 返回 0，统一判 0
+    // 返回内部错误码，避免核数哨兵值继续下发 tiling 与核启动
     uint32_t coreNum = RfftHost::GetCoreNum();
+    if (coreNum == 0) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft2: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 
     int64_t fftN = static_cast<int64_t>(n);
     int n1 = 0;

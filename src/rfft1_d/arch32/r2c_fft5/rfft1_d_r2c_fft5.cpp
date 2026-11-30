@@ -170,7 +170,13 @@ extern "C" aclError aclfftRfft1DR2CFft5(float *x, float *y, uint32_t n,
     CHECK_ACL(RfftHost::ValidateR2CPowerOfTwoEntry("aclfftRfft1DR2CFft5", n, batches, isForward));
     int halfN = 0, n1 = 0, n2 = 0, n3 = 0, n4 = 0, n5 = 0;
     if (!GetFft5Factors(n, halfN, n1, n2, n3, n4, n5)) return ACL_ERROR_INVALID_PARAM;
+    // 平台管理器实例判空（issue #470）：实例为空时 GetCoreNum 返回 0，统一判 0
+    // 返回内部错误码，避免核数哨兵值继续下发 tiling 与核启动
     uint32_t coreNum = RfftHost::GetCoreNum();
+    if (coreNum == 0) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft5: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 
     int64_t fftN = static_cast<int64_t>(n);
 
