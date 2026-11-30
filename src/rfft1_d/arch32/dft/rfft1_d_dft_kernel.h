@@ -28,59 +28,6 @@ constexpr int32_t C0_SIZE = 32 / sizeof(float);
 constexpr int32_t CUBE_MATRIX_SIZE = BLOCK_SIZE * C0_SIZE;
 constexpr int64_t L1_PINGPONG_BUFFER_LEN = 256 * 1024 / sizeof(float);
 
-__aicore__ __inline__ void load_matrix_zZ(
-    AscendC::LocalTensor<float> dst,
-    AscendC::GlobalTensor<float> src,
-    int32_t R, int32_t C, int32_t valid_row, int32_t valid_col, int32_t stride
-) {
-    constexpr int32_t R0 = 16;
-    constexpr int32_t C0 = 32 / sizeof(float);
-    constexpr int STRIDE_LIMIT = 65536;
-
-    int64_t srcNdStride = R0 * stride;
-    int64_t srcNStride = stride;
-    if (srcNdStride < STRIDE_LIMIT) {
-        int32_t ndNum = valid_row / R0;
-        int32_t remains = valid_row % R0;
-        if (ndNum > 0) {
-            AscendC::DataCopy(
-                dst, src,
-                AscendC::Nd2NzParams(ndNum, R0, valid_col, R0 * stride, srcNStride, R0, 1, R0 * C)
-            );
-        }
-        if (remains > 0) {
-            AscendC::DataCopy(
-                dst[ndNum * R0 * C], src[ndNum * R0 * stride],
-                AscendC::Nd2NzParams(1, remains, valid_col, 0, srcNStride, R0, 1, 0)
-            );
-        }
-    } else if (srcNStride < STRIDE_LIMIT) {
-        int32_t ndNum = valid_row / R0;
-        int32_t remains = valid_row % R0;
-        for (int32_t i = 0; i < ndNum; i++) {
-            AscendC::DataCopy(
-                dst[i * R0 * C], src[i * R0 * stride],
-                AscendC::Nd2NzParams(1, R0, valid_col, 0, srcNStride, R0, 1, 0)
-            );
-        }
-        if (remains > 0) {
-            AscendC::DataCopy(
-                dst[ndNum * R0 * C], src[ndNum * R0 * stride],
-                AscendC::Nd2NzParams(1, remains, valid_col, 0, srcNStride, R0, 1, 0)
-            );
-        }
-    } else {
-        for (int32_t i = 0; i < valid_row; i++) {
-            int32_t idxR0 = i / R0;
-            int32_t idxInR0 = i % R0;
-            AscendC::DataCopy(
-                dst[idxR0 * R0 * C + idxInR0 * C0], src[i * stride],
-                AscendC::Nd2NzParams(1, 1, valid_col, 0, 0, R0, 0, 0)
-            );
-        }
-    }
-}
-
 extern "C" __global__ __aicore__ void dft_r2c(
     __gm__ float * __restrict__ gm_a,
     __gm__ float * __restrict__ gm_b,

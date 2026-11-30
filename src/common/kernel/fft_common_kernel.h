@@ -17,6 +17,12 @@
 #include "simd.h"
 #include "mem.h"
 #include "utils.h"
+// Nd2Nz uint16 索引上限单一命名（issue #466）：常量定义收敛至 fft/fft_stride_limit.h，
+// 与 kernel_utils.h 共用同一份 UINT16_STRIDE_LIMIT（原 FFT_UINT16_STRIDE_LIMIT 双名删除；
+// 不直接包含 kernel_utils.h 是因其与本头文件使用方存在同名全局常量，互相包含会重定义）
+#include "fft/fft_stride_limit.h"
+// Nd2Nz 分段搬运公共实现（issue #466）：与 kernel_utils.h 的 batch==1 分支共用
+#include "fft/fft_nd2nz_copy.h"
 
 // ASCENDFFT_FORWARD/INVERSE 全局常量统一由 kernel/fft/kernel_utils.h 单一定义
 // 提供（issue #445，对齐 #303 整改方向）：本头文件原全局命名空间重复定义
@@ -49,8 +55,6 @@ constexpr int32_t FFT_CUBE_MATRIX_SIZE = FFT_BLOCK_SIZE * FFT_C0_SIZE;
 constexpr int32_t FFT_L0AB_PINGPONG_LEN = 32 * 1024 / sizeof(float);
 constexpr int32_t FFT_L0C_PINGPONG_LEN = 64 * 1024 / sizeof(float);
 constexpr int32_t FFT_L1_PINGPONG_LEN = 256 * 1024 / sizeof(float);
-// Nd2Nz DataCopy uint16 索引上限（与 kernel_utils.h UINT16_STRIDE_LIMIT 同语义）
-constexpr int32_t FFT_UINT16_STRIDE_LIMIT = 65536;
 
 template <typename DTYPE = float>
 __aicore__ __attribute__((always_inline)) inline void load_matrix_zZ(
@@ -63,90 +67,27 @@ __aicore__ __attribute__((always_inline)) inline void load_matrix_zZ(
     constexpr int32_t R0 = 16;
     constexpr int32_t C0 = 32 / sizeof(DTYPE);
 
-    int64_t srcNdStride = R0 * stride;
-    int64_t srcNStride = stride;
+    // 两档分段搬运收敛到 fft/fft_nd2nz_copy.h 单一实现（issue #466，
+    // PR !285 codecheck 重复代码整改）；不命中两档时走下方逐行搬运
+    if (nd2nz_copy_segmented(dst, src, valid_row, valid_col, stride, C, R0)) {
+        return;
+    }
+    for (int32_t i = 0; i < valid_row; i++) {
+        int32_t idxR0 = i / R0;
+        int32_t idxInR0 = i % R0;
 
-    if (srcNdStride < FFT_UINT16_STRIDE_LIMIT) {
-        int32_t ndNum = valid_row / R0;
-        int32_t remains = valid_row % R0;
-
-        if (ndNum > 0) {
-            AscendC::DataCopy(
-                dst, src,
-                AscendC::Nd2NzParams(
-                    ndNum,          // ndNum
-                    R0,             // nValue
-                    valid_col,      // dValue
-                    R0 * stride,    // srcNdMatrixStride
-                    srcNStride,     // srcDValue
-                    R0,             // dstNzC0Stride
-                    1,              // dstNzNStride
-                    R0 * C)         // dstNzMatrixStride
-            );
-        }
-        if (remains > 0) {
-            AscendC::DataCopy(
-                dst[ndNum * R0 * C], src[ndNum * R0 * stride],
-                AscendC::Nd2NzParams(
-                    1,              // ndNum
-                    remains,        // nValue
-                    valid_col,      // dValue
-                    0,              // srcNdMatrixStride
-                    srcNStride,     // srcDValue
-                    R0,             // dstNzC0Stride
-                    1,              // dstNzNStride
-                    0)              // dstNzMatrixStride
-            );
-        }
-    } else if (srcNStride < FFT_UINT16_STRIDE_LIMIT) {
-        int32_t ndNum = valid_row / R0;
-        int32_t remains = valid_row % R0;
-        for (int32_t i = 0; i < ndNum; i++) {
-            AscendC::DataCopy(
-                dst[i * R0 * C], src[i * R0 * stride],
-                AscendC::Nd2NzParams(
-                    1,              // ndNum
-                    R0,             // nValue
-                    valid_col,      // dValue
-                    0,              // srcNdMatrixStride
-                    srcNStride,     // srcDValue
-                    R0,             // dstNzC0Stride
-                    1,              // dstNzNStride
-                    0)              // dstNzMatrixStride
-            );
-        }
-        if (remains > 0) {
-            AscendC::DataCopy(
-                dst[ndNum * R0 * C], src[ndNum * R0 * stride],
-                AscendC::Nd2NzParams(
-                    1,              // ndNum
-                    remains,        // nValue
-                    valid_col,      // dValue
-                    0,              // srcNdMatrixStride
-                    srcNStride,     // srcDValue
-                    R0,             // dstNzC0Stride
-                    1,              // dstNzNStride
-                    0)              // dstNzMatrixStride
-            );
-        }
-    } else {
-        for (int32_t i = 0; i < valid_row; i++) {
-            int32_t idxR0 = i / R0;
-            int32_t idxInR0 = i % R0;
-
-            AscendC::DataCopy(
-                dst[idxR0 * R0 * C + idxInR0 * C0], src[i * stride],
-                AscendC::Nd2NzParams(
-                    1,              // ndNum
-                    1,              // nValue
-                    valid_col,      // dValue
-                    0,              // srcNdMatrixStride
-                    0,              // srcDValue
-                    R0,             // dstNzC0Stride
-                    0,              // dstNzNStride
-                    0)              // dstNzMatrixStride
-            );
-        }
+        AscendC::DataCopy(
+            dst[idxR0 * R0 * C + idxInR0 * C0], src[i * stride],
+            AscendC::Nd2NzParams(
+                1,              // ndNum
+                1,              // nValue
+                valid_col,      // dValue
+                0,              // srcNdMatrixStride
+                0,              // srcDValue
+                R0,             // dstNzC0Stride
+                0,              // dstNzNStride
+                0)              // dstNzMatrixStride
+        );
     }
 }
 
