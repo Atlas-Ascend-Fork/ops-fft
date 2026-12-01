@@ -243,7 +243,7 @@ extern "C" aclError aclfftFft1DB(float *x, float *y, uint32_t n, int32_t norm,
     BuildFft1BHostTables(n, radixVec, isForward, wMatrixHost, wMatrixSize, tMatrixHost, tMatrixSize,
                          indexHost, indexSize);
 
-    uint32_t totalWorkspaceSize = SCRATCH_SIZES_B * needCoreNum;
+    size_t totalWorkspaceSize = static_cast<size_t>(SCRATCH_SIZES_B) * static_cast<size_t>(needCoreNum);
 
     Fft1BDevBuffers dev;
     CHECK_ACL(AllocFft1BDevBuffers(dev, x, inputSize, outputSize, wMatrixHost, wMatrixSize,
