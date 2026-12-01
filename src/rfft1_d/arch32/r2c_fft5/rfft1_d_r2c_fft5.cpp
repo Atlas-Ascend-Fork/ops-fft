@@ -82,12 +82,12 @@ static void GenerateVectorTwiddle(uint32_t n, uint32_t n1, uint32_t n2, uint32_t
         int totalNum = n / 2 / calcN;
         int averageNum = totalNum / vecNum;
         int remainderNum = totalNum % vecNum;
-        int startIdx = (averageNum * blockIdx + std::min(blockIdx, remainderNum)) * calcN;
-        int calcNum = (averageNum + (blockIdx < remainderNum)) * calcN;
+        int64_t startIdx = (static_cast<int64_t>(averageNum) * blockIdx + std::min(blockIdx, remainderNum)) * calcN;
+        int64_t calcNum = static_cast<int64_t>(averageNum + (blockIdx < remainderNum)) * calcN;
         (void)calcNum;
         for (int i = 0; i < calcN; ++i) {
-            int k = startIdx + i;
-            double angle = -2 * acos(-1) * k / (n * 2);
+            int64_t k = startIdx + i;
+            double angle = -2 * acos(-1) * static_cast<double>(k) / (static_cast<double>(n) * 2.0);
             twiddleReal[i] = static_cast<float>(cos(angle) / 2);
             twiddleImag[i] = static_cast<float>(sin(angle) / 2);
         }
