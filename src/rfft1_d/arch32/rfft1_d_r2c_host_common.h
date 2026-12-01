@@ -83,14 +83,15 @@ inline void GenerateDft(float *buf, int dftN)
     for (int i = 0; i < dftN; ++i) {
         for (int j = 0; j < dftN; ++j) {
             std::complex<float> wk(cos(pi * i * j * 2 / dftN), -sin(pi * i * j * 2 / dftN));
-            int offset = i * dftN + j;
+            const size_t plane = static_cast<size_t>(dftN) * static_cast<size_t>(dftN);
+            const size_t offset = static_cast<size_t>(i) * static_cast<size_t>(dftN) + static_cast<size_t>(j);
             if (Interleaved) {
-                buf[offset * 2] = wk.real();
-                buf[offset * 2 + 1] = wk.imag();
+                buf[offset * 2U] = wk.real();
+                buf[offset * 2U + 1U] = wk.imag();
             } else {
                 buf[offset] = wk.real();
-                buf[offset + dftN * dftN] = wk.imag();
-                buf[offset + dftN * dftN * 2] = -wk.imag();
+                buf[offset + plane] = wk.imag();
+                buf[offset + plane * 2U] = -wk.imag();
             }
         }
     }
