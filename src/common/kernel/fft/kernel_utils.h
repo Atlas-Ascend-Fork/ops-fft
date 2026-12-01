@@ -164,8 +164,11 @@ __aicore__ __inline__ void copy_gm2ubuf(AscendC::LocalTensor<float> dst, AscendC
         stride_SIZE = C0_SIZE / 4;
     }
     if (srcStride % C0_SIZE == 0 && srcStride < UINT32_STRIDE_LIMIT / sizeof(float)) {
-        AscendC::DataCopyPad(dst, src, AscendC::DataCopyExtParams(n_actual, m_actual * sizeof(float),
-            (srcStride - m_actual) * sizeof(float), (dstStride - m_round) / C0_SIZE, 0),
+        AscendC::DataCopyPad(dst, src, AscendC::DataCopyExtParams(
+            n_actual,
+            static_cast<uint32_t>(static_cast<size_t>(m_actual) * sizeof(float)),
+            static_cast<uint32_t>(static_cast<size_t>(srcStride - m_actual) * sizeof(float)),
+            (dstStride - m_round) / C0_SIZE, 0),
             AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
     } else if (srcStride * stride_SIZE < UINT32_STRIDE_LIMIT / sizeof(float)) {
         int32_t stride_SIZE_loop = n_actual / stride_SIZE;
