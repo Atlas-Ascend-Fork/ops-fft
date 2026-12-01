@@ -45,7 +45,7 @@ inline bool run_r2c_case(aclrtStream stream, const R2CTestCase& tc) {
         return false;
     }
 
-    uint32_t output_size = (tc.n / 2 + 1) * tc.batch;
+    size_t output_size = static_cast<size_t>(tc.n / 2 + 1) * static_cast<size_t>(tc.batch);
     std::vector<aclfftComplex> output(output_size);
 
     // 直连分支（issue #330）：aclfftRfft1DR2CFft32 仅在 arch32 源中定义，而本头被
