@@ -50,6 +50,12 @@ configs = [
     {"name": "mix_mixed_n143", "n": 143, "batch": 1, "forward": True},
     {"name": "mix_all4_n2310", "n": 2310, "batch": 1, "forward": True},
     {"name": "mix_vlarge_n46200", "n": 46200, "batch": 1, "forward": True},
+    # issue #473: n=76800 (curated radix {8,80,120}) extends mix large-n coverage.
+    # Both b1/b4 variants were verified to behave identically on the pre-fix
+    # kernel (the batched Nd2Nz over-limit fallback in fftmatmul.h is not reached
+    # at these shapes); kept as large-n mix regression coverage
+    {"name": "mix_vhuge_n76800", "n": 76800, "batch": 1, "forward": True},
+    {"name": "mix_vhuge_n76800_b4", "n": 76800, "batch": 4, "forward": True},
     {"name": "mix_roundtrip_n210", "n": 210, "batch": 1, "roundtrip": True},
     {"name": "mix_bwd_n210_b4", "n": 210, "batch": 4, "forward": False},
     {"name": "mix_fwd_n1536_b4", "n": 1536, "batch": 4, "forward": True},

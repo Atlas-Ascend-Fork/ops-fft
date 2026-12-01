@@ -45,6 +45,13 @@ namespace Fft1DApiIntegrationTest {
             {"mix_mixed_n143",       143,   1,   ACLFFT_FORWARD,  ACLFFT_HORIZONTAL},
             {"mix_all4_n2310",       2310,  1,   ACLFFT_FORWARD,  ACLFFT_HORIZONTAL},
             {"mix_vlarge_n46200",    46200, 1,   ACLFFT_FORWARD,  ACLFFT_HORIZONTAL},
+            // issue #473：n=76800（特化分解 {8,80,120}）扩充 mix 大 n 覆盖。实测
+            // b1/b4 两 shape 在修复前内核上结果一致（未进入 fftmatmul 批量 Nd2Nz
+            // uint16 步长超限降级分支，相关调用点该 tiling 下未同时满足 batch>1 与
+            // 跨度超限），保留作 mix 大 n 回归覆盖；降级分支的布局契约锁定需设备侧
+            // 布局断言基建，见 PR !289 检视响应说明
+            {"mix_vhuge_n76800",     76800, 1,   ACLFFT_FORWARD,  ACLFFT_HORIZONTAL},
+            {"mix_vhuge_n76800_b4",  76800, 4,   ACLFFT_FORWARD,  ACLFFT_HORIZONTAL},
             {"mix_roundtrip_n210",    210,  1,   0,               ACLFFT_HORIZONTAL},
             {"mix_bwd_n210_b4",       210,   4,   ACLFFT_BACKWARD, ACLFFT_HORIZONTAL},
             {"mix_fwd_n1536_b4",     1536,   4,   ACLFFT_FORWARD,  ACLFFT_HORIZONTAL},

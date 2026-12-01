@@ -41,6 +41,8 @@ configs = {
     "mix_mixed_n143": {"atol": 1e-2, "rtol": 1e-3},
     "mix_all4_n2310": {"atol": 1e-2, "rtol": 1e-3},
     "mix_vlarge_n46200": {"atol": 1e-2, "rtol": 1e-3},
+    "mix_vhuge_n76800": {"atol": 1e-2, "rtol": 1e-3},  # issue #473 large-n mix coverage
+    "mix_vhuge_n76800_b4": {"atol": 1e-2, "rtol": 1e-3},  # issue #473 large-n mix coverage
     "mix_roundtrip_n210": {"atol": 2.1, "rtol": 1e-2},
     "mix_bwd_n210_b4": {"atol": 1e-2, "rtol": 1e-3},
     "mix_fwd_n1536_b4": {"atol": 1e-2, "rtol": 1e-3},

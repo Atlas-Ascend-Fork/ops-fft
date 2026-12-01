@@ -244,89 +244,184 @@ __aicore__ __inline__ void copy_ubuf2gm(AscendC::GlobalTensor<float> dst, Ascend
     }
 }
 
+// 单批 zN 搬运核心（batch==1 分支原实现；issue #473 批量超限降级路径复用）：
+// 行步长在 uint16 限内走单次 Nd2Nz，超限走逐行搬运兜底
+__aicore__ __inline__ void load_matrix_zN_single(AscendC::LocalTensor<float> dst, AscendC::GlobalTensor<float> src,
+                                                 int32_t R, int32_t C,
+                                                 int32_t valid_row, int32_t valid_col, int64_t stride)
+{
+    constexpr int32_t C0 = 32 / sizeof(float);
+
+    if (stride < UINT16_STRIDE_LIMIT) {
+        AscendC::DataCopy(
+            dst, src,
+            AscendC::Nd2NzParams(
+                1,            // ndNum
+                valid_row,             // nValue
+                valid_col,      // dValue
+                0,          // srcNdMatrixStride
+                stride,     // srcDValue
+                R,             // dstNzC0Stride
+                1,              // dstNzNStride
+                0)         // dstNzMatrixStride
+        );
+    } else {
+        for (int32_t i = 0; i < valid_row; i++) {
+            AscendC::DataCopy(
+                dst[i * C0], src[i * stride],
+                AscendC::DataCopyParams(
+                    (valid_col + C0_SIZE - 1) / C0_SIZE,   // nBurst
+                    1,     // lenBurst
+                    0,                                      // srcGap
+                    R - 1                                       // dstGap
+                )
+            );
+        }
+    }
+}
+
 __aicore__ __inline__ void load_matrix_zN(AscendC::LocalTensor<float> dst, AscendC::GlobalTensor<float> src,
                                           int32_t R, int32_t C,
                                           int32_t valid_row, int32_t valid_col, int64_t stride, int32_t batch_size = 1,
                                           int64_t matrix_stride = 1)
 {
     if (batch_size == 1) {
-        constexpr int32_t C0 = 32 / sizeof(float);
-
-        if (stride < UINT16_STRIDE_LIMIT) {
+        load_matrix_zN_single(dst, src, R, C, valid_row, valid_col, stride);
+    } else {
+        // 批量路径 uint16 步长防护（issue #473）：Nd2NzParams 的 srcNdMatrixStride/
+        // srcDValue 为 uint16_t 宽度，matrix_stride/stride 任一 ≥ UINT16_STRIDE_LIMIT
+        // 时直传静默截断按错误跨度搬运（调用点 fftmatmul.h 传计算值 ldb * N 等，可超限
+        // 且无任何报错）。对齐单矩阵路径口径：两步长均在限内保持单次批量 Nd2Nz
+        // （正常 shape 零改动）；任一超限降级为逐批搬运，每批复用单矩阵路径的两档
+        // 分段逻辑（批间矩阵跨度不再进入 Nd2Nz 字段，经 dst/src 基址偏移表达）
+        if (matrix_stride < UINT16_STRIDE_LIMIT && stride < UINT16_STRIDE_LIMIT) {
             AscendC::DataCopy(
                 dst, src,
                 AscendC::Nd2NzParams(
-                    1,            // ndNum
+                    batch_size,            // ndNum
                     valid_row,             // nValue
                     valid_col,      // dValue
-                    0,          // srcNdMatrixStride
+                    matrix_stride,          // srcNdMatrixStride
                     stride,     // srcDValue
                     R,             // dstNzC0Stride
                     1,              // dstNzNStride
-                    0)         // dstNzMatrixStride
+                    R * C)         // dstNzMatrixStride
             );
         } else {
-            for (int32_t i = 0; i < valid_row; i++) {
-                AscendC::DataCopy(
-                    dst[i * C0], src[i * stride],
-                    AscendC::DataCopyParams(
-                        (valid_col + C0_SIZE - 1) / C0_SIZE,   // nBurst
-                        1,     // lenBurst
-                        0,                                      // srcGap
-                        R - 1                                       // dstGap
-                    )
-                );
+            for (int32_t b = 0; b < batch_size; b++) {
+                load_matrix_zN_single(dst[static_cast<int64_t>(b) * R * C],
+                                      src[b * matrix_stride], R, C,
+                                      valid_row, valid_col, stride);
             }
         }
-    } else {
-        AscendC::DataCopy(
-            dst, src,
-            AscendC::Nd2NzParams(
-                batch_size,            // ndNum
-                valid_row,             // nValue
-                valid_col,      // dValue
-                matrix_stride,          // srcNdMatrixStride
-                stride,     // srcDValue
-                R,             // dstNzC0Stride
-                1,              // dstNzNStride
-                R * C)         // dstNzMatrixStride
-        );
+    }
+}
+
+// 行步长超限逐行兜底（issue #473）：对齐单矩阵路径第三档逐行 DataCopy
+// （每行 C0 对齐块、块间 dstGap=R0-1，与逐 R0 块 Nd2Nz 的 NZ 布局一致）
+__aicore__ __inline__ void load_matrix_zZ_batch_rows(AscendC::LocalTensor<float> dst,
+                                                     AscendC::GlobalTensor<float> src,
+                                                     int32_t C,
+                                                     int32_t valid_row, int32_t valid_col, int64_t stride,
+                                                     int64_t srcBatchOffset, int64_t dstBatchOffset)
+{
+    constexpr int32_t R0 = 16;
+    constexpr int32_t C0 = 32 / sizeof(float);
+
+    int32_t loop = (valid_row + R0 - 1) / R0;
+    int32_t remains = valid_row % R0;
+    for (int32_t i = 0; i < loop; i++) {
+        int32_t actual = (i == loop - 1 && remains > 0) ? remains : R0;
+        for (int32_t j = 0; j < actual; j++) {
+            AscendC::DataCopy(
+                dst[dstBatchOffset + i * R0 * C + j * C0],
+                src[srcBatchOffset + i * R0 * stride + j * stride],
+                AscendC::DataCopyParams(
+                    (valid_col + C0_SIZE - 1) / C0_SIZE,   // nBurst
+                    1,     // lenBurst
+                    0,                                      // srcGap
+                    R0 - 1                                  // dstGap
+                )
+            );
+        }
+    }
+}
+
+// 批量 zZ 超限降级搬运（issue #473）：矩阵跨度或行步长超 uint16 上限时逐批搬运；
+// 行步长在限内逐 R0 块 Nd2Nz（批间跨度经 dst/src 基址偏移表达，不再进入
+// Nd2NzParams 字段），行步长超限时逐行 DataCopy 兜底
+__aicore__ __inline__ void load_matrix_zZ_batched_fallback(AscendC::LocalTensor<float> dst,
+                                                           AscendC::GlobalTensor<float> src,
+                                                           int32_t R, int32_t C,
+                                                           int32_t valid_row, int32_t valid_col, int64_t stride,
+                                                           int32_t batch_size, int64_t matrix_stride)
+{
+    constexpr int32_t R0 = 16;
+
+    int32_t loop = (valid_row + R0 - 1) / R0;
+    int32_t remains = valid_row % R0;
+    for (int32_t b = 0; b < batch_size; b++) {
+        int64_t batchOffset = static_cast<int64_t>(b) * matrix_stride;
+        int64_t dstBatchOffset = static_cast<int64_t>(b) * R * C;
+        if (stride < UINT16_STRIDE_LIMIT) {
+            for (int32_t i = 0; i < loop; i++) {
+                int32_t actual = R0;
+                if (i == loop - 1 && remains > 0) {
+                    actual = remains;
+                }
+                AscendC::DataCopy(
+                    dst[dstBatchOffset + i * R0 * C], src[batchOffset + i * R0 * stride],
+                    AscendC::Nd2NzParams(
+                        1, actual, valid_col, 0,      // ndNum/nValue/dValue/srcNdMatrixStride
+                        stride, R0, 1, 0)             // srcDValue/dstNzC0Stride/dstNzNStride/dstNzMatrixStride
+                );
+            }
+        } else {
+            load_matrix_zZ_batch_rows(dst, src, C, valid_row, valid_col, stride,
+                                      batchOffset, dstBatchOffset);
+        }
     }
 }
 
 // batch>1 场景：按 R0 分块循环搬运，批间矩阵跨度 matrix_stride（自 load_matrix_zZ
-// 拆出的独立实现，PR !285 触碰函数规模收敛；函数体与拆分前逐字一致，仅原局部
-// 未使用的 C0 定义不再保留）
+// 拆出的独立实现，PR !285 触碰函数规模收敛；issue #473 增补 uint16 步长防护）
 __aicore__ __inline__ void load_matrix_zZ_batched(AscendC::LocalTensor<float> dst, AscendC::GlobalTensor<float> src,
-                                                 int32_t R, int32_t C,
-                                                 int32_t valid_row, int32_t valid_col, int64_t stride, int32_t batch_size,
-                                                 int64_t matrix_stride)
+                                                  int32_t R, int32_t C,
+                                                  int32_t valid_row, int32_t valid_col, int64_t stride, int32_t batch_size,
+                                                  int64_t matrix_stride)
 {
     constexpr int32_t R0 = 16;
 
-    int64_t srcNdStride = matrix_stride;
-    int64_t srcNStride = stride;
-    int32_t loop = (valid_row + R0 - 1) / R0;
-    int32_t ndNum = batch_size;
-    int32_t remains = valid_row % R0;
-    for (int32_t i = 0; i < loop; i++) {
-        int32_t actual = R0;
-        if (i == loop - 1 && remains > 0) {
-            actual = remains;
+    // 批量路径 uint16 步长防护（issue #473，口径同 load_matrix_zN 批量分支）：
+    // matrix_stride/stride 任一 ≥ UINT16_STRIDE_LIMIT 时直传 Nd2NzParams 静默截断；
+    // 两步长均在限内保持原分段循环（正常 shape 零改动），任一超限走降级搬运
+    if (matrix_stride < UINT16_STRIDE_LIMIT && stride < UINT16_STRIDE_LIMIT) {
+        int64_t srcNdStride = matrix_stride;
+        int64_t srcNStride = stride;
+        int32_t loop = (valid_row + R0 - 1) / R0;
+        int32_t ndNum = batch_size;
+        int32_t remains = valid_row % R0;
+        for (int32_t i = 0; i < loop; i++) {
+            int32_t actual = R0;
+            if (i == loop - 1 && remains > 0) {
+                actual = remains;
+            }
+            AscendC::DataCopy(
+                dst[i * R0 * C], src[i * R0 * srcNStride],
+                AscendC::Nd2NzParams(
+                    ndNum,            // ndNum
+                    actual,             // nValue
+                    valid_col,      // dValue
+                    srcNdStride,          // srcNdMatrixStride
+                    srcNStride,     // srcDValue
+                    R0,             // dstNzC0Stride
+                    1,              // dstNzNStride
+                    R * C)         // dstNzMatrixStride
+            );
         }
-        AscendC::DataCopy(
-            dst[i * R0 * C], src[i * R0 * srcNStride],
-            AscendC::Nd2NzParams(
-                ndNum,            // ndNum
-                actual,             // nValue
-                valid_col,      // dValue
-                srcNdStride,          // srcNdMatrixStride
-                srcNStride,     // srcDValue
-                R0,             // dstNzC0Stride
-                1,              // dstNzNStride
-                R * C)         // dstNzMatrixStride
-        );
+        return;
     }
+    load_matrix_zZ_batched_fallback(dst, src, R, C, valid_row, valid_col, stride, batch_size, matrix_stride);
 }
 
 __aicore__ __inline__ void load_matrix_zZ(AscendC::LocalTensor<float> dst, AscendC::GlobalTensor<float> src,
