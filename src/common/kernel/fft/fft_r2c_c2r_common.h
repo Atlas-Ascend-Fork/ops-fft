@@ -82,8 +82,8 @@ __aicore__ __inline__ void R2C_odd(
                 auto event_id = ping ? EVENT_ID0 : EVENT_ID1;
                 auto buf0_ub_tensor = ping ? UB_INPUT1_ub_tensor : UB_INPUT2_ub_tensor;   // 输入、大于512倒序、A矩阵、B矩阵、搬出
 
-                int64_t offset = loopN * N * 2;
-                int64_t offset_out = loopN * copy_len;
+                int64_t offset = static_cast<int64_t>(loopN) * N * 2;
+                int64_t offset_out = static_cast<int64_t>(loopN) * copy_len;
 
                 AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(event_id);
                 //  **********搬入输入***************
