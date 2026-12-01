@@ -125,8 +125,8 @@ __aicore__ __inline__ void C2R_odd(
 
                 AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(event_id);
 
-                int64_t offset = loopN * real_len;
-                int64_t offset_out = loopN * 2 * N;
+                int64_t offset = static_cast<int64_t>(loopN) * real_len;
+                int64_t offset_out = static_cast<int64_t>(loopN) * 2 * N;
 
                 //  **********搬入***************
                 if (repeat_times == 1) {
