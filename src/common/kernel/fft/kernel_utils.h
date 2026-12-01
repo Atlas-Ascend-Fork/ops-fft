@@ -152,7 +152,7 @@ __aicore__ __inline__ void copy_gm2ubuf(AscendC::LocalTensor<float> dst, AscendC
 {
     int32_t m_round = ROUND(m_actual, C0_SIZE);
     if (m_round == srcStride && m_round == dstStride) {
-        AscendC::DataCopyPad(dst, src, AscendC::DataCopyExtParams(1, n_actual * m_round * sizeof(float), 0, 0, 0),
+        AscendC::DataCopyPad(dst, src, AscendC::DataCopyExtParams(1, static_cast<size_t>(n_actual) * static_cast<size_t>(m_round) * sizeof(float), 0, 0, 0),
             AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
         return;
     }
