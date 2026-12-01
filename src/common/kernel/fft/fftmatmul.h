@@ -502,8 +502,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                         if (step_index == step_len - 1 && batch_len > 1) {
                             if (batch_part_actual > 1) {
                                 uint64_t ndNum = batch_part_actual;
-                                uint64_t srcNdStride = tile_M0 * n_part_len / (16 * 16);
-                                uint64_t dstNdStride = tile_M0 * tile_N0;
+                                uint64_t srcNdStride = static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(n_part_len) / (16 * 16);
+                                uint64_t dstNdStride = static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(tile_N0);
                                 uint64_t config = ndNum | (srcNdStride << 16) | (dstNdStride << 32);
                                 AscendC::SetNdParaImpl(config);
                             }
@@ -526,8 +526,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                         } else {
                             if (batch_part_actual > 1) {
                                 uint64_t ndNum = batch_part_actual;
-                                uint64_t srcNdStride = tile_M0 * n_part_len / (16 * 16);
-                                uint64_t dstNdStride = tile_M0 * tile_N0;
+                                uint64_t srcNdStride = static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(n_part_len) / (16 * 16);
+                                uint64_t dstNdStride = static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(tile_N0);
                                 uint64_t config = ndNum | (srcNdStride << 16) | (dstNdStride << 32);
                                 AscendC::SetNdParaImpl(config);
                             }
@@ -557,8 +557,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                     if (trans_c) {
                         if (batch_part_actual > 1) {
                             uint64_t ndNum = batch_part_actual;
-                            uint64_t srcNdStride = tile_M0 * n_part_len / (16 * 16);
-                            uint64_t dstNdStride = N * ldc;
+                            uint64_t srcNdStride = static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(n_part_len) / (16 * 16);
+                            uint64_t dstNdStride = static_cast<uint64_t>(N) * static_cast<uint64_t>(ldc);
                             uint64_t config = ndNum | (srcNdStride << 16) | (dstNdStride << 32);
                             AscendC::SetNdParaImpl(config);
                         }
@@ -580,8 +580,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                     } else {
                         if (batch_part_actual > 1) {
                             uint64_t ndNum = batch_part_actual;
-                            uint64_t srcNdStride = tile_M0 * n_part_len / (16 * 16);
-                            uint64_t dstNdStride = M * ldc;
+                            uint64_t srcNdStride = static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(n_part_len) / (16 * 16);
+                            uint64_t dstNdStride = static_cast<uint64_t>(M) * static_cast<uint64_t>(ldc);
                             uint64_t config = ndNum | (srcNdStride << 16) | (dstNdStride << 32);
                             AscendC::SetNdParaImpl(config);
                         }
