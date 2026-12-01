@@ -12,10 +12,11 @@
 #define FFT1_D_N_KERNEL_H
 
 #include "kernel/fft_common_kernel.h"
+// ASCENDFFT_FORWARD 单一定义来源（issue #499，对齐 #445 收敛方向与 fft1_d_b_kernel.h
+// 同族先例）：删除本文件命名空间内本地副本，统一经 kernel/fft/kernel_utils.h 获取
+#include "kernel/fft/kernel_utils.h"
 
 namespace FFT1DNKernel {
-
-constexpr int32_t ASCENDFFT_FORWARD = -1;  // Forward FFT
 
 using T_INPUT = float;
 using T_OUTPUT = float;
