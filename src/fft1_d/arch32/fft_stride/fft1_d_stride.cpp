@@ -176,11 +176,15 @@ aclError aclfftFft1DStride(
                 float cos_val = cos(angle);
                 float sin_val = sin(angle);
 
-                uint32_t idx = offset + i * 4 * radix * radix + 2 * j * 2 * radix + k;
+                size_t idx = static_cast<size_t>(offset) +
+                             static_cast<size_t>(i) * 4ULL * static_cast<size_t>(radix) * static_cast<size_t>(radix) +
+                             static_cast<size_t>(2 * j) * 2ULL * static_cast<size_t>(radix) + k;
                 sMatrixHost[idx] = cos_val;
                 sMatrixHost[idx + radix] = sin_val * (isForward ? (-1.0) : (1.0));
 
-                idx = offset + i * 4 * radix * radix + (2 * j + 1) * 2 * radix + k;
+                idx = static_cast<size_t>(offset) +
+                      static_cast<size_t>(i) * 4ULL * static_cast<size_t>(radix) * static_cast<size_t>(radix) +
+                      static_cast<size_t>(2 * j + 1) * 2ULL * static_cast<size_t>(radix) + k;
                 sMatrixHost[idx] = sin_val * (isForward ? (1.0) : (-1.0));
                 sMatrixHost[idx + radix] = cos_val;
             }
