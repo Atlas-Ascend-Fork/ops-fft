@@ -244,13 +244,14 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void complex_
                       (batch_actual * N1_actual * 2 * N2_actual_round + 8 * C0_SIZE - 1) / (8 * C0_SIZE), 1, 2, 8, 8);
             SET_FLAG(V, MTE3, event_id + 2);
             WAIT_FLAG(V, MTE3, event_id);
+            const size_t dstStrideBytes = (static_cast<size_t>(2) * static_cast<size_t>(N1) * static_cast<size_t>(tile_N0) - static_cast<size_t>(tile_N0)) * sizeof(float);
             AscendC::DataCopyPad(gm_output_real_ptr, buf_output_real,
-                AscendC::DataCopyExtParams(N2_actual_round / tile_N0, tile_N0 * sizeof(float),
-                                           0, (2 * N1 * tile_N0 - tile_N0) * sizeof(float), 0));
+                AscendC::DataCopyExtParams(N2_actual_round / tile_N0, static_cast<size_t>(tile_N0) * sizeof(float),
+                                           0, dstStrideBytes, 0));
             WAIT_FLAG(V, MTE3, event_id + 2);
             AscendC::DataCopyPad(gm_output_imag_ptr, buf_output_imag,
-                AscendC::DataCopyExtParams(N2_actual_round / tile_N0, tile_N0 * sizeof(float),
-                                           0, (2 * N1 * tile_N0 - tile_N0) * sizeof(float), 0));
+                AscendC::DataCopyExtParams(N2_actual_round / tile_N0, static_cast<size_t>(tile_N0) * sizeof(float),
+                                           0, dstStrideBytes, 0));
         } else {
             const int64_t data_input_index =
                 batch_idx * batch_max_num * N1 * N2 + N1_idx * N1_max_num * N2 + N2_block_idx * N2_max_num;
