@@ -23,12 +23,13 @@
 // （row 2*i / 2*i+1 布局）；forward 翻转 sin 项符号，方向语义由 kernel 按 fftDirection 消费
 inline std::vector<float> InitWMatrixRadix2(uint32_t radix, bool forward, bool isLastIter)
 {
-    int32_t size = 2 * radix * 2 * radix;
+    size_t size = 4ULL * static_cast<size_t>(radix) * static_cast<size_t>(radix);
     std::vector<float> matrix(size, 0.f);
+    const int64_t totalPairs = static_cast<int64_t>(radix) * static_cast<int64_t>(radix);
 
     if (isLastIter) {
         // Last iteration: layout with row i and row i+radix
-        for (int64_t k = 0; k < radix * radix; ++k) {
+        for (int64_t k = 0; k < totalPairs; ++k) {
             int64_t i = k / (radix ? radix : 1);
             int64_t j = k % (radix ? radix : 1);
             matrix[i * 2 * radix + j] = cos(-1.0 * K_2PI / (radix ? radix : 1) * i * j);
@@ -40,7 +41,7 @@ inline std::vector<float> InitWMatrixRadix2(uint32_t radix, bool forward, bool i
         }
     } else {
         // Non-last iteration: layout with row 2*i and row 2*i+1
-        for (int64_t k = 0; k < radix * radix; ++k) {
+        for (int64_t k = 0; k < totalPairs; ++k) {
             int64_t i = k / (radix ? radix : 1);
             int64_t j = k % (radix ? radix : 1);
             matrix[2 * i * 2 * radix + j] = cos(-1.0 * K_2PI / (radix ? radix : 1) * i * j);
@@ -65,7 +66,7 @@ inline std::vector<float> InitTMatrix(const std::vector<uint32_t>& radixVec, uin
         tempCol *= radixVec[j];
     }
 
-    uint32_t size = tempRow * tempCol; // Note: uses tempRow*tempCol not tempRow*tempCol*2
+    size_t size = static_cast<size_t>(tempRow) * static_cast<size_t>(tempCol); // Note: uses tempRow*tempCol not tempRow*tempCol*2
     std::vector<float> matrix(size, 0.f);
 
     // Formula: angle = -2*pi/(tempRow/2 * tempCol) * i * j
