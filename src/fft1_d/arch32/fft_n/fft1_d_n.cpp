@@ -296,7 +296,7 @@ extern "C" aclError aclfftFft1DN(
     const size_t tMatrixSize = tMatrixHost.size() * sizeof(float);
     std::vector<int32_t> indexHost = InitIndexTable(n, radixVec);
     const size_t indexSize = indexHost.size() * sizeof(int32_t);
-    uint32_t totalWorkspaceSize = SCRATCH_SIZES * coreNum;
+    size_t totalWorkspaceSize = static_cast<size_t>(SCRATCH_SIZES) * static_cast<size_t>(coreNum);
 
     void* dev_input = nullptr;
     void* dev_output = nullptr;
