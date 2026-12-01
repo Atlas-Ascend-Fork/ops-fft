@@ -277,12 +277,12 @@ extern "C" aclError aclfftFft1DN(
     std::vector<float> wMatrixHost;
     for (size_t i = 0; i < radixVec.size(); i++) {
         uint32_t radix = radixVec[i];
-        uint32_t stageSize = 2 * radix * 2 * radix; // size
+        size_t stageSize = 4ULL * static_cast<size_t>(radix) * static_cast<size_t>(radix); // size
         size_t wBias = wMatrixHost.size();
         wMatrixHost.resize(wBias + stageSize);
         bool isLastIter = (i == radixVec.size() - 1);
         std::vector<float> stageMatrix = InitWMatrixRadix2(radix, isForward != 0, isLastIter);
-        for (uint32_t j = 0; j < stageSize; j++) {
+        for (size_t j = 0; j < stageSize; j++) {
             wMatrixHost[wBias + j] = stageMatrix[j];
         }
     }
