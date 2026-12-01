@@ -1182,9 +1182,6 @@ do_remove() {
     local tmp_filelist_path
     local total_uninstall_path
     local oldmod
-    local func_before_remove
-    local func_after_remove_01
-    local func_after_remove_02
     local ret
 
     get_tmp_file tmp_filelist_path "filelist"
@@ -1197,13 +1194,6 @@ do_remove() {
 
     if [ "${package}" != "" ]; then
         # root帐户--uninstall时，存在不调用restoremod，直接调用remove的场景。（toolkit包）
-        func_before_remove="del_blocks_info_pkg \"${install_path}\" \"${package}\""
-        if [ -f "${install_path}/${STASH_MOD_PATH}" ]; then
-            # 删除文件后，恢复目录权限配置
-            func_after_remove_01="foreach_stashmod \"restore_stash_mod\" \"${install_path}\" \"reverse\""
-            func_after_remove_02="remove_stash_mod \"${install_path}\""
-        fi
-
         del_cann_uninstall_package "${install_path}" "${package}"
         ret="$?" && [ $ret -ne 0 ] && return $ret
 
@@ -1212,8 +1202,12 @@ do_remove() {
         fi
     fi
 
-    eval "${func_before_remove}"
-    ret="$?" && [ $ret -ne 0 ] && return $ret
+    # issue #458：原 func_before_remove 字符串拼接 + eval 构造调用，install_path
+    # 含 shell 元字符时构成命令注入面（同 #427/#430 eval 模式）。改为直接函数调用，
+    # 保持 package 非空时才执行的原语义（eval 空串为 no-op 等价）。
+    if [ -n "${package}" ]; then
+        del_blocks_info_pkg "${install_path}" "${package}" || return $?
+    fi
 
     # del元素不会出现pkg_inner_softlink
     foreach_filelist "filter_by_pkg_inner_softlink" "remove_install_pkg_inner_softlinks" "$install_type" "$install_path" "mkdir copy copy_entity move" "$tmp_filelist_path" "${feature_param}" "no" "normal"
@@ -1231,11 +1225,12 @@ do_remove() {
     foreach_filelist "filter_by_blocks" "remove_install_dirs" "$install_type" "$install_path" "mkdir" "$tmp_filelist_path" "${feature_param}" "reverse" "normal"
     ret="$?" && [ $ret -ne 0 ] && return $ret
 
-    eval "${func_after_remove_01}"
-    ret="$?" && [ $ret -ne 0 ] && return $ret
-
-    eval "${func_after_remove_02}"
-    ret="$?" && [ $ret -ne 0 ] && return $ret
+    # issue #458：原 func_after_remove_01/02 字符串拼接 + eval，改为条件直接函数调用，
+    # 保持 package 非空且 stash_mod 文件存在时才执行的原语义（eval 空串为 no-op 等价）。
+    if [ -n "${package}" ] && [ -f "${install_path}/${STASH_MOD_PATH}" ]; then
+        foreach_stashmod "restore_stash_mod" "${install_path}" "reverse" || return $?
+        remove_stash_mod "${install_path}" || return $?
+    fi
 
     rm -f "$tmp_filelist_path"
     ret="$?" && [ $ret -ne 0 ] && return $ret
@@ -1502,7 +1497,7 @@ do_install() {
     local feature_param="$5"
     local docker_root="$6"
     local is_simple="$7"
-    local install_path_real ret 
+    local install_path_real ret
 
     check_param_not_empty "package" "need set package parameter in install!"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
