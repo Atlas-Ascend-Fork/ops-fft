@@ -205,7 +205,8 @@ __aicore__ __inline__ void SeparateRI(__gm__ float *__restrict__ gm_dst, __gm__ 
         SET_FLAG(MTE2, V, event_id);
         WAIT_FLAG(MTE2, V, event_id);
         // separate
-        int32_t repeat_count = n_repeat_current * dValue * COMPLEX_DOUBLE / (BLOCK_PER_REPEAT * BLOCK_SIZE);
+        int64_t total_elems = static_cast<int64_t>(n_repeat_current) * dValue * COMPLEX_DOUBLE;
+        int32_t repeat_count = static_cast<int32_t>((total_elems + BLOCK_PER_REPEAT * BLOCK_SIZE - 1) / (BLOCK_PER_REPEAT * BLOCK_SIZE));
         uint64_t rsvdCnt = 0;
         vreducev2(reinterpret_cast<__ubuf__ uint32_t *>(real_buf), reinterpret_cast<__ubuf__ uint32_t *>(complex_buf),
                   nullptr, repeat_count, 1, PATTERN_MODE_REPEAT_TWO_GET_FIRST, BLOCK_PER_REPEAT, BLOCK_PER_REPEAT);

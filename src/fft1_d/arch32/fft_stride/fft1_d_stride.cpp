@@ -88,9 +88,9 @@ aclError aclfftFft1DStride(
     // srcDValue/BLOCK_SIZE 整除截断），非 4 元素倍数的 stride 使第 r 行基址
     // r*stride*2 个 float 脱离 32B 对齐，DataCopy 步进量化后静默算错或 MTE 行为
     // 未定义；入口显式拒绝，对齐 stride 的正常路径零改动
-    if (stride % 4 != 0) {
+    if (stride % 8 != 0) {
         std::cerr << "[ops-fft] aclfftFft1DStride: stride=" << stride
-                  << " is not 32B-aligned (must be a multiple of 4 elements)" << std::endl;
+                  << " is not 32B-aligned for real/imag plane copies (must be a multiple of 8 elements)" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     // n*stride 乘积上界守卫（issue #234）：VERTICAL 布局按 n×stride 单矩阵组织，
