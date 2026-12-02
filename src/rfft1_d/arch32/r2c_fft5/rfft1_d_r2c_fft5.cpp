@@ -190,9 +190,14 @@ extern "C" aclError aclfftRfft1DR2CFft5(float *x, float *y, uint32_t n,
     int l2Step = 1;
     int l2Blocks = row / stepN / l2Step;
 
-    size_t inputSize = batches * fftN * sizeof(float);
-    size_t outputSize = batches * (halfN + 1) * sizeof(float) * 2;
-    size_t twiddleSize = col * (1 + coreNum * l2Blocks) * sizeof(float) * 2 + (coreNum * 2) * TILE_LENGTH * sizeof(float) * 2 + (n1 * n1 + n2 * n2 * n1 + n3 * n3 + n4 * n4 * n3 + n5 * n5 * n4 * n3) * sizeof(float) * 3 + static_cast<size_t>(halfN / 2 / std::min<int64_t>(halfN / 2, TILE_LENGTH)) * 2 * sizeof(float);
+    size_t inputSize = static_cast<size_t>(batches) * static_cast<size_t>(fftN) * sizeof(float);
+    size_t outputSize = static_cast<size_t>(batches) * (static_cast<size_t>(halfN) + 1) * sizeof(float) * 2;
+    size_t twiddleSize =
+        static_cast<size_t>(col) * (1 + static_cast<size_t>(coreNum) * static_cast<size_t>(l2Blocks)) * sizeof(float) * 2 +
+        (static_cast<size_t>(coreNum) * 2) * TILE_LENGTH * sizeof(float) * 2 +
+        (static_cast<size_t>(n1) * n1 + static_cast<size_t>(n2) * n2 * n1 + static_cast<size_t>(n3) * n3 +
+         static_cast<size_t>(n4) * n4 * n3 + static_cast<size_t>(n5) * n5 * n4 * n3) * sizeof(float) * 3 +
+        static_cast<size_t>(halfN / 2 / std::min<int64_t>(halfN / 2, TILE_LENGTH)) * 2 * sizeof(float);
     size_t workSize = static_cast<size_t>(halfN) * 4 * sizeof(float);
     size_t gatherSize = TILE_LENGTH * 2 * sizeof(uint32_t);
     uint32_t tilingSize = sizeof(Rfft1DR2CFftTilingData);
