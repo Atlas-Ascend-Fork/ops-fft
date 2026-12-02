@@ -79,15 +79,17 @@ cd ops-fft
 
 ### 编译ops-fft算子包
 
+以下命令与上文的 Atlas A2（910B）容器配套。使用其他目标时，请根据版本配套表替换 `--soc` 和安装包名。
+
 ```bash
-bash build.sh --pkg
+bash build.sh --soc=Ascend910B --pkg
 ```
 
 若提示如下信息，说明编译成功。
 
 ```bash
-Self-extractable archive "cann-950-ops-fft_9.0.0_linux-*.run" successfully created.
-Build package success: build_out/cann-950-ops-fft_9.0.0_linux-*.run
+Self-extractable archive "cann-910b-ops-fft_9.0.0_linux-*.run" successfully created.
+Build package success: build_out/cann-910b-ops-fft_9.0.0_linux-*.run
 ```
 
 编译成功后，run包存放于项目根目录的build_out目录下。
@@ -97,7 +99,7 @@ Build package success: build_out/cann-950-ops-fft_9.0.0_linux-*.run
 ### 安装ops-fft算子包
 
 ```bash
-./build_out/cann-950-ops-fft_9.0.0_linux-*.run --full
+./build_out/cann-910b-ops-fft_9.0.0_linux-*.run --full
 ```
 
 ops-fft安装在`${ASCEND_HOME_PATH}/cann`路径中，`${ASCEND_HOME_PATH}`表示CANN软件安装目录。
@@ -115,7 +117,7 @@ source <CANN安装目录>/set_env.sh
 ### 运行测试
 
 ```bash
-bash build.sh --run
+bash build.sh --soc=Ascend910B --run
 ```
 
 测试在NPU上执行（需按上文完成环境变量配置并保证设备可用），编译后自动运行`tests/all_ops_test`测试集并输出仓内自研测试框架（`tests/test_common.h`）的结果，格式为`[RUN]/[PASS]/[FAIL]`行与统计汇总。最小成功判据：末尾出现`[SUCCESS] All tests passed`且进程退出码为0。
