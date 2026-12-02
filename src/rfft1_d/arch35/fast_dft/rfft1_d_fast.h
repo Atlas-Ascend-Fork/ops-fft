@@ -144,18 +144,23 @@ private:
             return;
         }
         int64_t offset;
+        uint32_t coreIdx = GetBlockIdx() / CORE_IDX_DIV;
         if (batches <= GetBlockNum()) {
-            if (GetBlockIdx() / CORE_IDX_DIV < batches) {
-                offset = totalBatches / cores * (GetBlockIdx() / CORE_IDX_DIV);
+            if (coreIdx < batches) {
+                offset = static_cast<int64_t>(totalBatches / cores) * coreIdx;
             } else {
                 return;
             }
-        } else if (GetBlockIdx() / CORE_IDX_DIV < batches * GetBlockNum() / totalBatches + 1) {
-            offset = (GetBlockIdx() / CORE_IDX_DIV != batches * GetBlockNum() / totalBatches) ?
-                         totalBatches / cores * (GetBlockIdx() / CORE_IDX_DIV) :
-                         totalBatches / cores * (GetBlockIdx() / CORE_IDX_DIV - 1) + batches % batchesPerCoreCeil;
         } else {
-            return;
+            uint32_t fullBlocks = batches / batchesPerCoreCeil;
+            uint32_t rem = batches % batchesPerCoreCeil;
+            if (coreIdx < fullBlocks) {
+                offset = static_cast<int64_t>(batchesPerCoreCeil) * coreIdx;
+            } else if (rem > 0 && coreIdx == fullBlocks) {
+                offset = static_cast<int64_t>(batches) - batchesPerCoreCeil;
+            } else {
+                return;
+            }
         }
         int64_t offsetX = fftLength * offset;
         int64_t offsetY = modeLength * offset;
