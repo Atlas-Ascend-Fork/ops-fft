@@ -536,29 +536,10 @@ run_tests() {
         log_error "NPU test failed (exit code: $test_result)"
         npu_failed=1
     fi
-    # host/python/scripts 三个 pytest 回归目录（issue #255）：随 --run 自动执行，
+    # host/python 两个 pytest 回归目录（issue #255）：随 --run 自动执行，
     # 保证存量用例"有人跑"；pytest 未安装时跳过并告警，不影响 NPU 测试结论
     if command -v python3 &> /dev/null && python3 -m pytest --version &> /dev/null; then
-        for pt_dir in tests/host tests/python tests/scripts; do
-            # tests/scripts 下是 bash 用例（pytest 不收集 .sh），按 shell 直接执行
-            if [ "$pt_dir" = "tests/scripts" ]; then
-                for sh_test in "$SCRIPT_DIR/$pt_dir"/test_*.sh; do
-                    [ -f "$sh_test" ] || continue
-                    log_info "Running bash test: $sh_test"
-                    # set -e 下失败即中止会跳过诊断日志与后续套件（issue #285）：
-                    # 沿用本文件 cmake/cpack 段的 set +e/手动判码/set -e 模式，
-                    # 保证"失败不立即退出、聚合后统一退出"（issue #255）可达
-                    set +e
-                    bash "$sh_test"
-                    sh_result=$?
-                    set -e
-                    if [ $sh_result -ne 0 ]; then
-                        log_error "bash test failed: $sh_test (exit code: $sh_result)"
-                        npu_failed=1
-                    fi
-                done
-                continue
-            fi
+        for pt_dir in tests/host tests/python; do
             if [ -d "$SCRIPT_DIR/$pt_dir" ] && ls "$SCRIPT_DIR/$pt_dir"/test_*.py &> /dev/null; then
                 log_info "Running pytest suite: $pt_dir"
                 # 同上（issue #285）：pytest 失败不得中止后续回归目录
@@ -573,8 +554,25 @@ run_tests() {
             fi
         done
     else
-        log_warning "pytest not installed, skipping host/python/scripts regression suites (pip install pytest)"
+        log_warning "pytest not installed, skipping host/python regression suites (pip install pytest)"
     fi
+
+    # Bash regression tests do not require pytest.
+    for sh_test in "$SCRIPT_DIR/tests/scripts"/test_*.sh; do
+        [ -f "$sh_test" ] || continue
+        log_info "Running bash test: $sh_test"
+        # set -e 下失败即中止会跳过诊断日志与后续套件（issue #285）：
+        # 沿用本文件 cmake/cpack 段的 set +e/手动判码/set -e 模式，
+        # 保证"失败不立即退出、聚合后统一退出"（issue #255）可达
+        set +e
+        bash "$sh_test"
+        sh_result=$?
+        set -e
+        if [ $sh_result -ne 0 ]; then
+            log_error "bash test failed: $sh_test (exit code: $sh_result)"
+            npu_failed=1
+        fi
+    done
 
     if [ $npu_failed -ne 0 ]; then
         exit 1
