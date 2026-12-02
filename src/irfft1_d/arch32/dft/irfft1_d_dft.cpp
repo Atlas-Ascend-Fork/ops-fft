@@ -96,6 +96,12 @@ extern "C" aclError aclfftIrfft1DDft(
         return ACL_ERROR_INVALID_PARAM;
     }
     auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    // 平台管理器实例判空（issue #496，同 #468-#472 口径）：实例为空返回内部错误码
+    // 而非解引用崩溃；coreNum == 0 的既有兜底保持不变
+    if (ascendcPlatform == nullptr) {
+        std::cerr << "[ops-fft] aclfftIrfft1DDft: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
     uint32_t coreNum = ascendcPlatform->GetCoreNumAic();
     if (coreNum == 0) {
         coreNum = 1;

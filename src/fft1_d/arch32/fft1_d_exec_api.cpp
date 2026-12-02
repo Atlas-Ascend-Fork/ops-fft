@@ -58,6 +58,49 @@ static FftCoreSelect FindConfig(uint32_t batch, int64_t n)
     return FftCoreSelect::kNone;
 }
 
+// 水平路径内核选择与启动（!311 codecheck 拆分）：按配置表命中/radix 档位分发到
+// DFT/FftB/FftN/Mix；配置表未命中且质因子不支持时返回 ACL_ERROR_INVALID_PARAM，
+// 由调用方统一翻译为文档承诺的 ACLFFT_NOT_IMPLEMENTED（issue #97 口径）
+static aclError DispatchC2CHorizontal(aclfftHandle_t* impl, aclfftComplex* idata, aclfftComplex* odata, uint32_t n,
+                                      int32_t fft_norm, int isForward)
+{
+    const uint32_t batch = impl->batch;
+    std::vector<int64_t> factors = orderedFactorize(n);
+    std::vector<int64_t> uniques = deDuplicates(factors);
+    int radix = ChooseRadix(impl->type, uniques);
+    FftCoreSelect configCore = FindConfig(batch, static_cast<int64_t>(n));
+    if (configCore == FftCoreSelect::kDft) {
+        return aclfftFft1DDft(reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch,
+                              isForward, impl->stream);
+    }
+    if (configCore == FftCoreSelect::kFftB) {
+        return aclfftFft1DB(reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch,
+                            isForward, impl->stream);
+    }
+    if (configCore == FftCoreSelect::kFftN) {
+        return aclfftFft1DN(reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch,
+                            isForward, impl->stream);
+    }
+    if (n <= K_N_FFT_256) {
+        return aclfftFft1DDft(reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch,
+                              isForward, impl->stream);
+    }
+    if (radix == K_RADIX_2) {
+        if (n < K_N_FFT_32768) {
+            return aclfftFft1DB(reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch,
+                                isForward, impl->stream);
+        }
+        return aclfftFft1DN(reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch,
+                            isForward, impl->stream);
+    }
+    if (radix == K_RADIX_MIX) {
+        return aclfftFft1DMix(reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch,
+                              isForward, impl->stream);
+    }
+    std::cerr << "[ops-fft] C2C arch32: n=" << n << " C2C exec path not implemented" << std::endl;
+    return ACL_ERROR_INVALID_PARAM;
+}
+
 extern "C" {
 aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftComplex* odata, int direction)
 {
@@ -80,10 +123,13 @@ aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftCom
     int isForward = direction == ACLFFT_FORWARD ? 1 : 0;
     aclError err;
 
-    std::vector<int64_t> factors = orderedFactorize(impl->lengths[0]);
-    std::vector<int64_t> uniques = deDuplicates(factors);
-
     auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    // 平台管理器实例判空（issue #495，同 #468-#472 口径）：平台信息初始化失败时
+    // GetInstance() 返回 nullptr，未判空即解引用致进程崩溃；为空返回内部错误码
+    if (ascendcPlatform == nullptr) {
+        std::cerr << "[ops-fft] aclfftExecC2C_1D: platform manager init failed" << std::endl;
+        return ACLFFT_INTERNAL_ERROR;
+    }
     auto socVersion = ascendcPlatform->GetSocVersion();
 
     if (socVersion == platform_ascendc::SocVersion::ASCEND910B) {
@@ -100,42 +146,7 @@ aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftCom
                 reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, impl->stride[0], batch,
                 isForward, impl->stream);
         } else {
-            int radix = ChooseRadix(impl->type, uniques);
-            FftCoreSelect configCore = FindConfig(batch, static_cast<int64_t>(n));
-            if (configCore == FftCoreSelect::kDft) {
-                err = aclfftFft1DDft(
-                    reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch, isForward,
-                    impl->stream);
-            } else if (configCore == FftCoreSelect::kFftB) {
-                err = aclfftFft1DB(
-                    reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch, isForward,
-                    impl->stream);
-            } else if (configCore == FftCoreSelect::kFftN) {
-                err = aclfftFft1DN(
-                    reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch, isForward,
-                    impl->stream);
-            } else if (n <= K_N_FFT_256) {
-                err = aclfftFft1DDft(
-                    reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch, isForward,
-                    impl->stream);
-            } else if (radix == K_RADIX_2) {
-                if (n < K_N_FFT_32768) {
-                    err = aclfftFft1DB(
-                        reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch, isForward,
-                        impl->stream);
-                } else {
-                    err = aclfftFft1DN(
-                        reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch, isForward,
-                        impl->stream);
-                }
-            } else if (radix == K_RADIX_MIX) {
-                err = aclfftFft1DMix(
-                    reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch, isForward,
-                    impl->stream);
-            } else {
-                std::cerr << "[ops-fft] C2C arch32: n=" << n << " C2C exec path not implemented" << std::endl;
-                return ACLFFT_NOT_IMPLEMENTED;
-            }
+            err = DispatchC2CHorizontal(impl, idata, odata, n, fft_norm, isForward);
         }
     } else {
         std::cerr << "  [ERROR] Unsupported SoC: " << SocVersionToString(socVersion) << ", expected Ascend910B"

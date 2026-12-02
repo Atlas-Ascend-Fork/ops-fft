@@ -160,13 +160,13 @@ extern "C" aclError aclfftRfft1DR2CFft(float* x, float* y, uint32_t n, int32_t n
 {
     CHECK_ACL(ValidateRfft1DR2CFftParams(x, y, n, norm, batches, isForward));
     auto plat = platform_ascendc::PlatformAscendCManager::GetInstance();
-    uint32_t coreNum = plat->GetCoreNumAic();
-    if (coreNum == 0)
-        coreNum = 1;
-    uint32_t maxCore = std::min(coreNum, FftMixHostCommon::MIX_MAX_CORES_FOR_WS);
-    uint32_t needCoreNum = batches > maxCore ? maxCore : batches;
-    if (needCoreNum == 0)
-        needCoreNum = 1;
+    // 平台管理器实例判空（issue #496，同 #468-#472 口径）：实例为空返回内部错误码
+    // 而非解引用崩溃；coreNum == 0 的既有兜底保持不变
+    if (plat == nullptr) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
+    uint32_t needCoreNum = FftMixHostCommon::ResolveMixCoreNum(plat->GetCoreNumAic(), batches);
 
     int64_t parity = n % 2;
     int64_t fftN = (parity == 0) ? (int64_t)n / 2 : (int64_t)n;

@@ -60,6 +60,12 @@ static aclError SetTilingData(
     tiling.transA = 0;
     tiling.transB = 0;
     auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    // 平台管理器实例判空（issue #496，同 #468-#472 口径）：实例为空返回内部错误码
+    // 而非解引用崩溃
+    if (ascendcPlatform == nullptr) {
+        std::cerr << "[ops-fft] aclfftFft1DDft: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
     if (ascendcPlatform->GetSocVersion() == platform_ascendc::SocVersion::ASCEND910B) {
         if (static_cast<bool>(isInverse)) {
             tiling.transB = 1;
@@ -120,6 +126,12 @@ extern "C" aclError aclfftFft1DDft(
         return ACL_ERROR_INVALID_PARAM;
     }
     auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    // 平台管理器实例判空（issue #496，同 #468-#472 口径）：实例为空返回内部错误码
+    // 而非解引用崩溃；coreNum == 0 的既有兜底保持不变
+    if (ascendcPlatform == nullptr) {
+        std::cerr << "[ops-fft] aclfftFft1DDft: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
     uint32_t coreNum = ascendcPlatform->GetCoreNumAic();
     // 平台信息查询失败时 GetCoreNumAic 可能返回 0（同仓其余 13 处入口均已兜底），
     // 以 0 block 启动内核行为未定义，D2H 会把未写入的缓冲当结果返回（issue #112）

@@ -11,6 +11,7 @@
 #ifndef FFT_MIX_HOST_COMMON_H
 #define FFT_MIX_HOST_COMMON_H
 
+#include <algorithm>
 #include <memory>
 
 #include "fft_common_core.h"
@@ -25,6 +26,20 @@ namespace FftMixHostCommon {
 // min(AIC 核数, 该上限) 规划 needCoreNum，与 Ascend910B 满配 AIC 核数一致的经验值，
 // 超出部分由 batch 循环分批；原 20u 在三个入口重复硬编码，收敛为单点定义
 constexpr uint32_t MIX_MAX_CORES_FOR_WS = 20;
+
+// mix 族入口核数收敛（!311 codecheck 拆分）：AIC 核数 0 值兜底、WS 上限钳制与
+// needCoreNum 0 值兜底三步收敛为单份实现，C2C-MIX/R2C-MIX/C2R-MIX 三入口共用；
+// coreNum == 0 的既有兜底语义保持不变（同 issue #496 平台判空口径的延续）
+inline uint32_t ResolveMixCoreNum(uint32_t coreNum, uint32_t batches)
+{
+    if (coreNum == 0)
+        coreNum = 1;
+    uint32_t maxCore = std::min(coreNum, MIX_MAX_CORES_FOR_WS);
+    uint32_t needCoreNum = batches > maxCore ? maxCore : batches;
+    if (needCoreNum == 0)
+        needCoreNum = 1;
+    return needCoreNum;
+}
 
 // 设备缓冲集合：成员 unique_ptr 析构即释放
 struct MixFftDevBuffers {

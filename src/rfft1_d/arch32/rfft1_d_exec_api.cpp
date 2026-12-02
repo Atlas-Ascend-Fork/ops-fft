@@ -106,6 +106,12 @@ aclfftResult aclfftExecR2C_1D(aclfftHandle plan, aclfftReal* idata, aclfftComple
 
     aclError err;
     auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    // 平台管理器实例判空（issue #495，同 #468-#472 口径）：平台信息初始化失败时
+    // GetInstance() 返回 nullptr，未判空即解引用致进程崩溃；为空返回内部错误码
+    if (ascendcPlatform == nullptr) {
+        std::cerr << "[ops-fft] aclfftExecR2C_1D: platform manager init failed" << std::endl;
+        return ACLFFT_INTERNAL_ERROR;
+    }
     auto socVersion = ascendcPlatform->GetSocVersion();
 
     if (socVersion == platform_ascendc::SocVersion::ASCEND910B) {
