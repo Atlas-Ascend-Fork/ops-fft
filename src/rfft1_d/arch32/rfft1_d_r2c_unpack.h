@@ -190,7 +190,7 @@ private:
 
     __aicore__ inline void StoreUnpackTile(
         LocalTensor<T> &zoLocalReal, LocalTensor<T> &zeLocalReal, int calcN, LocalTensor<T> &zoLocalImag,
-        LocalTensor<T> &zeLocalImag, LocalTensor<T> &zeLocalRealTmp, int i, int n)
+        LocalTensor<T> &zeLocalImag, LocalTensor<T> &zeLocalRealTmp, int64_t i, int n)
     {
         Gather(zoLocalReal, zeLocalReal, gatherLocal, 0, calcN);
         Gather(zoLocalImag, zeLocalImag, gatherLocal, 0, calcN);
@@ -216,12 +216,12 @@ private:
 
         outQueueDst.EnQue(zoLocalReal);
         zoLocalReal = outQueueDst.DeQue<T>();
-        DataCopy(dstGlobal[(n - i - calcN + 1) * 2], zoLocalReal, calcN * 2);
+        DataCopy(dstGlobal[(static_cast<int64_t>(n) - i - calcN + 1) * 2], zoLocalReal, calcN * 2);
         outQueueDst.FreeTensor(zoLocalReal);
     }
 
     __aicore__ inline void ComputeUnpackTile(
-        LocalTensor<T> &yLocalReal, int calcN, LocalTensor<T> &zoLocalReal, LocalTensor<T> &yLocalImag, int i,
+        LocalTensor<T> &yLocalReal, int calcN, LocalTensor<T> &zoLocalReal, LocalTensor<T> &yLocalImag, int64_t i,
         LocalTensor<T> &zoLocalImag, int &jTile, int n)
     {
         LocalTensor<T> zeLocalReal = inQueueSrc.AllocTensor<T>();
@@ -283,15 +283,16 @@ private:
     }
 
     __aicore__ inline void ProcessUnpackTile(
-        int n, int i, int calcN, int &jTile)
+        int n, int64_t i, int calcN, int &jTile)
     {
         LocalTensor<T> yLocalReal = inQueueSrc.AllocTensor<T>();
         LocalTensor<T> yLocalImag = inQueueSrc.AllocTensor<T>();
 
         {
 
-            DataCopy(yLocalReal, srcGlobalReal[n - i - calcN + 1], calcN);
-            DataCopy(yLocalImag, srcGlobalImag[n - i - calcN + 1], calcN);
+            const int64_t mirrorIdx = static_cast<int64_t>(n) - i - calcN + 1;
+            DataCopy(yLocalReal, srcGlobalReal[mirrorIdx], calcN);
+            DataCopy(yLocalImag, srcGlobalImag[mirrorIdx], calcN);
 
             inQueueSrc.EnQue(yLocalReal);
             inQueueSrc.EnQue(yLocalImag);
@@ -324,8 +325,8 @@ public:
         int totalNum = n / 2 / calcN;
         int averageNum = totalNum / blockNum;
         int remainderNum = totalNum % blockNum;
-        int startIdx = (averageNum * blockIdx + min(blockIdx, remainderNum)) * calcN;
-        int calcNum = (averageNum + (blockIdx < remainderNum)) * calcN;
+        int64_t startIdx = (static_cast<int64_t>(averageNum) * blockIdx + min(blockIdx, remainderNum)) * calcN;
+        int64_t calcNum = static_cast<int64_t>(averageNum + (blockIdx < remainderNum)) * calcN;
 
         T edgeZ0Re = 0, edgeZ0Im = 0, edgeHalfRe = 0, edgeHalfIm = 0;
         if (!blockIdx) {
@@ -336,7 +337,7 @@ public:
         }
 
         int jTile = 0;
-        for (int i = startIdx; i < startIdx + calcNum; i += calcN) {
+        for (int64_t i = startIdx; i < startIdx + calcNum; i += calcN) {
             ProcessUnpackTile(n, i, calcN, jTile);
         }
 
@@ -352,8 +353,8 @@ public:
 private:
     __aicore__ inline void StoreUnpackPairTile(
         LocalTensor<T> &xLocalReal, LocalTensor<T> &zLocalReal, int calcN, LocalTensor<T> &xLocalImag,
-        LocalTensor<T> &zLocalRealTmp, LocalTensor<T> &yLocalReal, LocalTensor<T> &yLocalImag, int dstBatchOffset,
-        int i)
+        LocalTensor<T> &zLocalRealTmp, LocalTensor<T> &yLocalReal, LocalTensor<T> &yLocalImag, int64_t dstBatchOffset,
+        int64_t i)
     {
         Gather(xLocalReal, zLocalReal, gatherLocal2, 0u, calcN);
         Gather(xLocalImag, zLocalReal[calcN / 2], gatherLocal2, 0u, calcN);
@@ -387,7 +388,7 @@ private:
 
     __aicore__ inline void ComputeUnpackPairTile(
         LocalTensor<T> &yLocalReal, int calcN, LocalTensor<T> &yLocalImag, LocalTensor<T> &xLocalImag,
-        LocalTensor<T> &xLocalReal, int i, int dstBatchOffset)
+        LocalTensor<T> &xLocalReal, int64_t i, int64_t dstBatchOffset)
     {
         LocalTensor<T> zLocalReal = outQueueDst.AllocTensor<T>();
         Gather(zLocalReal, yLocalReal, gatherLocal, 0, calcN);
@@ -422,17 +423,17 @@ private:
     }
 
     __aicore__ inline void ProcessUnpackPairTile(
-        int idx, int tileNum, int calcN, int srcBatchStride, int dstBatchStride, int n)
+        int64_t idx, int tileNum, int calcN, int srcBatchStride, int dstBatchStride, int n)
     {
         if (tileNum == 0) {
             return;
         }
-        int batchIdx = idx / tileNum;
-        int tileIdx = idx % tileNum;
-        int i = tileIdx * calcN;
+        int64_t batchIdx = idx / tileNum;
+        int64_t tileIdx = idx % tileNum;
+        int64_t i = tileIdx * calcN;
 
-        int srcBatchOffset = batchIdx * srcBatchStride;
-        int dstBatchOffset = batchIdx * dstBatchStride;
+        int64_t srcBatchOffset = batchIdx * srcBatchStride;
+        int64_t dstBatchOffset = batchIdx * dstBatchStride;
 
         LocalTensor<T> xLocalReal = inQueueSrc.AllocTensor<T>();
         LocalTensor<T> xLocalImag = inQueueSrc.AllocTensor<T>();
@@ -469,13 +470,13 @@ public:
         if (tileNum <= 0) {
             return;
         }
-        int totalNum = batch * tileNum;
-        int averageNum = totalNum / blockNum;
-        int remainderNum = totalNum % blockNum;
-        int startIdx = averageNum * blockIdx + min(blockIdx, remainderNum);
-        int calcNum = averageNum + (blockIdx < remainderNum);
+        int64_t totalNum = static_cast<int64_t>(batch) * tileNum;
+        int64_t averageNum = totalNum / blockNum;
+        int64_t remainderNum = totalNum % blockNum;
+        int64_t startIdx = averageNum * blockIdx + min<int64_t>(blockIdx, remainderNum);
+        int64_t calcNum = averageNum + (blockIdx < remainderNum);
 
-        for (int idx = startIdx; idx < startIdx + calcNum; ++idx) {
+        for (int64_t idx = startIdx; idx < startIdx + calcNum; ++idx) {
             ProcessUnpackPairTile(idx, tileNum, calcN, srcBatchStride, dstBatchStride, n);
         }
     }
