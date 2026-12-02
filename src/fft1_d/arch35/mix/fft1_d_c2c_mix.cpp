@@ -154,8 +154,9 @@ extern "C" aclError aclfftFft1DC2CMix(
     }
     // batches==0 拒绝（issue #226，补齐 arch35 对 arch32 #188 同款守卫的遗漏）：
     // batches=0 时输入尺寸为 0，0 字节拷贝与空内核启动返回"成功"但输出缓冲未写入
-    if (batches == 0) {
-        std::cerr << "[ops-fft] aclfftFft1DC2CMix: batches=0 is not supported" << std::endl;
+    if (batches == 0 || batches > static_cast<uint32_t>(std::numeric_limits<int32_t>::max())) {
+        std::cerr << "[ops-fft] aclfftFft1DC2CMix: batches=" << batches
+                  << " is out of supported range [1, INT32_MAX]" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     // 平台管理器实例判空（issue #472，与 #468 同口径）：GetInstance() 在平台信息
