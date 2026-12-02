@@ -277,7 +277,7 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                     offset_b = (out_batch_idx * per_N0 * per_N1 + per_N0_idx * per_N1 + per_batch_idx) * K *
                                    ROUND(ldb, tile_N0) +
                                n_idx * tile_N0;
-                    load_matrix_zZ(l1_buf_b[j * tile_K0 * tile_N0], gm_b_tensor[offset_b + j * K * ROUND(ldb, tile_N0)],
+                    load_matrix_zZ(l1_buf_b[j * tile_K0 * tile_N0], gm_b_tensor[offset_b],
                                    tile_K0, tile_N0, k_actual, tile_N0, ROUND(ldb, tile_N0));
                 }
             } else if (is_complex_split_out_zN) {  // 表示虚实分离会排布成(N2 / tile_N0, 2 * N1, tile_N0)的布局方便读取
@@ -833,7 +833,7 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                                            ROUND(ldb, tile_N0) +
                                        k_idx * tile_K0 * ROUND(ldb, tile_N0) + n_idx * tile_N0;
                             auto gm_b_ptr = gm_b_tensor[offset_b];
-                            load_matrix_zZ(l1_buf_b[j * tile_K0 * tile_N0], gm_b_ptr[j * K * ROUND(ldb, tile_N0)],
+                            load_matrix_zZ(l1_buf_b[j * tile_K0 * tile_N0], gm_b_ptr,
                                            tile_K0, tile_N0, k_actual, tile_N0, ROUND(ldb, tile_N0));
                         }
                     } else if (
