@@ -1672,8 +1672,8 @@ extern "C" __global__ __aicore__ void dd(
                 current_batch_nums = batch_nums_per_loop;
             }
 
-            input_current_gm_tensor.SetGlobalBuffer(gm_input + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
-            output_current_gm_tensor.SetGlobalBuffer(gm_output + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
+            input_current_gm_tensor.SetGlobalBuffer(gm_input + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
+            output_current_gm_tensor.SetGlobalBuffer(gm_output + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
 
             if (current_batch_nums == 1) {
                 SeparateRITWO(output_current_gm_tensor, input_current_gm_tensor, dft_xlength, dft_ylength);
@@ -1708,8 +1708,8 @@ extern "C" __global__ __aicore__ void dd(
                 current_batch_nums = batch_nums_per_loop;
             }
 
-            input_current_gm_tensor.SetGlobalBuffer(gm_input + (big_loop_idx * L2_CACHE_LOOP_NUM + loop_idx) * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
-            output_current_gm_tensor.SetGlobalBuffer(gm_output + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
+            input_current_gm_tensor.SetGlobalBuffer(gm_input + static_cast<int64_t>(big_loop_idx * L2_CACHE_LOOP_NUM + loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
+            output_current_gm_tensor.SetGlobalBuffer(gm_output + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
 
             if (current_batch_nums == 1) {
                 SeparateRITWO(output_current_gm_tensor, input_current_gm_tensor, dft_xlength, dft_ylength);
@@ -1736,8 +1736,8 @@ extern "C" __global__ __aicore__ void dd(
                 current_batch_nums = batch_nums_per_loop;
             }
 
-            input_current_gm_tensor.SetGlobalBuffer(gm_input + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
-            output_current_gm_tensor.SetGlobalBuffer(gm_output + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
+            input_current_gm_tensor.SetGlobalBuffer(gm_input + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
+            output_current_gm_tensor.SetGlobalBuffer(gm_output + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
 
             if (current_batch_nums == 1) {
                 SeparateRITWO(output_current_gm_tensor, input_current_gm_tensor, dft_xlength, dft_ylength);
@@ -1797,8 +1797,8 @@ extern "C" __global__ __aicore__ void dd(
                 current_batch_nums = batch_nums_per_loop;
             }
 
-            workspace_current_gm_tensor.SetGlobalBuffer(gm_workspace + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
-            output_current_gm_tensor.SetGlobalBuffer(gm_output + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
+            workspace_current_gm_tensor.SetGlobalBuffer(gm_workspace + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
+            output_current_gm_tensor.SetGlobalBuffer(gm_output + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
 
             if (dft_xlength == 128 && dft_ylength == 128) { // shape(128,128)无法做优化
                 flag_id = SYNC_SINGLE_VC_FLAG_ID;
@@ -1836,8 +1836,8 @@ extern "C" __global__ __aicore__ void dd(
                 current_batch_nums = batch_nums_per_loop;
             }
 
-            workspace_current_gm_tensor.SetGlobalBuffer(gm_workspace + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
-            output_current_gm_tensor.SetGlobalBuffer(gm_output + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
+            workspace_current_gm_tensor.SetGlobalBuffer(gm_workspace + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
+            output_current_gm_tensor.SetGlobalBuffer(gm_output + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
 
             if (dft_xlength == 128 && dft_ylength == 128) { // shape(128,128)无法做优化
                 active_SpRI_flag = 0;
@@ -1868,8 +1868,8 @@ extern "C" __global__ __aicore__ void dd(
                 current_batch_nums = batch_nums_per_loop;
             }
 
-            workspace_current_gm_tensor.SetGlobalBuffer(gm_workspace + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
-            output_current_gm_tensor.SetGlobalBuffer(gm_output + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
+            workspace_current_gm_tensor.SetGlobalBuffer(gm_workspace + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
+            output_current_gm_tensor.SetGlobalBuffer(gm_output + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
 
             if (dft_xlength == 128 && dft_ylength == 128) { // shape(128,128)无法做优化
                 flag_id = SYNC_SINGLE_VC_FLAG_ID;
@@ -1907,8 +1907,8 @@ extern "C" __global__ __aicore__ void dd(
                 current_batch_nums = batch_nums_per_loop;
             }
 
-            workspace_current_gm_tensor.SetGlobalBuffer(gm_workspace + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
-            output_current_gm_tensor.SetGlobalBuffer(gm_output + (big_loop_idx * L2_CACHE_LOOP_NUM + loop_idx) * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
+            workspace_current_gm_tensor.SetGlobalBuffer(gm_workspace + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
+            output_current_gm_tensor.SetGlobalBuffer(gm_output + static_cast<int64_t>(big_loop_idx * L2_CACHE_LOOP_NUM + loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
 
             if (dft_xlength == 128 && dft_ylength == 128) { // shape(128,128)无法做优化
                 active_SpRI_flag = 0;
@@ -1931,8 +1931,8 @@ extern "C" __global__ __aicore__ void dd(
                 current_batch_nums = batch_nums_per_loop;
             }
 
-            workspace_current_gm_tensor.SetGlobalBuffer(gm_workspace + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
-            output_current_gm_tensor.SetGlobalBuffer(gm_output + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
+            workspace_current_gm_tensor.SetGlobalBuffer(gm_workspace + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
+            output_current_gm_tensor.SetGlobalBuffer(gm_output + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
 
             if (dft_xlength == 128 && dft_ylength == 128) { // shape(128,128)无法做优化
                 flag_id = SYNC_SINGLE_VC_FLAG_ID;
@@ -1970,8 +1970,8 @@ extern "C" __global__ __aicore__ void dd(
                 current_batch_nums = batch_nums_per_loop;
             }
 
-            workspace_current_gm_tensor.SetGlobalBuffer(gm_workspace + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
-            output_current_gm_tensor.SetGlobalBuffer(gm_output + loop_idx * batch_nums_per_loop * (dft_xlength * dft_ylength * COMPLEX_DOUBLE));
+            workspace_current_gm_tensor.SetGlobalBuffer(gm_workspace + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
+            output_current_gm_tensor.SetGlobalBuffer(gm_output + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
 
             if (dft_xlength == 128 && dft_ylength == 128) { // shape(128,128)无法做优化
                 active_SpRI_flag = 0;
