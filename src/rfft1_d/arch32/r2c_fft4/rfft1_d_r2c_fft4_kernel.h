@@ -58,10 +58,13 @@ __aicore__ inline void ApplyFft4Twiddle(
 {
     int stepN = 128;
     int l2Step = min(row / stepN, 4194304 / 2 / col / stepN);
+    if (l2Step <= 0) {
+        l2Step = 1;
+    }
     int l2Blocks = row / stepN / l2Step;
 
-    auto xGlobalTmp = xGlobal[offset * N];
-    auto workGlobalTmp = workGlobal[offset * N];
+    auto xGlobalTmp = xGlobal[static_cast<int64_t>(offset) * N];
+    auto workGlobalTmp = workGlobal[static_cast<int64_t>(offset) * N];
     if (offset < batch - 1) {
         opMul.SetMatrix(xGlobalTmp, xGlobalTmp[N], twiddleGlobal, twiddleGlobal[col * (blockNum * l2Blocks + 1)], workGlobalTmp, workGlobalTmp[N]);
         opMul.Process(row, col, stepN, l2Step, blockNum << 1, blockIdx);
@@ -82,8 +85,8 @@ __aicore__ inline void UnpackFft4Output(
 
     CrossCoreSetFlag<0x0, PIPE_MTE3>(0x3);
     CrossCoreWaitFlag(0x3);
-    auto workGlobal2Tmp = workGlobal2[offset * N];
-    auto yGlobalTmp = yGlobal[offset * (N + 2)];
+    auto workGlobal2Tmp = workGlobal2[static_cast<int64_t>(offset) * N];
+    auto yGlobalTmp = yGlobal[static_cast<int64_t>(offset) * (static_cast<int64_t>(N) + 2)];
     if (offset < batch - 1) {
         op.SetMatrix(workGlobal2Tmp, workGlobal2Tmp[N], yGlobalTmp, yGlobalTmp[N + 2]);
     } else {
@@ -153,8 +156,8 @@ __aicore__ inline void CopyFft4RealInput(
     int calcNum = averageNum + (blockIdx < remainderNum);
 
     for (int l2Idx2 = l2Idx; l2Idx2 < l2Idx + l2Step; ++l2Idx2) {
-        auto xGlobalTmp = xGlobal[l2Idx2 * stepN + offset * N];
-        auto workGlobal2Tmp = workGlobal2[(l2Idx2 - l2Idx) * row * stepN + offset * N];
+        auto xGlobalTmp = xGlobal[static_cast<int64_t>(l2Idx2) * stepN + static_cast<int64_t>(offset) * N];
+        auto workGlobal2Tmp = workGlobal2[static_cast<int64_t>(l2Idx2 - l2Idx) * row * stepN + static_cast<int64_t>(offset) * N];
         for (int i = startIdx; i < startIdx + calcNum; ) {
             int compBatch = min(8192 / 32 / stepN, startIdx + calcNum - i);
             opmm.SetMatrix(xGlobalTmp[i * col * 32], workGlobal2Tmp[i * stepN * 32], 32, col, stepN, col * 32, stepN * 32);
@@ -164,8 +167,8 @@ __aicore__ inline void CopyFft4RealInput(
     }
 
     for (int l2Idx2 = l2Idx; l2Idx2 < l2Idx + l2Step; ++l2Idx2) {
-        auto xGlobalTmp = xGlobal[l2Idx2 * stepN + offset * N];
-        auto workGlobal2Tmp = workGlobal2[(l2Idx2 - l2Idx) * row * stepN + offset * N];
+        auto xGlobalTmp = xGlobal[static_cast<int64_t>(l2Idx2) * stepN + static_cast<int64_t>(offset) * N];
+        auto workGlobal2Tmp = workGlobal2[static_cast<int64_t>(l2Idx2 - l2Idx) * row * stepN + static_cast<int64_t>(offset) * N];
         for (int i = startIdx; i < startIdx + calcNum; ) {
             int compBatch = min(8192 / 32 / stepN, startIdx + calcNum - i);
             if (offset < batch - 1) {
@@ -190,7 +193,7 @@ __aicore__ inline void ComputeFft4Dft1(
     int blockIdx, int row, int stepN)
 {
     opmm.CopyInAReside(twiddleGlobalTmp, n1, n1);
-    auto workGlobal2Tmp = workGlobal2[offset * N];
+    auto workGlobal2Tmp = workGlobal2[static_cast<int64_t>(offset) * N];
 
     int totalNum = l2Step * n2;
     int averageNum = totalNum / blockNum;
@@ -219,9 +222,9 @@ __aicore__ inline void ComputeFft4Dft2(
     int blockNum, int blockIdx, CMatmulCustom<float> &opmm, int32_t n2, int32_t batch, int row, int col)
 {
     auto twiddleGlobalTmp2 = twiddleGlobalTmp[n1 * n1 * 3];
-    auto xGlobalTmp = xGlobal[l2Idx * stepN + offset * N];
+    auto xGlobalTmp = xGlobal[static_cast<int64_t>(l2Idx) * stepN + static_cast<int64_t>(offset) * N];
     auto workGlobal3Tmp = workGlobal3[l2Idx * stepN];
-    auto workGlobal2Tmp = workGlobal2[offset * N];
+    auto workGlobal2Tmp = workGlobal2[static_cast<int64_t>(offset) * N];
     Rfft1DR2CCommonKernel::Dft2Layout4 layout{workGlobal2Tmp, xGlobalTmp, workGlobal3Tmp,
         offset, batch, N, n1, row, col};
     Rfft1DR2CCommonKernel::Dft2Schedule schedule{n1, n2, l2Step, stepN, blockNum, blockIdx};
@@ -236,8 +239,8 @@ __aicore__ inline void ComputeFft4Dft3(
     GlobalTensor<float> &workGlobal3, int blockNum, int blockIdx, CMatmulCustom<float> &opmm,
     GlobalTensor<float> &twiddleGlobalTmp, int32_t n3, int32_t batch, int32_t n4)
 {
-    auto workGlobalTmp = workGlobal[(l2Idx % (l2Step * 2)) * stepN * col + offset * N];
-    auto workGlobal3Tmp = workGlobal3[(l2Idx % (l2Step * 2)) * stepN * col];
+    auto workGlobalTmp = workGlobal[static_cast<int64_t>(l2Idx % (l2Step * 2)) * stepN * col + static_cast<int64_t>(offset) * N];
+    auto workGlobal3Tmp = workGlobal3[static_cast<int64_t>(l2Idx % (l2Step * 2)) * stepN * col];
     int averageNum = l2Step * stepN / blockNum;
     int remainderNum = l2Step * stepN % blockNum;
     int startIdx = blockIdx * averageNum + min(blockIdx, remainderNum);
@@ -267,9 +270,9 @@ __aicore__ inline void ComputeFft4Dft4(
     int32_t batch, int row)
 {
     auto twiddleGlobalTmp2 = twiddleGlobalTmp[n3 * n3 * 3];
-    auto workGlobalTmp = workGlobal[(l2Idx % (l2Step * 2)) * stepN * col + offset * N];
-    auto workGlobal2Tmp = workGlobal2[l2Idx * stepN + offset * N];
-    auto workGlobal3Tmp = workGlobal3[(l2Idx % (l2Step * 2)) * stepN * col];
+    auto workGlobalTmp = workGlobal[static_cast<int64_t>(l2Idx % (l2Step * 2)) * stepN * col + static_cast<int64_t>(offset) * N];
+    auto workGlobal2Tmp = workGlobal2[static_cast<int64_t>(l2Idx) * stepN + static_cast<int64_t>(offset) * N];
+    auto workGlobal3Tmp = workGlobal3[static_cast<int64_t>(l2Idx % (l2Step * 2)) * stepN * col];
     int averageNum = n3 * l2Step / blockNum;
     int remainderNum = n3 * l2Step % blockNum;
     int startIdx = blockIdx * averageNum + min(blockIdx, remainderNum);
@@ -305,6 +308,9 @@ __aicore__ inline void ComputeFft4FirstStages(
 {
     int stepN = 128;
     int l2Step = min(col / stepN, 4194304 / row / stepN);
+    if (l2Step <= 0) {
+        l2Step = 1;
+    }
 
     for (int l2Idx = 0; l2Idx < col / stepN; l2Idx += l2Step) {
 
@@ -345,6 +351,9 @@ __aicore__ inline void ComputeFft4LastStages(
 {
     int stepN = 128;
     int l2Step = min(row / stepN, 4194304 / 2 / col / stepN);
+    if (l2Step <= 0) {
+        l2Step = 1;
+    }
 
     for (int l2Idx = 0; l2Idx < row / stepN; l2Idx += l2Step) {
 
@@ -385,6 +394,9 @@ __aicore__ inline void RunFft4_r2cCube(
         {
             int stepN = 128;
             int l2Step = min(row / stepN, 4194304 / 2 / col / stepN);
+            if (l2Step <= 0) {
+                l2Step = 1;
+            }
             int l2Blocks = row / stepN / l2Step;
             twiddleGlobal = twiddleGlobal[col * 2 * (blockNum * l2Blocks + 1)];
         }
@@ -454,7 +466,7 @@ extern "C" __global__ __aicore__ void fft4_r2c(
     int row = n1 * n2;
     int col = n3 * n4;
     int halfBatchCeil = (batch + 1) / 2;
-    workGlobal3 = workGlobal2[(batch + 1) * N];
+    workGlobal3 = workGlobal2[(static_cast<int64_t>(batch) + 1) * N];
 
     TPipe pipe;
     RunFft4_r2cVector(N, batch, blockNum, blockIdx, xGlobal, yGlobal, workGlobal, workGlobal2, workGlobal3,
