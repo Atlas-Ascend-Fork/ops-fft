@@ -67,9 +67,9 @@ extern "C" __global__ __aicore__ void dft_r2c(
     int32_t N0 = tiling_para[7];
     int32_t K0 = tiling_para[8];
 
-    int32_t m_loop = (M + M0 - 1) / M0;
-    int32_t n_loop = (N + N0 - 1) / N0;
-    int32_t k_loop = (K + K0 - 1) / K0;
+    int32_t m_loop = static_cast<int32_t>((static_cast<int64_t>(M) + M0 - 1) / M0);
+    int32_t n_loop = static_cast<int32_t>((static_cast<int64_t>(N) + N0 - 1) / N0);
+    int32_t k_loop = static_cast<int32_t>((static_cast<int64_t>(K) + K0 - 1) / K0);
     int32_t loop = batchSize * m_loop * n_loop;
 
     int32_t ping_flag = 1;

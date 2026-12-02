@@ -69,15 +69,15 @@ extern "C" __global__ __aicore__ void dft(__gm__ T_INPUT *__restrict__ gm_a, __g
         K0 = 128;
     }
 
-    int32_t m_loop = (M + M0 - 1) / M0;
+    int32_t m_loop = static_cast<int32_t>((static_cast<int64_t>(M) + M0 - 1) / M0);
     if (m_loop == 0) {
         m_loop = 1;
     }
-    int32_t n_loop = (N + N0 - 1) / N0;
+    int32_t n_loop = static_cast<int32_t>((static_cast<int64_t>(N) + N0 - 1) / N0);
     if (n_loop == 0) {
         n_loop = 1;
     }
-    int32_t k_loop = (K + K0 - 1) / K0;
+    int32_t k_loop = static_cast<int32_t>((static_cast<int64_t>(K) + K0 - 1) / K0);
     int32_t loop = batchSize * m_loop * n_loop;
 
     int32_t ping_flag = 1;
