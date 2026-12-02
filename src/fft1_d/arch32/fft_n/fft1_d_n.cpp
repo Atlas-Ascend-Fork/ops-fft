@@ -278,6 +278,20 @@ extern "C" aclError aclfftFft1DN(
     InitRadix(n, radixVec);
     int32_t repeatBatchSize = 0;
     ComputeRepeatBatchSize(n, batches, repeatBatchSize);
+    // 分块跨度上界校验（issue #513，对齐 R2C 同族 rfft1_d_r2c_host_common.h:352 的
+    // int32 偏移上界口径）：内核 SeparateRIzZLayout 的 batch 维 GM 偏移
+    // （batch_idx * 2 * inputN，fft1_d_n_kernel.h）以 int32 计算，n > 5242880 时
+    // ComputeRepeatBatchSize 回退整批下发（repeatBatchSize=batch、nRepeats=1），跨度
+    // 即 batch*2*n，超 2^31 时末段 batch 偏移回绕为负，DataCopy 越界读写且返回成功；
+    // 触发形态 n∈[2^23, 2^27] 且 batch > 2^30/n（如 n=2^23、batch≥129）。分块路径
+    // （n ≤ 5242880）单块跨度按 L2 预算恒 ≤ 10M float 不受限，故以实际分块跨度
+    // repeatBatchSize*2*n 判定，避免误拒大 batch 小 n 的合法分块场景
+    if (static_cast<uint64_t>(repeatBatchSize) * 2ULL * static_cast<uint64_t>(n) > (1ULL << 31)) {
+        std::cerr << "[ops-fft] aclfftFft1DN: batch*2*n="
+                  << static_cast<uint64_t>(repeatBatchSize) * 2ULL * static_cast<uint64_t>(n)
+                  << " out of supported range (int32 GM-offset limit)" << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
     const size_t inputSize = static_cast<size_t>(n) * batches * sizeof(float) * 2;
     const size_t outputSize = inputSize;
     std::vector<float> wMatrixHost;

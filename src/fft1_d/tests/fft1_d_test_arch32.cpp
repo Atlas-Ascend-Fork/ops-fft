@@ -178,6 +178,11 @@ namespace Fft1DApiIntegrationTest {
         if (aclfftFft1DStride(&dummy, &dummy, 256, 0, 1, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftFft1DStride(&dummy, &dummy, 256, 0, 2, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftFft1DStride(&dummy, &dummy, 256, 0, 3, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        // 12) batch×n 分块跨度上界拒绝（issue #513，对齐 R2C batch*(n+2) ≤ 2^31 口径）：
+        //     n=2^23 时 ComputeRepeatBatchSize 回退整批下发，batch=129 使跨度
+        //     129*2^24 > 2^31，内核 SeparateRIzZLayout int32 batch 偏移回绕为负越界
+        //     读写；门禁位于校验链内、先于任何设备分配，dummy 指针安全
+        if (aclfftFft1DN(&dummy, &dummy, 1u << 23, 0, 129, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (all_ok) {
             TEST_CASE_PASS_DETAIL(stats, "entry_reject_regression",
                                    "all reject paths return the documented error codes");
