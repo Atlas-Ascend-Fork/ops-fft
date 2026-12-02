@@ -425,7 +425,11 @@ inline BatchCompareOutcome BatchCompareAllData(const std::string& data_dir,
     std::string output;
     std::array<char, 4096> buffer;
     FILE* pipe = popen(cmd.c_str(), "r");
-    if (!pipe) return outcome;
+    if (!pipe) {
+        std::cerr << "[compare] popen failed for command: " << cmd << "\n";
+        outcome.scriptExit = -1;
+        return outcome;
+    }
     while (fgets(buffer.data(), buffer.size(), pipe) != nullptr) {
         output += buffer.data();
     }
