@@ -38,7 +38,7 @@ inline bool run_c2r_case(aclrtStream stream, const C2RTestCase& tc) {
         return false;
     }
 
-    uint32_t output_size = tc.n * tc.batch;
+    size_t output_size = static_cast<size_t>(tc.n) * static_cast<size_t>(tc.batch);
     std::vector<aclfftComplex> input_complex((tc.n / 2 + 1) * tc.batch);
     for (uint32_t i = 0; i < (tc.n / 2 + 1) * tc.batch; i++) {
         input_complex[i].x = input_flat[i * 2];
