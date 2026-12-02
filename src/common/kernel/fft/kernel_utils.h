@@ -210,14 +210,15 @@ __aicore__ __inline__ void copy_ubuf2gm(AscendC::GlobalTensor<float> dst, Ascend
     int32_t m_round = ROUND(m_actual, C0_SIZE);
     if (m_round == srcStride && m_round == dstStride) {
         AscendC::DataCopyPad(dst, src,
-                AscendC::DataCopyExtParams(1, n_actual * m_round * sizeof(float), 0, 0, 0));
+                AscendC::DataCopyExtParams(
+                    1, static_cast<size_t>(n_actual) * static_cast<size_t>(m_round) * sizeof(float), 0, 0, 0));
         return;
     }
     int32_t stride_SIZE = C0_SIZE;
-    if (srcStride % 2 == 0) {
+    if (dstStride % 2 == 0) {
         stride_SIZE = C0_SIZE / 2;
     }
-    if (srcStride % 4 == 0) {
+    if (dstStride % 4 == 0) {
         stride_SIZE = C0_SIZE / 4;
     }
 
