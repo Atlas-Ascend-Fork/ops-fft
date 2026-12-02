@@ -473,7 +473,10 @@ public:
         int64_t totalNum = static_cast<int64_t>(batch) * tileNum;
         int64_t averageNum = totalNum / blockNum;
         int64_t remainderNum = totalNum % blockNum;
-        int64_t startIdx = averageNum * blockIdx + min<int64_t>(blockIdx, remainderNum);
+        // min 为设备侧内建重载函数（非模板）：模板实参写法在 CANN 9.2.0 bisheng
+        // 编译失败（sip 联动 CI），混合 int/int64_t 实参直呼亦有模板推导风险，
+        // 显式统一为 int64_t 实参后两类设备编译器均可解析（!309 回归修复）
+        int64_t startIdx = averageNum * blockIdx + min(static_cast<int64_t>(blockIdx), remainderNum);
         int64_t calcNum = averageNum + (blockIdx < remainderNum);
 
         for (int64_t idx = startIdx; idx < startIdx + calcNum; ++idx) {
