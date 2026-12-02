@@ -15,6 +15,10 @@
 
 #include "test_common.h"
 
+#include <cerrno>
+#include <climits>
+#include <cstdlib>
+
 namespace OpsFftTest {
 
 // 全局测试统计定义
@@ -26,11 +30,18 @@ std::vector<std::string> g_failed_cases;
 // 未设置时取 0，行为与原实现一致
 int GetTestDeviceId()
 {
-    const char *env = std::getenv("OPS_FFT_TEST_DEVICE");
+    const char* env = std::getenv("OPS_FFT_TEST_DEVICE");
     if (env == nullptr || *env == '\0') {
         return 0;
     }
-    return std::atoi(env);
+    errno = 0;
+    char* end = nullptr;
+    const long parsed = std::strtol(env, &end, 10);
+    if (errno != 0 || end == env || *end != '\0' || parsed < 0 || parsed > INT_MAX) {
+        std::fprintf(stderr, "[WARN] Invalid OPS_FFT_TEST_DEVICE='%s', falling back to device 0\n", env);
+        return 0;
+    }
+    return static_cast<int>(parsed);
 }
 
 // 异常退出兜底清理（issue #384）：TEST_ASSERT 失败原先直接 std::exit(1)，ACL 资源
@@ -59,7 +70,7 @@ void ExitCleanupHandler()
     }
     aclrtResetDevice(GetTestDeviceId());
     aclFinalize();
-    const char *data_root = std::getenv("OPS_FFT_TEST_DATA_ROOT");
+    const char* data_root = std::getenv("OPS_FFT_TEST_DATA_ROOT");
     if (data_root != nullptr && *data_root != '\0') {
         // 清理范围与 main 收尾一致：限定各算子 *_data 测试数据目录（issue #363）
         std::string cleanup_cmd = std::string("find ") + ShellQuote(data_root) +
@@ -71,7 +82,8 @@ void ExitCleanupHandler()
 } // namespace
 
 // ACL 初始化
-int ACLManager::init(aclrtStream& stream) {
+int ACLManager::init(aclrtStream& stream)
+{
     // 初始化 ACL
     aclError ret = aclInit(nullptr);
     if (ret != ACL_SUCCESS) {
@@ -109,7 +121,8 @@ int ACLManager::init(aclrtStream& stream) {
 }
 
 // ACL 清理
-void ACLManager::finalize(aclrtStream& stream) {
+void ACLManager::finalize(aclrtStream& stream)
+{
     // 正常收尾置位（issue #384）：atexit 兜底不再重复执行
     g_acl_finalized_normally = true;
     if (stream != nullptr) {
