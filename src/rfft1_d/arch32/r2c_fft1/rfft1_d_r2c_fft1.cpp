@@ -86,8 +86,8 @@ extern "C" aclError aclfftRfft1DR2CFft1(float *x, float *y, uint32_t n,
     // host pinned 缓冲约 16KB；exec 分发层已将 n=1 改道 DFT，此处防直连绕过）；
     // 同时覆盖 n==0 与 batches==0 门禁（issue #239，与 exec 层口径一致）
     CHECK_ACL(RfftHost::ValidateR2CPowerOfTwoEntry("aclfftRfft1DR2CFft1", n, batches, isForward));
-    if (n < 2) {
-        std::cerr << "[ops-fft] aclfftRfft1DR2CFft1: n=" << n << " is not supported (n >= 2)" << std::endl;
+    if (n < 2 || n > 128) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft1: n=" << n << " is not supported (2 <= n <= 128)" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     // 平台管理器实例判空（issue #470）：实例为空时 GetCoreNum 返回 0，统一判 0

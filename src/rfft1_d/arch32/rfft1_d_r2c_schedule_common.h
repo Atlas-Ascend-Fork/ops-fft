@@ -280,7 +280,7 @@ __aicore__ inline void ProcessDft2Tiles(CMatmulCustom<float> &opmm, GlobalTensor
         for (int j = !idx ? startIdx % l2Step : 0; j < l2Step; ) {
             int compBatch = min(l2Step - j, calcNum - idx);
             compBatch = min(compBatch, 8192 / n2 / stepN);
-            if constexpr (Layout::wideOffsets) compBatch = max(1, compBatch);
+            compBatch = max(1, compBatch);
             layout.SetMatrix(opmm, i, j, n2, stepN);
             opmm.Process(0, 0, 0, n2, stepN, n2, compBatch);
             idx += compBatch;
