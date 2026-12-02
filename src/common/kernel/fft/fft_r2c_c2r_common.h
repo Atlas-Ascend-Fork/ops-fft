@@ -690,21 +690,21 @@ __aicore__ __inline__ void R2C_even_tail_calc(
     c2c_output_gm_tensor.SetGlobalBuffer(gm_c2c_output);
     output_gm_tensor.SetGlobalBuffer(gm_output);
 
-    uint32_t N = fft_n * 2;
+    uint64_t N = static_cast<uint64_t>(fft_n) * 2;
     uint32_t aiv_id = AscendC::GetBlockIdx();
     uint32_t aiv_num = AscendC::GetBlockNum() * 2;
 
-    int64_t out_imag_real_offset = batch_size * N / 2;
+    int64_t out_imag_real_offset = static_cast<int64_t>(batch_size) * static_cast<int64_t>(N) / 2;
 
     AscendC::DataCacheCleanAndInvalid<float, AscendC::CacheLine::ENTIRE_DATA_CACHE>(c2c_output_gm_tensor);
 
     if (fft_n <= 128) {
-        for(int i = 0; i < batch_size; i++) {
+        for (uint64_t i = 0; i < static_cast<uint64_t>(batch_size); i++) {
             if (aiv_id != 0) {
                 continue;
             }
-            int64_t offset = i * N;
-            int64_t offset_out = i * (N + 2);
+            int64_t offset = static_cast<int64_t>(i * N);
+            int64_t offset_out = static_cast<int64_t>(i * (N + 2));
             float temp_R0 = c2c_output_gm_tensor.GetValue(offset / 2);                         // 910B的 LD ST 特性
             float temp_I0 = c2c_output_gm_tensor.GetValue(out_imag_real_offset + offset / 2);
             output_gm_tensor.SetValue(offset_out, temp_R0 + temp_I0);
@@ -712,23 +712,21 @@ __aicore__ __inline__ void R2C_even_tail_calc(
             output_gm_tensor.SetValue(offset_out + N, temp_R0 - temp_I0);
             output_gm_tensor.SetValue(offset_out + N + 1, 0.0);
         }
-        return;
-    }
-
-    if (aiv_id == 0) {
-        float temp_R0 = c2c_output_gm_tensor.GetValue(0);
-        float temp_I0 = c2c_output_gm_tensor.GetValue(out_imag_real_offset);
-        output_gm_tensor.SetValue(0, temp_R0 + temp_I0);
-        output_gm_tensor.SetValue(0 + 1, 0.0);
-        output_gm_tensor.SetValue(0 + N, temp_R0 - temp_I0);
-        output_gm_tensor.SetValue(0 + N + 1, 0.0);
-    }
-    for(int i = 0; i < batch_size - 1; i++) {
-        if (i % aiv_num != aiv_id) {
-            continue;
+    } else {
+        if (aiv_id == 0) {
+            float temp_R0 = c2c_output_gm_tensor.GetValue(0);
+            float temp_I0 = c2c_output_gm_tensor.GetValue(out_imag_real_offset);
+            output_gm_tensor.SetValue(0, temp_R0 + temp_I0);
+            output_gm_tensor.SetValue(0 + 1, 0.0);
+            output_gm_tensor.SetValue(0 + N, temp_R0 - temp_I0);
+            output_gm_tensor.SetValue(0 + N + 1, 0.0);
         }
-        int64_t offset = i * N;
-        int64_t offset_out = i * (N + 2);
+        for (uint64_t i = 0; i + 1 < static_cast<uint64_t>(batch_size); i++) {
+            if (i % aiv_num != aiv_id) {
+                continue;
+            }
+            int64_t offset = static_cast<int64_t>(i * N);
+            int64_t offset_out = static_cast<int64_t>(i * (N + 2));
 
         float temp_R0 = c2c_output_gm_tensor.GetValue(offset / 2);                         // 910B的 LD ST 特性
         float temp_I0 = c2c_output_gm_tensor.GetValue(out_imag_real_offset + offset / 2);
@@ -740,9 +738,10 @@ __aicore__ __inline__ void R2C_even_tail_calc(
         output_gm_tensor.SetValue(offset_out + N + 2, temp_R1 + temp_I1);     // 下个Batch的首尾 连续的两个虚数
         output_gm_tensor.SetValue(offset_out + N + 3, 0.0);
 
-        if (i == batch_size - 2) {
-            output_gm_tensor.SetValue(offset_out + N + 2 + N, temp_R1 - temp_I1);
-            output_gm_tensor.SetValue(offset_out + N + 2 + N + 1, 0.0);
+            if (i + 2 == static_cast<uint64_t>(batch_size)) {
+                output_gm_tensor.SetValue(offset_out + N + 2 + N, temp_R1 - temp_I1);
+                output_gm_tensor.SetValue(offset_out + N + 2 + N + 1, 0.0);
+            }
         }
     }
 
