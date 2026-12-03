@@ -33,7 +33,7 @@ inline bool run_c2c_2d_case(aclrtStream stream, const C2C2DTestCase& tc) {
         return false;
     }
 
-    uint32_t total_complex = tc.fftX * tc.fftY * tc.batch;
+    size_t total_complex = static_cast<size_t>(tc.fftX) * static_cast<size_t>(tc.fftY) * static_cast<size_t>(tc.batch);
     if (input_flat.size() != total_complex * 2) {
         std::cerr << "  [ERROR] " << tc.name << ": input size mismatch: got " << input_flat.size()
                   << ", expected " << total_complex * 2 << std::endl;
@@ -42,7 +42,7 @@ inline bool run_c2c_2d_case(aclrtStream stream, const C2C2DTestCase& tc) {
 
     std::vector<aclfftComplex> input(total_complex);
     std::vector<aclfftComplex> output(total_complex);
-    for (uint32_t i = 0; i < total_complex; i++) {
+    for (size_t i = 0; i < total_complex; i++) {
         input[i].x = input_flat[i * 2];
         input[i].y = input_flat[i * 2 + 1];
     }
@@ -60,7 +60,7 @@ inline bool run_c2c_2d_case(aclrtStream stream, const C2C2DTestCase& tc) {
     }
 
     std::vector<float> output_flat(total_complex * 2);
-    for (uint32_t i = 0; i < total_complex; i++) {
+    for (size_t i = 0; i < total_complex; i++) {
         output_flat[i * 2] = output[i].x;
         output_flat[i * 2 + 1] = output[i].y;
     }
