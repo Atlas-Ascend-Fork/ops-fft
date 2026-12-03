@@ -35,6 +35,10 @@ configs = [
     # combination (n*stride=2^26) hitting the UINT16 fallback branch of the copy
     # helpers in fft1_d_stride_kernel.h
     {"name": "stride_forward_bigstride", "n": 256, "batch": 263168, "forward": True, "vertical": True},
+    # issue #515: stride=2000 (%8==0 but not a multiple of 64) makes the tail
+    # big-loop block S0_current=976, so cnt*dValue is not a multiple of 128 and
+    # hits the floor-truncation path of TransposeWithStrideAndCombineRI
+    {"name": "stride_forward_n65536_s2000", "n": 65536, "batch": 2000, "forward": True, "vertical": True},
     {"name": "fft_n_forward", "n": 32768, "batch": 1, "forward": True},
     {"name": "fft_n_roundtrip", "n": 32768, "batch": 1, "roundtrip": True},
     {"name": "fft_n_config", "n": 32768, "batch": 10, "forward": True},

@@ -278,6 +278,19 @@ __aicore__ __inline__ void TransposeWithStrideAndCombineRI(__gm__ float *__restr
             }
             int32_t current_repeat_cnt = ((p_loop_idx == p_loop_count - 1) && (p_loop_remain > 0)) ? p_loop_remain :
                                                                                                      singleBufRepeatCnt;
+            // 尾块/常规块统一 128 float 对齐工作集（issue #515）：本函数 gather 流水
+            // 以 128 float 为粒度铺开（两轮 16x16 uint16 转置块 128 float、虚实结合
+            // DataCopy 组 16 float、adds_v 重复窗 128 float，同型实现
+            // complex_combination_RI.h gather 亦明确要求 len 为 128 的倍数），而尾块
+            // dValue=S0_current 仅有 stride%8==0 传导的 8 元素倍数保证，cnt*dValue
+            // 非 128 倍数时各处 floor 计数截断尾部数据，双缓冲残留 UB 数据写回 GM
+            // 输出静默错值（f0e8bcd 修复 SeparateRI 时本函数遗漏）。将实/虚平面各
+            // 补零对齐到 Ma=ceil128(cnt*dValue)（补零量 ≤120 float），虚部装载基址
+            // 与各级计数统一按 Ma 表达：Ma==M 时与原路径逐位一致（存量对齐组合
+            // 零改动）；容量上 M≤6144 由 singleBufRepeatCnt 上界保证，错分时
+            // M≤6136、Ma≤6144，2*Ma 不超 buf0 48KB 分区容量
+            int32_t m_current = current_repeat_cnt * dValue;
+            int32_t m_aligned = (m_current + 127) / 128 * 128;
             auto buf0 = flag ? buf10 : buf20;
             auto buf0_tensor = flag ? buf10_tensor : buf20_tensor;
             auto buf1 = flag ? buf11 : buf21;
@@ -289,7 +302,7 @@ __aicore__ __inline__ void TransposeWithStrideAndCombineRI(__gm__ float *__restr
                               q_idx * singleUnitElementCount];
             LoadDataFromGmToUbDev(buf0_tensor, gm_src_tensor_shifted1,
                                current_repeat_cnt, dValue, Q * singleUnitElementCount);
-            auto buf0_tensor_shifted = buf0_tensor[current_repeat_cnt * dValue];
+            auto buf0_tensor_shifted = buf0_tensor[m_aligned];
             auto gm_src_tensor_shifted2 =
                 gm_src_tensor[static_cast<int64_t>(p_loop_idx) * singleBufRepeatCnt * Q * singleUnitElementCount +
                               q_idx * singleUnitElementCount + dValue];
@@ -298,9 +311,16 @@ __aicore__ __inline__ void TransposeWithStrideAndCombineRI(__gm__ float *__restr
 
             SET_FLAG(MTE2, V, event_id);
             WAIT_FLAG(MTE2, V, event_id);
+            // 实/虚平面尾部补零至 128 float 对齐（issue #515）：补零区与两段装载区
+            // 互不相交，随 V 流水在转置前完成，保证对齐铺开的各级计数覆盖到
+            // 尾部数据且补零区残留不落入有效输出
+            if (m_aligned > m_current) {
+                AscendC::Duplicate(buf0_tensor[m_current], 0.0f, m_aligned - m_current);
+                AscendC::Duplicate(buf0_tensor_shifted[m_current], 0.0f, m_aligned - m_current);
+            }
 
             // vtranspose
-            for (int32_t i = 0; i < current_repeat_cnt * dValue / 64; i++) {
+            for (int32_t i = 0; i < m_aligned / 64; i++) {
                 transpose_v<ArchType::ASCEND_V220, uint16_t>(
                     buf1_tensor[i * 128].template ReinterpretCast<uint16_t>(),
                     buf0_tensor[i * 128].template ReinterpretCast<uint16_t>()
@@ -312,7 +332,7 @@ __aicore__ __inline__ void TransposeWithStrideAndCombineRI(__gm__ float *__restr
                 buf0_tensor,
                 buf1_tensor,
                 AscendC::DataCopyParams(
-                    current_repeat_cnt * dValue / 16, // blockCount
+                    m_aligned / 16, // blockCount
                     2, // blockLen
                     0, // srcStride
                     2 // dstStride
@@ -321,9 +341,9 @@ __aicore__ __inline__ void TransposeWithStrideAndCombineRI(__gm__ float *__restr
 
             AscendC::DataCopy(
                 buf0_tensor[16],
-                buf1_tensor[current_repeat_cnt * dValue],
+                buf1_tensor[m_aligned],
                 AscendC::DataCopyParams(
-                    current_repeat_cnt * dValue / 16, // blockCount
+                    m_aligned / 16, // blockCount
                     2, // blockLen
                     0, // srcStride
                     2 // dstStride
@@ -332,7 +352,7 @@ __aicore__ __inline__ void TransposeWithStrideAndCombineRI(__gm__ float *__restr
             PIPE_BARRIER(V);
 
             // vtranspose
-            for (int32_t i = 0; i < current_repeat_cnt * dValue / 64; i++) {
+            for (int32_t i = 0; i < m_aligned / 64; i++) {
                 transpose_v<ArchType::ASCEND_V220, uint16_t>(
                     buf1_tensor[i * 128].template ReinterpretCast<uint16_t>(),
                     buf0_tensor[i * 128].template ReinterpretCast<uint16_t>()
@@ -341,7 +361,7 @@ __aicore__ __inline__ void TransposeWithStrideAndCombineRI(__gm__ float *__restr
             PIPE_BARRIER(V);
 
             adds_v<ArchType::ASCEND_V220, float>(buf0_tensor, buf1_tensor, 0.0f,
-                  current_repeat_cnt * dValue / 128,  // repeat
+                  m_aligned / 128,  // repeat
                   2,                                  // dstBlockStride
                   1,                                  // srcBlockStride
                   16 * 2,                             // dstRepeatStride
@@ -349,7 +369,7 @@ __aicore__ __inline__ void TransposeWithStrideAndCombineRI(__gm__ float *__restr
             );
 
             adds_v<ArchType::ASCEND_V220, float>(buf0_tensor[8], buf1_tensor[128], 0.0f,
-                  current_repeat_cnt * dValue / 128,  // repeat
+                  m_aligned / 128,  // repeat
                   2,                                  // dstBlockStride
                   1,                                  // srcBlockStride
                   16 * 2,                             // dstRepeatStride
@@ -357,7 +377,7 @@ __aicore__ __inline__ void TransposeWithStrideAndCombineRI(__gm__ float *__restr
             );
 
             adds_v<ArchType::ASCEND_V220, float>(buf0_tensor[64 * 2], buf1_tensor[64], 0.0f,
-                  current_repeat_cnt * dValue / 128,  // repeat
+                  m_aligned / 128,  // repeat
                   2,                                  // dstBlockStride
                   1,                                  // srcBlockStride
                   16 * 2,                             // dstRepeatStride
@@ -365,7 +385,7 @@ __aicore__ __inline__ void TransposeWithStrideAndCombineRI(__gm__ float *__restr
             );
 
             adds_v<ArchType::ASCEND_V220, float>(buf0_tensor[64 * 2 + 8], buf1_tensor[64 + 128], 0.0f,
-                  current_repeat_cnt * dValue / 128,  // repeat
+                  m_aligned / 128,  // repeat
                   2,                                  // dstBlockStride
                   1,                                  // srcBlockStride
                   16 * 2,                             // dstRepeatStride
