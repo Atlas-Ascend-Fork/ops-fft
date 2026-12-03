@@ -24,7 +24,7 @@ struct C2CTestCase {
 // issue #400 codecheck 收敛：诊断输出补充后 run_c2c_case 超出超大函数阈值，
 // 将执行阶段（roundtrip/单向 plan→exec→destroy）拆为独立 helper
 inline bool exec_c2c_plan_exec(const C2CTestCase& tc, std::vector<aclfftComplex>& input,
-                               std::vector<aclfftComplex>& output, uint32_t total_complex) {
+                               std::vector<aclfftComplex>& output, size_t total_complex) {
     if (tc.direction == 0) {
         aclfftHandle plan_fwd, plan_bwd;
         // roundtrip 布局与正向分支一致取用例 layout 字段（issue #387）：原先硬编码
@@ -77,7 +77,7 @@ inline bool run_c2c_case(aclrtStream stream, const C2CTestCase& tc) {
         return false;
     }
 
-    uint32_t total_complex = tc.n * tc.batch;
+    size_t total_complex = static_cast<size_t>(tc.n) * static_cast<size_t>(tc.batch);
     if (input_flat.size() != total_complex * 2) {
         std::cerr << "  [ERROR] " << tc.name << ": input size mismatch: got " << input_flat.size()
                   << ", expected " << total_complex * 2 << std::endl;
@@ -86,7 +86,7 @@ inline bool run_c2c_case(aclrtStream stream, const C2CTestCase& tc) {
 
     std::vector<aclfftComplex> input(total_complex);
     std::vector<aclfftComplex> output(total_complex);
-    for (uint32_t i = 0; i < total_complex; i++) {
+    for (size_t i = 0; i < total_complex; i++) {
         input[i].x = input_flat[i * 2];
         input[i].y = input_flat[i * 2 + 1];
     }
@@ -96,7 +96,7 @@ inline bool run_c2c_case(aclrtStream stream, const C2CTestCase& tc) {
     }
 
     std::vector<float> output_flat(total_complex * 2);
-    for (uint32_t i = 0; i < total_complex; i++) {
+    for (size_t i = 0; i < total_complex; i++) {
         output_flat[i * 2] = output[i].x;
         output_flat[i * 2 + 1] = output[i].y;
     }
