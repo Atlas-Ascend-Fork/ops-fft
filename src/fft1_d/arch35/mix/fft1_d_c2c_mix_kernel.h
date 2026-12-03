@@ -1200,29 +1200,34 @@ extern "C" __global__ __vector__ void fft_c2c_arch35_mix_multi_core(
     AscendC::DataCacheCleanAndInvalid<uint64_t, AscendC::CacheLine::ENTIRE_DATA_CACHE, AscendC::DcciDst::CACHELINE_OUT>(global);
     auto tilingData = reinterpret_cast<__gm__ FftAllMixTilingData *>(tiling);
 
-    int32_t batchSize = static_cast<int32_t>(tilingData->batchSize);
+    int64_t batchSize64 = tilingData->batchSize;
     int32_t fftN = static_cast<int32_t>(tilingData->fftN);
     int32_t radixListLen = tilingData->radixListLen;
     int32_t outer = tilingData->outer;
     int32_t scaleOut = tilingData->scaleOut;
     int32_t transpose = tilingData->transpose;
 
-    int32_t blockIdx = AscendC::GetBlockIdx();
-    int32_t blockNum = AscendC::GetBlockNum();
-
-    int32_t localBatch = (batchSize + blockNum - 1) / blockNum;
-    int32_t batchStart = localBatch * blockIdx;
-
-    if (batchStart >= batchSize) {
+    int64_t blockIdx64 = AscendC::GetBlockIdx();
+    int64_t blockNum64 = AscendC::GetBlockNum();
+    if (batchSize64 <= 0 || batchSize64 > INT32_MAX || blockNum64 <= 0) {
         return;
     }
 
-    localBatch = (localBatch < batchSize - batchStart)
-        ? localBatch
-        : (batchSize - batchStart);
+    int64_t localBatch64 = (batchSize64 + blockNum64 - 1) / blockNum64;
+    int64_t batchStart64 = localBatch64 * blockIdx64;
 
-    int64_t localOffset = static_cast<int64_t>(batchStart) * fftN * 2;
-    int64_t fullBufferFloats = static_cast<int64_t>(batchSize) * fftN * 2;
+    if (batchStart64 >= batchSize64) {
+        return;
+    }
+
+    localBatch64 = (localBatch64 < batchSize64 - batchStart64)
+        ? localBatch64
+        : (batchSize64 - batchStart64);
+    int32_t localBatch = static_cast<int32_t>(localBatch64);
+    int32_t batchStart = static_cast<int32_t>(batchStart64);
+
+    int64_t localOffset = batchStart64 * fftN * 2;
+    int64_t fullBufferFloats = batchSize64 * fftN * 2;
 
     __gm__ float *inputLocal = input + localOffset;
     __gm__ float *workspaceLocal0 = workspace + localOffset;
