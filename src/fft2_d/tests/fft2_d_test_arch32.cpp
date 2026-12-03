@@ -51,12 +51,13 @@ namespace Fft2DApiIntegrationTest {
             // （VEC/CUBE 两侧偏移口径刻意不同），存量用例最大 loop_count=8 全部
             // 走小循环分支，大循环零触达；补 128x64（batchNumsPerLoop=1 档位 +
             // loop_count=1002）与 32x32（loop_count=501）两档触发
-            // 注：64x64 forward batch=1002（loop_count=501、尾段 2 batch）实测
-            // 触发 big_loop 尾段全批错果（首错 idx=8192000 恰为尾段首 batch，
-            // 16379/8208384 超差），属存量内核缺陷非用例问题，待定界修复后
-            // 单独补充该组合用例
+            // 64x64 forward batch=1002（batchNumsPerLoop=2 档位、loop_count=501、
+            // 尾段 2 batch）：曾因 big_loop 尾段窗口复用与 pass1 B-load 的跨 pipe
+            // 冒险实测错果（首错 idx=8192000 恰为尾段首 batch），issue #498 于
+            // 内核增加 phase 边界屏障后补充覆盖
             {"dd_128x64_forward_b1002", 128, 64,  1002, ACLFFT_FORWARD},
             {"dd_32x32_forward_b4004",  32,  32,  4004, ACLFFT_FORWARD},
+            {"dd_64x64_forward_b1002",  64,  64,  1002, ACLFFT_FORWARD},
         };
         OpsFftTest::RunBatchTests(stream, stats, "fft2_d", cases, run_c2c_2d_case);
         run_makeplan2d_type_reject_test(stats);

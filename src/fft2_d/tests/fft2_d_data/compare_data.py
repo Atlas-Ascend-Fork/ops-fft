@@ -41,6 +41,9 @@ configs = {
     "dd_128x64_backward": {"atol": 1.0, "rtol": 1e-2},
     "dd_128x64_forward_b1002": {"atol": 1e-2, "rtol": 1e-3},
     "dd_32x32_forward_b4004": {"atol": 1e-2, "rtol": 1e-3},
+    # issue #498: 64x64 big-loop tail case, tolerance follows the forward
+    # same-family convention (1e-2/1e-3)
+    "dd_64x64_forward_b1002": {"atol": 1e-2, "rtol": 1e-3},
 }
 
 curr_dir = os.path.dirname(os.path.realpath(__file__))

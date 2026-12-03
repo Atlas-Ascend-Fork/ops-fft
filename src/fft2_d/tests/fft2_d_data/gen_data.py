@@ -50,6 +50,9 @@ configs = [
     # 触发 big_loop 分档（VEC/CUBE 偏移口径不同），128x64 兼补 CalcBatchNumsPerLoop=1 档位
     {"name": "dd_128x64_forward_b1002", "fft_x": 128, "fft_y": 64, "batch": 1002, "forward": True},
     {"name": "dd_32x32_forward_b4004", "fft_x": 32, "fft_y": 32, "batch": 4004, "forward": True},
+    # L2 大循环分支用例（issue #498）：64x64 batchNumsPerLoop=2 档位，batch=1002 →
+    # loop_count=501 > 500、尾段 2 batch，守护 big_loop 尾段窗口复用修复
+    {"name": "dd_64x64_forward_b1002", "fft_x": 64, "fft_y": 64, "batch": 1002, "forward": True},
 ]
 
 

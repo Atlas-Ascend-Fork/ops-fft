@@ -28,6 +28,11 @@ const int16_t SYNC_SINGLE_CV_MODE_CODE = 2;
 
 const int16_t SYNC_SINGLE_VC_FLAG_ID = 1;
 const int16_t SYNC_SINGLE_CV_FLAG_ID = 2;
+// issue #498: phase 边界屏障专用 flag。big_loop 分档下 phase A（后几轮大循环）与
+// phase B（第一轮大循环）复用同一 gm_output 窗口段，而 pass1 末瓦片的 CV 释放
+// （PIPE_FIX）与同轮 B-load（MTE2）跨 pipe 无序，窗口复用使该乱序成为真冒险；
+// CUBE 侧 phase A 全部结束后置位、VEC 侧进入 phase B 复写窗口前等待，形成跨核屏障
+const int16_t SYNC_SINGLE_PHASE_FLAG_ID = 3;
 
 // L2 cache 大循环阈值：VEC/CUBE 两分支共用同一编号空间
 // （big_loop_idx * L2_CACHE_LOOP_NUM 偏移需两侧一致），调整前必须同步对账两侧分段逻辑。
@@ -1725,6 +1730,10 @@ extern "C" __global__ __aicore__ void dd(
             AscendC::CrossCoreWaitFlag(flag_id); // 等待上一轮计算结束
         }
         }
+        // issue #498: phase 边界屏障——等待 CUBE 侧 phase A 全部结束后，
+        // phase B 才开始复写 gm_output 窗口段
+        flag_id = SYNC_SINGLE_PHASE_FLAG_ID;
+        AscendC::CrossCoreWaitFlag(flag_id);
         //再执行第一轮大循环
         for (int32_t loop_idx = 0; loop_idx < L2_CACHE_LOOP_NUM; loop_idx  ++){
             if ((loop_idx % AscendC::GetBlockNum()) != (AscendC::GetBlockIdx() / 2)) {
@@ -1920,6 +1929,10 @@ extern "C" __global__ __aicore__ void dd(
 
         }
         }
+        // issue #498: phase 边界屏障——phase A 全部结束后置位（PIPE_FIX 按序晚于
+        // pass2 fixpipe，传递序于 pass1 对窗口段的读取），VEC 侧进入 phase B 前等待
+        flag_id = SYNC_SINGLE_PHASE_FLAG_ID;
+        AscendC::CrossCoreSetFlag<SYNC_SINGLE_CV_MODE_CODE, PIPE_FIX>(flag_id);
         //再执行第一轮大循环
          for (int32_t loop_idx = 0; loop_idx < L2_CACHE_LOOP_NUM; loop_idx  ++){
             if (loop_idx % AscendC::GetBlockNum() != AscendC::GetBlockIdx()) {
