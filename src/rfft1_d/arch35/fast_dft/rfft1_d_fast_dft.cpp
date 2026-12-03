@@ -162,7 +162,8 @@ extern "C" __global__ __aicore__ void rfft1_d_fast_dft(
     return;
 }
 
-extern "C" aclError aclfftRfft1D(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, void* stream)
+static aclError ValidateRfft1DFastDftParams(
+    const float* x, const float* y, uint32_t n, int32_t norm, uint32_t batches)
 {
     if (x == nullptr || y == nullptr) {
         std::cerr << "[ops-fft] aclfftRfft1D: input/output pointer is null" << std::endl;
@@ -191,8 +192,18 @@ extern "C" aclError aclfftRfft1D(float* x, float* y, uint32_t n, int32_t norm, u
         std::cerr << "[ops-fft] aclfftRfft1D: batches=0 is not supported" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
+    return ACL_SUCCESS;
+}
+
+extern "C" aclError aclfftRfft1D(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, void* stream)
+{
+    CHECK_ACL(ValidateRfft1DFastDftParams(x, y, n, norm, batches));
 
     auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    if (ascendcPlatform == nullptr) {
+        std::cerr << "[ops-fft] aclfftRfft1D: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
     uint32_t coreNum = ascendcPlatform->GetCoreNumAic();
     // 平台信息查询失败时 GetCoreNumAic 可能返回 0（同仓其余 13 处入口均已兜底），
     // 以 0 block 启动内核行为未定义，D2H 会把未写入的缓冲当结果返回（issue #112）
