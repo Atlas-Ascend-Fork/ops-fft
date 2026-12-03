@@ -12,10 +12,10 @@
 
 namespace Rfft1DApiIntegrationTest {
     // issue #408: 对照 arch32 的 entry_reject_regression（rfft1_d_test_arch32.cpp，
-    // #227 引入），aclfftRfft1D（FastDFT 直连入口）在 rfft1_d_fast_dft.cpp 有 5 道
-    // 负向守卫（空指针/n==0/n>4096/norm 非法/batches==0），arch35 测试此前仅正向
-    // 精度用例、零拒绝断言——入口校验被重构删除时 950 侧 UT 仍全绿（#147/#284
-    // 同类先例）。逐一断言既有校验链的错误码
+    // #227 引入），aclfftRfft1D（FastDFT 直连入口）在 rfft1_d_fast_dft.cpp 有 6 道
+    // 负向守卫（空指针/n==0/n>4096/norm 非法/batches==0/batches>INT32_MAX），arch35
+    // 测试此前仅正向精度用例、零拒绝断言——入口校验被重构删除时 950 侧 UT 仍全绿
+    // （#147/#284 同类先例）。逐一断言既有校验链的错误码
     static void run_entry_reject_regression_test(OpsFftTest::TestStats& stats) {
         TEST_CASE_BEGIN("entry_reject_regression");
         float dummy = 0.0f;
@@ -32,6 +32,12 @@ namespace Rfft1DApiIntegrationTest {
         if (aclfftRfft1D(&dummy, &dummy, 256, -1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         // 5) batches==0 拒绝（issue #226）
         if (aclfftRfft1D(&dummy, &dummy, 256, 0, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        // 6) batches 上界拒绝（issue #516）：超 INT32_MAX 时内核 uint32 重构
+        // totalBatches/batchesPerCoreCeil 回绕（整除组合设备侧除零、非整除组合
+        // 批数错值致输出未写仍返回成功），入口对齐 fft2_d_dd #324/#513 fft_n
+        // 同族上界门禁
+        if (aclfftRfft1D(&dummy, &dummy, 256, 0, 0x80000000u, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftRfft1D(&dummy, &dummy, 256, 0, 0xFFFFFFFFu, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (all_ok) {
             TEST_CASE_PASS_DETAIL(stats, "entry_reject_regression",
                                   "all aclfftRfft1D reject paths return ACL_ERROR_INVALID_PARAM");

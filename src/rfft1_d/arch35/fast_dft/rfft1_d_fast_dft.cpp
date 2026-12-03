@@ -9,6 +9,7 @@
  */
 
 #include <cmath>
+#include <limits>
 #include <vector>
 
 #include "rfft1_d_tilingdata.h"
@@ -190,6 +191,16 @@ static aclError ValidateRfft1DFastDftParams(
     // batches=0 时输入尺寸为 0，0 字节拷贝与空内核启动返回"成功"但输出缓冲未写入
     if (batches == 0) {
         std::cerr << "[ops-fft] aclfftRfft1D: batches=0 is not supported" << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    // batches 上界拒绝（issue #516，对齐 fft2_d_dd.cpp #324 >INT32_MAX、R2C 暂存
+    // batch*(n+2)>2^31 门禁与 #513 fft_n 溢出拒绝同族口径）：tiling 仅传商与余，
+    // 内核 KernelRfftFastDFT 按 uint32 重构 totalBatches=batches+(cores-batches%cores)
+    // 并以 totalBatches/cores 得 batchesPerCoreCeil，batches 接近 UINT32_MAX 时回绕为
+    // 0 触发设备侧除零、非整除组合回绕为错值，matmul M 维错误致输出未按预期写入，
+    // D2H 拷回未初始化数据仍返回 ACL_SUCCESS；门禁为纯类型上界，正常路径零改动
+    if (batches > static_cast<uint32_t>(std::numeric_limits<int32_t>::max())) {
+        std::cerr << "[ops-fft] aclfftRfft1D: batches=" << batches << " exceeds INT32_MAX" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     return ACL_SUCCESS;

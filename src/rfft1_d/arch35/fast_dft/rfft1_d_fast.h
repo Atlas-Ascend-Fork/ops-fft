@@ -93,14 +93,22 @@ public:
 
         batches = batchesPerCore * cores + leftOverBatches;
         advancedBatches = leftOverBatches == 0 ? 0 : cores - leftOverBatches;
-        totalBatches = batches + advancedBatches;
-        batchesPerCoreCeil = (batches + advancedBatches) / GetBlockNum();
+        // ceil 补齐批数与每核批数按 uint64 计算后再窄化（issue #516）：全 uint32
+        // 链路在 batches 接近 UINT32_MAX 时回绕（整除组合回绕为 0 触发
+        // CountWholeDft 除零、非整除组合批数错值），入口 >INT32_MAX 门禁下
+        // batches+advancedBatches < 2^32，窄化无损；正常路径数值不变
+        uint64_t totalBatches64 = static_cast<uint64_t>(batches) + advancedBatches;
+        totalBatches = static_cast<uint32_t>(totalBatches64);
+        batchesPerCoreCeil = static_cast<uint32_t>(totalBatches64 / cores);
     }
 
     __aicore__ inline void Init(GM_ADDR x, GM_ADDR dftMatrix, GM_ADDR y)
     {
-        xGm.SetGlobalBuffer((__gm__ DTYPE_X*)x, totalBatches * fftLength);
-        yGm.SetGlobalBuffer((__gm__ DTYPE_Y*)y, batches * modeLength);
+        // 缓冲上界按 uint64 计算后再传参（issue #516）：SetGlobalBuffer 形参为
+        // uint64_t，uint32 乘积先回绕再提升会得到错误上界；寻址偏移本就为 int64，
+        // 此处仅修上界口径
+        xGm.SetGlobalBuffer((__gm__ DTYPE_X*)x, static_cast<uint64_t>(totalBatches) * fftLength);
+        yGm.SetGlobalBuffer((__gm__ DTYPE_Y*)y, static_cast<uint64_t>(batches) * modeLength);
 
         dftGm.SetGlobalBuffer((__gm__ DTYPE_X*)dftMatrix, dftOverallSize);
     }
