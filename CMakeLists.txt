@@ -65,6 +65,11 @@ set_target_properties(${OPS_FFT} PROPERTIES
     OUTPUT_NAME "cann_ops_fft"  # 生成 libcann_ops_fft.so
 )
 
+# 库构建侧导出宏（issue #523）：cann_ops_fft.h 的 ACLFFT_API 在 Windows 下
+# 依 ACLFFT_EXPORTS 区分 dllexport/dllimport，本库构建时定义（PRIVATE 不外泄），
+# 消费侧不定义得到 dllimport
+target_compile_definitions(${OPS_FFT} PRIVATE ACLFFT_EXPORTS)
+
 # 设置公共包含目录
 target_include_directories(${OPS_FFT} PUBLIC
     ${CMAKE_SOURCE_DIR}/include

@@ -20,9 +20,15 @@
 #include <stddef.h>
 #include "acl/acl.h"
 
-/* 导出宏定义 */
+/* 导出宏定义（issue #523）：Windows 下以 ACLFFT_EXPORTS 区分库构建与库消费，
+ * 构建本库时定义得到 dllexport，消费侧包含本头并链接库时得到 dllimport；
+ * 非 Windows 平台保持 default 可见性不变 */
 #if defined(_WIN32) || defined(__CYGWIN__)
-    #define ACLFFT_API __declspec(dllexport)
+    #ifdef ACLFFT_EXPORTS
+        #define ACLFFT_API __declspec(dllexport)
+    #else
+        #define ACLFFT_API __declspec(dllimport)
+    #endif
 #else
     #define ACLFFT_API __attribute__((visibility("default")))
 #endif

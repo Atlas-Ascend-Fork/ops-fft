@@ -35,13 +35,13 @@ build.sh 支持多种功能，可通过 `--help` 参数查看所有选项：
 | 参数 | 必选/可选 | 说明 |
 |------|----------|------|
 | `--ops=OP_LIST` | 可选 | 指定要编译的算子列表，多个算子用逗号分隔（如：`--ops=rfft1_d,irfft1_d`）。不指定时编译所有算子。 |
-| `--run` | 可选 | 编译后执行测试（脚本内部自动启用 BUILD_TESTING，无需手动设置）。除 NPU 算子用例外，还会自动执行 tests/host、tests/python、tests/scripts 三个 pytest 回归目录（需 pytest，未安装时跳过并告警）。 |
+| `--run` | 可选 | 编译后执行测试（脚本内部自动启用 BUILD_TESTING，无需手动设置）。除 NPU 算子用例外，还会自动执行 pytest 回归目录 tests/host、tests/python（需 pytest，未安装时跳过并告警）；tests/scripts 为独立的 bash 回归套件（`test_*.sh`），不依赖 pytest，`--run` 时照常执行。 |
 | `--pkg` | 可选 | 编译并打包成 .run 安装包。 |
 | `--soc=SOC` | 可选 | 指定目标 SoC 型号，支持大小写不敏感输入（如：`--soc=ascend950` 或 `--soc=Ascend950`）。默认为 `Ascend950`。 |
 | `--cann_3rd_lib_path=PATH` | 可选 | 指定 CANN 三方依赖目录。默认为项目根目录下的 `third_party`，指定的目录必须已存在。 |
 | `-j[N]` | 可选 | 指定编译线程数，默认为 8（如：`-j16`）。若线程数超过 CPU 核心数，会自动调整为 CPU 核心数。 |
 | `--test-timeout=N` | 可选 | 指定测试超时时间（单位：秒），默认为 300。仅在 `--run` 模式下有效。 |
-| `--test=TEST_FILTER` | 可选 | 按过滤条件只运行指定测试（逗号分隔，如 `--test=fft1_d`）。仅在 `--run` 模式下有效。 |
+| `--test=TEST_FILTER` | 可选 | 按过滤条件只运行指定测试（逗号分隔，如 `--test=fft1_d`）。设置后自动启用测试执行（等效隐式 `--run`），也可与 `--run` 组合使用。 |
 | `-v, --verbose` | 可选 | 输出详细构建日志。 |
 | `--make_clean` | 可选 | 清理构建产物。 |
 | `-h, --help` | 可选 | 显示帮助信息。 |

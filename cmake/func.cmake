@@ -16,6 +16,12 @@
 # 提供统一的算子注册和测试注册接口
 ##############################################################################
 
+# python 解析（issue #524）：build.sh 预检允许 python 兜底（无 python3 命名时
+# 校验 python 版本通过），CMake 内硬编码 python3 会与之脱节；统一 find_program
+# 解析一次（python3 优先），configure 期检查与构建期自定义命令共用
+find_program(OPS_FFT_PYTHON_EXECUTABLE NAMES python3 python)
+mark_as_advanced(OPS_FFT_PYTHON_EXECUTABLE)
+
 ##############################################################################
 # 函数: register_operator
 #
@@ -117,19 +123,23 @@ function(register_operator)
 
     # 添加算子特定的包含目录（主目录 + arch目录及其子目录）
     # 递归收集arch目录下的所有子目录作为include path
+    # ARCH_INCLUDE_DIRS 先初始化（issue #521）：arch 目录无 .h 时 GLOB 为空、
+    # APPEND 不执行，对未定义变量直接 REMOVE_DUPLICATES 会使 configure 报错
+    set(ARCH_INCLUDE_DIRS "")
     file(GLOB_RECURSE ARCH_INC_DIRS "${OP_SOURCE_DIR}/${ARG_ARCH_DIR}/*.h")
     foreach(inc_file ${ARCH_INC_DIRS})
         get_filename_component(inc_dir ${inc_file} DIRECTORY)
         list(APPEND ARCH_INCLUDE_DIRS ${inc_dir})
     endforeach()
-    list(REMOVE_DUPLICATES ARCH_INCLUDE_DIRS)
+    if(ARCH_INCLUDE_DIRS)
+        list(REMOVE_DUPLICATES ARCH_INCLUDE_DIRS)
+    endif()
 
     target_include_directories(${OPS_FFT} PRIVATE
         ${OP_SOURCE_DIR}
         ${OP_SOURCE_DIR}/${ARG_ARCH_DIR}
         ${ARCH_INCLUDE_DIRS}
     )
-
 
 endfunction()
 
@@ -241,7 +251,7 @@ function(check_pkg_build_deps pkg_name)
         set(_pkg_ascend_home_path "$ENV{ASCEND_HOME_PATH}")
     endif()
     execute_process(
-        COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_build_dependencies.py
+        COMMAND ${OPS_FFT_PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_build_dependencies.py
                 "${_pkg_ascend_home_path}" ${CANN_VERSION_${pkg_name}_BUILD_DEPS}
         RESULT_VARIABLE result
     )
@@ -262,7 +272,7 @@ endfunction()
 function(add_version_info_targets)
     foreach(pkg_name ${CANN_VERSION_PACKAGES})
         add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/version.${pkg_name}.info
-            COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/generate_version_info.py --output ${CMAKE_BINARY_DIR}/version.${pkg_name}.info
+            COMMAND ${OPS_FFT_PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/generate_version_info.py --output ${CMAKE_BINARY_DIR}/version.${pkg_name}.info
                     "${CANN_VERSION_${pkg_name}_VERSION}" ${CANN_VERSION_${pkg_name}_RUN_DEPS}
             DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/version.cmake ${CMAKE_CURRENT_SOURCE_DIR}/scripts/generate_version_info.py
             VERBATIM
