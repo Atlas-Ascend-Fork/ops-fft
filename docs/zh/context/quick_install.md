@@ -41,7 +41,7 @@
 
    > **说明：**
    > - 其中 torch 版本口径与 .pre-commit-config.yaml 保持一致（torch==2.8.0+cpu），并通过 requirements.txt 内置的 PyTorch CPU 源（--extra-index-url）安装。
-   > - 若仅编译算子、不执行测试回归，可跳过本步骤。
+   > - 安装上述测试依赖需要 Python 3.9–3.13。若仅编译算子、不执行测试回归，可跳过本步骤。
 
 ## 环境准备（二选一）
 
