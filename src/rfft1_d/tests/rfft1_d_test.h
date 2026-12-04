@@ -38,7 +38,7 @@ inline bool run_r2c_case(aclrtStream stream, const R2CTestCase& tc) {
         return false;
     }
 
-    uint32_t total_input = tc.n * tc.batch;
+    size_t total_input = static_cast<size_t>(tc.n) * static_cast<size_t>(tc.batch);
     if (input_flat.size() != total_input) {
         std::cerr << "  [ERROR] " << tc.name << ": input size mismatch: got " << input_flat.size()
                   << ", expected " << total_input << std::endl;
