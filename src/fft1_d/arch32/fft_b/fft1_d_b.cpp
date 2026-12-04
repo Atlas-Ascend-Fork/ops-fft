@@ -62,8 +62,9 @@ static std::vector<int32_t> InitIndexB(uint32_t n, const std::vector<uint32_t> &
         }
     } else {
         int64_t nRadix = radixVec[0];
+        // radixVec 来自 InitRadixB 档位表，radixVec[1] ∈ {16, 32, 64}，M = radixVec[1] * 2
+        // 恒 ≥ 32，原 M == 0 兜底对可达输入静态不可达，已删除（issue #541）
         int64_t M = radixVec[1] * 2;
-        if (M == 0) M = 1;
         int64_t col = 128 * 128 / M;
         int64_t fftN = nRadix * M / 2;
         if (radixVec[0] == radixVec[1] && radixVec[1] == 16) {
