@@ -155,7 +155,8 @@ public:
         this->dstGlobalReal = dstGlobalReal;
         this->dstGlobalImag = dstGlobalImag;
     }
-    __aicore__ inline void Process(int srcOffset, int dstOffset, int n1, int n2, int n3) {
+    __aicore__ inline void Process(int64_t srcOffset, int64_t dstOffset, int n1, int n2, int n3)
+    {
         if (n3 == 0) {
             return;
         }
@@ -170,7 +171,10 @@ public:
             }
         }
     }
-    __aicore__ inline void Process(int srcOffset, int dstOffset, int n1, int n2, int n3, int batch, int batchStride, int blockNum, int blockIdx) {
+    __aicore__ inline void Process(
+        int64_t srcOffset, int64_t dstOffset, int n1, int n2, int n3, int batch, int64_t batchStride, int blockNum,
+        int blockIdx)
+    {
         if (n3 == 0) {
             return;
         }
@@ -183,29 +187,30 @@ public:
 
         int tileNum1 = n1 / step1;
         int tileNum2 = n2 / step2;
-        int tilesPerBatch = tileNum1 * tileNum2;
+        int64_t tilesPerBatch = static_cast<int64_t>(tileNum1) * tileNum2;
 
-        int totalNum = batch * tilesPerBatch;
-        int averageNum = totalNum / blockNum;
-        int remainderNum = totalNum % blockNum;
-        int startIdx = averageNum * blockIdx + min(blockIdx, remainderNum);
-        int calcNum = averageNum + (blockIdx < remainderNum);
+        int64_t totalNum = static_cast<int64_t>(batch) * tilesPerBatch;
+        int64_t averageNum = totalNum / blockNum;
+        int64_t remainderNum = totalNum % blockNum;
+        int64_t blockIdx64 = blockIdx;
+        int64_t startIdx = averageNum * blockIdx64 + min(blockIdx64, remainderNum);
+        int64_t calcNum = averageNum + (blockIdx64 < remainderNum);
 
-        for (int idx = 0; idx < calcNum; ++idx) {
-            int taskIdx = startIdx + idx;
-            int batchIdx = taskIdx / tilesPerBatch;
-            int tileIdx = taskIdx % tilesPerBatch;
+        for (int64_t idx = 0; idx < calcNum; ++idx) {
+            int64_t taskIdx = startIdx + idx;
+            int64_t batchIdx = taskIdx / tilesPerBatch;
+            int64_t tileIdx = taskIdx % tilesPerBatch;
 
-            int i1 = tileIdx / tileNum2 * step1;
-            int i2 = tileIdx % tileNum2 * step2;
+            int i1 = static_cast<int>(tileIdx / tileNum2 * step1);
+            int i2 = static_cast<int>(tileIdx % tileNum2 * step2);
 
-            int srcBatchOffset = srcOffset + batchIdx * batchStride;
-            int dstBatchOffset = dstOffset + batchIdx * batchStride;
+            int64_t srcBatchOffset = srcOffset + batchIdx * batchStride;
+            int64_t dstBatchOffset = dstOffset + batchIdx * batchStride;
 
             ProcessTile(srcBatchOffset, dstBatchOffset, n1, n2, n3, step1, step2, i1, i2);
-
         }
     }
+
 private:
     __aicore__ inline void ComputeTransposeTile(
         int step1, int n3, LocalTensor<T> &dstLocalReal, LocalTensor<T> &srcLocalReal, int step2,
@@ -259,8 +264,9 @@ private:
         wkImag = inQueueSrc.DeQue<T>();
     }
 
-    __aicore__ inline void ProcessTile(int srcOffset, int dstOffset, int n1, int n2, int n3,
-                                      int step1, int step2, int i1, int i2) {
+    __aicore__ inline void ProcessTile(
+        int64_t srcOffset, int64_t dstOffset, int n1, int n2, int n3, int step1, int step2, int i1, int i2)
+    {
         LocalTensor<T> srcLocalReal = inQueueSrc.AllocTensor<T>();
         LocalTensor<T> srcLocalImag = inQueueSrc.AllocTensor<T>();
 

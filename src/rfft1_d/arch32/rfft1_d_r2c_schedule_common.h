@@ -73,8 +73,10 @@ struct VectorQueues {
         GlobalTensor<float> &workGlobal2, int32_t N, int halfBatchCeil)
     {
         Attach(opMul, op);
-        opMul.SetMatrix(twiddleGlobal, twiddleGlobal[N], workGlobal, workGlobal[N * halfBatchCeil],
-            workGlobal2, workGlobal2[N * halfBatchCeil]);
+        int64_t halfBatchOffset = static_cast<int64_t>(N) * halfBatchCeil;
+        opMul.SetMatrix(
+            twiddleGlobal, twiddleGlobal[N], workGlobal, workGlobal[halfBatchOffset], workGlobal2,
+            workGlobal2[halfBatchOffset]);
     }
 };
 
@@ -87,14 +89,20 @@ __aicore__ inline void UnpackScheduledPair(
     if (blockN == 0 || blockNum == 0) return;
     startIdxVec = i + startIdx + (blockIdx & 1) * (calcNum / 2);
     calcNumVec = calcNum / 2 + (blockIdx & 1) * (calcNum & 1);
-    auto unpackSrc = workGlobal[(startIdxVec - i + o) * N];
+    int64_t unpackOffset = (static_cast<int64_t>(startIdxVec) - i + o) * N;
+    auto unpackSrc = workGlobal[unpackOffset];
     if (!(batch / 2 - i >= blockN || i / blockN < warmupIter + 2)) {
-        auto workGlobalTmp = workGlobal[o * N + (blockN / blockNum * pairCubeIdx) * N];
-        unpackSrc = workGlobalTmp[(startIdxVec - i - startIdx) * N];
+        int64_t tempOffset = static_cast<int64_t>(o) * N + static_cast<int64_t>(blockN / blockNum) * pairCubeIdx * N;
+        auto workGlobalTmp = workGlobal[tempOffset];
+        int64_t tempUnpackOffset = (static_cast<int64_t>(startIdxVec) - i - startIdx) * N;
+        unpackSrc = workGlobalTmp[tempUnpackOffset];
     }
-    UnpackPairRange(op, unpackSrc, unpackSrc[N * halfBatchCeil],
-        yGlobal[startIdxVec * (halfN + 1) * 2],
-        yGlobal[startIdxVec * (halfN + 1) * 2 + (halfN + 1) * 2 * halfBatchCeil], N, calcNumVec);
+    int64_t halfBatchOffset = static_cast<int64_t>(N) * halfBatchCeil;
+    int64_t outputOffset = static_cast<int64_t>(startIdxVec) * (halfN + 1) * 2;
+    int64_t outputHalfOffset = static_cast<int64_t>(halfN + 1) * 2 * halfBatchCeil;
+    UnpackPairRange(
+        op, unpackSrc, unpackSrc[halfBatchOffset], yGlobal[outputOffset], yGlobal[outputOffset + outputHalfOffset], N,
+        calcNumVec);
 }
 
 __aicore__ inline Fft3StageContext InitializeFft3Stages(
@@ -103,7 +111,7 @@ __aicore__ inline Fft3StageContext InitializeFft3Stages(
     int32_t N, int32_t batch, int32_t n1, int32_t n2, int32_t n3, int halfBatchCeil,
     int blockNum, int blockIdx, int blockN, int warmupIter)
 {
-    twiddleGlobal = twiddleGlobal[N * 2];
+    twiddleGlobal = twiddleGlobal[static_cast<int64_t>(N) * 2];
     opmm.Init(&pipe);
     return {opmm, xGlobal, workGlobal, workGlobal3, twiddleGlobal,
         N, batch, n1, n2, n3, halfBatchCeil, blockNum, blockIdx, blockN, warmupIter};
@@ -159,7 +167,7 @@ struct Fft3KernelContext {
         halfN = N / 2;
         halfBatchCeil = (batch + 1) / 2;
         workGlobal = xGlobal;
-        workGlobal3 = workGlobal2[(batch + 1) * N];
+        workGlobal3 = workGlobal2[(static_cast<int64_t>(batch) + 1) * N];
     }
 };
 
@@ -209,11 +217,14 @@ __aicore__ inline void ProcessFft3DistributedTwiddle(
     GlobalTensor<float> &twiddleGlobal, GlobalTensor<float> &workGlobal,
     GlobalTensor<float> &workGlobal3, GlobalTensor<float> &workGlobal2, int halfBatchCeil)
 {
-    opMul.Process(o * N, o * N, n1, n2, n3, calcN, N, blockNum * 2, blockIdx);
+    const int64_t batchOffset = static_cast<int64_t>(o) * N;
+    opMul.Process(batchOffset, batchOffset, n1, n2, n3, calcN, N, blockNum * 2, blockIdx);
     if (batch & 1 && calcN < blockN) {
-        opMul.SetMatrix(twiddleGlobal, twiddleGlobal[N], workGlobal[(calcN + o) * N], workGlobal3,
-            workGlobal2, workGlobal2[N * halfBatchCeil]);
-        opMul.Process(0, (calcN + o) * N, n1, n2, n3, 1, N, blockNum * 2, blockIdx);
+        const int64_t oddBatchOffset = (static_cast<int64_t>(calcN) + o) * N;
+        opMul.SetMatrix(
+            twiddleGlobal, twiddleGlobal[N], workGlobal[oddBatchOffset], workGlobal3, workGlobal2,
+            workGlobal2[static_cast<int64_t>(N) * halfBatchCeil]);
+        opMul.Process(0, oddBatchOffset, n1, n2, n3, 1, N, blockNum * 2, blockIdx);
     }
     CrossCoreSetFlag<0x0, PIPE_MTE3>(0x3);
     CrossCoreWaitFlag(0x3);
