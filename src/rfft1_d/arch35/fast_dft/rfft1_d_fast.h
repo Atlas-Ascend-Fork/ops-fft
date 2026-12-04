@@ -102,6 +102,27 @@ public:
         batchesPerCoreCeil = static_cast<uint32_t>(totalBatches64 / cores);
     }
 
+    // 每核 matmul 行数（issue #525）：满核处理 ceil 行，尾核只处理 rem 行，与
+    // CountWholeDft 的分段边界（fullBlocks * ceil 起算）配套；原全核统一 ceil 行
+    // 叠加"尾核从 batches - ceil 起算"导致尾核与倒数第二个满核重叠 ceil-rem 行。
+    // 不参与计算的核保持原 ceil 口径（CountWholeDft 中提前返回，matmul 不启动）
+    __aicore__ inline uint32_t LocalBatches() const
+    {
+        uint32_t coreIdx = GetBlockIdx() / CORE_IDX_DIV;
+        if (batches <= cores) {
+            return batchesPerCoreCeil;
+        }
+        uint32_t fullBlocks = batches / batchesPerCoreCeil;
+        uint32_t rem = batches % batchesPerCoreCeil;
+        if (coreIdx < fullBlocks) {
+            return batchesPerCoreCeil;
+        }
+        if (rem > 0 && coreIdx == fullBlocks) {
+            return rem;
+        }
+        return batchesPerCoreCeil;
+    }
+
     __aicore__ inline void Init(GM_ADDR x, GM_ADDR dftMatrix, GM_ADDR y)
     {
         // 缓冲上界按 uint64 计算后再传参（issue #516）：SetGlobalBuffer 形参为
@@ -165,7 +186,11 @@ private:
             if (coreIdx < fullBlocks) {
                 offset = static_cast<int64_t>(batchesPerCoreCeil) * coreIdx;
             } else if (rem > 0 && coreIdx == fullBlocks) {
-                offset = static_cast<int64_t>(batches) - batchesPerCoreCeil;
+                // 尾核从 fullBlocks * ceil 起算（issue #525）：原从 batches - ceil
+                // 起算，ceil > rem 时与倒数第二个满核区间重叠，重复计算且同址
+                // 并发双写；改后各核区间两两不相交且并集恰好覆盖全部 batch，
+                // 行数由 LocalBatches() 同步给 matmul M 维
+                offset = static_cast<int64_t>(batchesPerCoreCeil) * fullBlocks;
             } else {
                 return;
             }

@@ -354,8 +354,9 @@ __aicore__ inline void FftR2CKernelMultiCore::Init(
 
 __aicore__ inline void FftR2CKernelMultiCore::Process()
 {
-    if (blockIdx_ > blockNum_ - 1) return;
-
+    // 原 blockIdx_ > blockNum_ - 1 恒假守卫已删除（issue #531）：GetBlockIdx()
+    // 恒小于 GetBlockNum()，该分支静态不可达；越界防线是下方 localBatchSize_
+    // 早退，本行只会误导读者以为存在 blockIdx 超量的执行路径
     if (localBatchSize_ <= 0) {
         return;
     }

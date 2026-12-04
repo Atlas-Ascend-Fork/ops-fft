@@ -8,6 +8,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <exception>
+#include <new>
+
 #include "../rfft1_d.h"
 #include "fft_common_core.h"
 #include "rfft1_d_fft_tilingdata.h"
@@ -148,8 +151,18 @@ static aclError SetTilingData(
     return ACL_SUCCESS;
 }
 
-extern "C" aclError aclfftRfft1DFft(
-    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+// 宿主异常边界（issue #522）：入口内的 O(n)/O(n^2) 宿主矩阵分配（twiddle/
+// DFT 矩阵 std::vector）失败会抛 std::bad_alloc，穿透 extern "C" 边界导致
+// std::terminate，调用方拿不到任何错误码；n 上界（issue #140）只缩小概率
+// 不消除路径，实际主体实现移入 Inner 函数，由 C ABI 薄包装统一捕获翻译为
+// ACL_ERROR_INTERNAL_ERROR，使 ":171 上界防护注释"的目标真正成立。
+// 入口主体按阶段拆分为三个 static 阶段函数（校验/构表/设备阶段），
+// 规模收敛到超大函数阈值内，各阶段口径与拆分前逐行一致
+
+// 参数域校验（各校验口径与原入口一致）：null -> norm（issue #89）->
+// isForward（issue #240）-> n 域（issue #140）-> batches 域（issue #226）
+static aclError ValidateRfft1DFftParams(
+    const float* x, const float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward)
 {
     if (x == nullptr || y == nullptr) {
         std::cerr << "[ops-fft] aclfftRfft1DFft: input/output pointer is null" << std::endl;
@@ -169,8 +182,9 @@ extern "C" aclError aclfftRfft1DFft(
         return ACL_ERROR_INVALID_PARAM;
     }
     // n 域校验（issue #140）：与 #130 修复的 aclfftFft1DC2C 口径一致，n ∈ (0, 2^27]。
-    // 上界防止 O(n) 宿主 twiddle 分配失败抛 std::bad_alloc 穿透 extern "C"；
-    // 下界防止 n=0 直通 tiling 推导启动内核。
+    // 上界用于控制 O(n) 宿主 twiddle 分配规模（内存水位）；分配失败路径的异常
+    // 穿透防护由入口 try/catch 统一兜底（issue #522）；下界防止 n=0 直通
+    // tiling 推导启动内核。
     if (n == 0 || n > (1u << 27)) {
         std::cerr << "[ops-fft] aclfftRfft1DFft: n=" << n << " out of range (0, " << (1u << 27) << "]" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
@@ -181,34 +195,16 @@ extern "C" aclError aclfftRfft1DFft(
         std::cerr << "[ops-fft] aclfftRfft1DFft: batches=0 is not supported" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
-    auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
-    // 平台管理器实例判空（issue #497，同 #468-#472 口径）：实例为空返回内部错误码
-    // 而非解引用崩溃；coreNum == 0 的既有兜底保持不变
-    if (ascendcPlatform == nullptr) {
-        std::cerr << "[ops-fft] aclfftRfft1DFft: platform manager init failed" << std::endl;
-        return ACL_ERROR_INTERNAL_ERROR;
-    }
-    uint32_t coreNum = ascendcPlatform->GetCoreNumAiv();
-    if (coreNum == 0) {
-        coreNum = 1;
-    }
+    return ACL_SUCCESS;
+}
 
-    int32_t isInverse = 1 - isForward;
-    int64_t fftN = static_cast<int64_t>(n);
-
-    Rfft1DFftTilingData tilingData = {};
-    if (SetTilingData(tilingData, fftN, isInverse, batches) != ACL_SUCCESS) {
-        // 质因子不支持：按能力不支持返回参数错误，exec 层翻译为 NOT_IMPLEMENTED（issue #97）
-        return ACL_ERROR_INVALID_PARAM;
-    }
-
-    std::vector<float> allDftMatrices;
-    std::vector<float> allTwiddleFactors;
-
-    bool isOddN = (fftN % 2 != 0);
-
-    // radix/M 直接取自 tilingData（issue #233：原 tempN 中间变量仅写不读，
-    // 与前一分解作用域的同名实参变量易混淆，已删除）
+// 宿主矩阵表构建：逐级 DFT/twiddle 拼表 + 偶 n 的后处理表；radix/M 直接取自
+// tilingData（issue #233：原 tempN 中间变量仅写不读，与前一分解作用域的
+// 同名实参变量易混淆，已删除）
+static void BuildHostTables(const Rfft1DFftTilingData& tilingData, bool isOddN, int64_t fftN,
+                            std::vector<float>& allDftMatrices, std::vector<float>& allTwiddleFactors,
+                            std::vector<float>& twPostProcess)
+{
     for (int32_t s = 0; s < tilingData.radixListLen; s++) {
         int32_t radix = tilingData.radix_arr[s];
         int64_t M = tilingData.M_arr[s];
@@ -220,11 +216,34 @@ extern "C" aclError aclfftRfft1DFft(
         allTwiddleFactors.insert(allTwiddleFactors.end(), twMat.begin(), twMat.end());
     }
 
-    std::vector<float> twPostProcess;
     if (!isOddN) {
         twPostProcess = GenerateTwPostProcess(fftN);
     }
+}
 
+// 设备阶段聚合：分配/守卫、宿主表 H2D 拷贝、内核启动、同步与 D2H 拷回必须
+// 同函数完成——unique_ptr 守卫保证任一步 CHECK_ACL 失败时已分配资源随栈
+// 展开释放；H2D 拷贝独立成函数仅为规模收敛，语义与拆分前逐行一致
+static aclError CopyTablesToDevice(void* dev_input, void* dev_dft_matrix, void* dev_tw_matrix, void* dev_tw_post,
+                                   const float* x, size_t inputSize, size_t dftMatrixSize, size_t twSize,
+                                   const std::vector<float>& allDftMatrices, const std::vector<float>& allTwiddleFactors,
+                                   const std::vector<float>& twPostProcess, size_t twPostSize)
+{
+    CHECK_ACL(aclrtMemcpy(dev_input, inputSize, x, inputSize, ACL_MEMCPY_HOST_TO_DEVICE));
+    CHECK_ACL(
+        aclrtMemcpy(dev_dft_matrix, dftMatrixSize, allDftMatrices.data(), dftMatrixSize, ACL_MEMCPY_HOST_TO_DEVICE));
+    CHECK_ACL(aclrtMemcpy(dev_tw_matrix, twSize, allTwiddleFactors.data(), twSize, ACL_MEMCPY_HOST_TO_DEVICE));
+    if (twPostSize > 0) {
+        CHECK_ACL(aclrtMemcpy(dev_tw_post, twPostSize, twPostProcess.data(), twPostSize, ACL_MEMCPY_HOST_TO_DEVICE));
+    }
+    return ACL_SUCCESS;
+}
+
+static aclError RunRfft1DFftDevice(
+    float* x, float* y, void* stream, uint32_t coreNum, uint32_t n, uint32_t batches,
+    const Rfft1DFftTilingData& tilingData, const std::vector<float>& allDftMatrices,
+    const std::vector<float>& allTwiddleFactors, const std::vector<float>& twPostProcess)
+{
     const size_t inputSize = rfft1_d::InputSize(n, batches);
     const size_t outputSize = rfft1_d::OutputSize(n, batches);
     const size_t dftMatrixSize = allDftMatrices.size() * sizeof(float);
@@ -257,13 +276,8 @@ extern "C" aclError aclfftRfft1DFft(
     CHECK_ACL(aclrtMalloc(&dev_tiling, tilingSize, ACL_MEM_MALLOC_HUGE_FIRST));
     std::unique_ptr<void, AclrtFreeDeleter> d_tiling_guard(dev_tiling);
 
-    CHECK_ACL(aclrtMemcpy(dev_input, inputSize, x, inputSize, ACL_MEMCPY_HOST_TO_DEVICE));
-    CHECK_ACL(
-        aclrtMemcpy(dev_dft_matrix, dftMatrixSize, allDftMatrices.data(), dftMatrixSize, ACL_MEMCPY_HOST_TO_DEVICE));
-    CHECK_ACL(aclrtMemcpy(dev_tw_matrix, twSize, allTwiddleFactors.data(), twSize, ACL_MEMCPY_HOST_TO_DEVICE));
-    if (twPostSize > 0) {
-        CHECK_ACL(aclrtMemcpy(dev_tw_post, twPostSize, twPostProcess.data(), twPostSize, ACL_MEMCPY_HOST_TO_DEVICE));
-    }
+    CHECK_ACL(CopyTablesToDevice(dev_input, dev_dft_matrix, dev_tw_matrix, dev_tw_post, x, inputSize, dftMatrixSize,
+                                 twSize, allDftMatrices, allTwiddleFactors, twPostProcess, twPostSize));
 
     // radix_list 死代码移除（issue #149）：内核仅从 tiling_buf 读取 radix 信息，
     // radix_list 参数从未被解引用，不再分配/构表/H2D 拷贝，传 nullptr 占位
@@ -285,4 +299,55 @@ extern "C" aclError aclfftRfft1DFft(
     CHECK_ACL(aclrtMemcpy(y, outputSize, dev_output, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
 
     return ACL_SUCCESS;
+}
+
+static aclError AclfftRfft1DFftInner(
+    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+{
+    CHECK_ACL(ValidateRfft1DFftParams(x, y, n, norm, batches, isForward));
+    auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    // 平台管理器实例判空（issue #497，同 #468-#472 口径）：实例为空返回内部错误码
+    // 而非解引用崩溃；coreNum == 0 的既有兜底保持不变
+    if (ascendcPlatform == nullptr) {
+        std::cerr << "[ops-fft] aclfftRfft1DFft: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
+    uint32_t coreNum = ascendcPlatform->GetCoreNumAiv();
+    if (coreNum == 0) {
+        coreNum = 1;
+    }
+
+    int32_t isInverse = 1 - isForward;
+    int64_t fftN = static_cast<int64_t>(n);
+
+    Rfft1DFftTilingData tilingData = {};
+    if (SetTilingData(tilingData, fftN, isInverse, batches) != ACL_SUCCESS) {
+        // 质因子不支持：按能力不支持返回参数错误，exec 层翻译为 NOT_IMPLEMENTED（issue #97）
+        return ACL_ERROR_INVALID_PARAM;
+    }
+
+    std::vector<float> allDftMatrices;
+    std::vector<float> allTwiddleFactors;
+    std::vector<float> twPostProcess;
+    bool isOddN = (fftN % 2 != 0);
+    BuildHostTables(tilingData, isOddN, fftN, allDftMatrices, allTwiddleFactors, twPostProcess);
+
+    CHECK_ACL(RunRfft1DFftDevice(x, y, stream, coreNum, n, batches, tilingData, allDftMatrices, allTwiddleFactors,
+                                 twPostProcess));
+
+    return ACL_SUCCESS;
+}
+
+extern "C" aclError aclfftRfft1DFft(
+    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+{
+    try {
+        return AclfftRfft1DFftInner(x, y, n, norm, batches, isForward, stream);
+    } catch (const std::bad_alloc &e) {
+        std::cerr << "[ops-fft] aclfftRfft1DFft: host memory allocation failed: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (const std::exception &e) {
+        std::cerr << "[ops-fft] aclfftRfft1DFft: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 }

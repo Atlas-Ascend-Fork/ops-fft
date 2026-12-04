@@ -154,7 +154,10 @@ extern "C" __global__ __aicore__ void rfft1_d_fast_dft(
             tilingData.length, tilingData.batchesPerCore, tilingData.leftOverBatches, tilingData.dftRealOverallSize);
 
         uint32_t modeLength = COMPLEX_PART * (tilingData.length / RFFT_SYMMETRY_DIVISOR + 1);
-        auto t1 = PrepareTiling((op.batches + op.advancedBatches) / GetBlockNum(), op.modeLength, tilingData.length);
+        // matmul M 维按核差异化（issue #525）：满核 ceil 行、尾核 rem 行，与
+        // CountWholeDft 的新分段边界配套；原全核统一 (batches+advancedBatches)/cores
+        // 行叠加尾核重叠起点，ceil > rem 时重复计算并同址双写
+        auto t1 = PrepareTiling(op.LocalBatches(), op.modeLength, tilingData.length);
         REGIST_MATMUL_OBJ(&op.pipe, workspace, op.matmulObj, (void*)&t1, op.matmulObjNZ, (void*)&t1);
 
         op.Init(x, dft, y);
