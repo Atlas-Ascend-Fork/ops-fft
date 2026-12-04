@@ -55,8 +55,8 @@ const int16_t SYNC_SINGLE_CV_FLAG_ID = 2;
 
 /*********************************
  * @brief 从gm指定位置拷入数据至连续ub（使用所有VectorCore）
- * @param [out] ub_dst ub数据块的首地址（float32）
- * @param [in] gm_src 输入数据块的首地址（float32）
+ * @param [out] ub_dst_tensor ub数据块的首地址（float32）
+ * @param [in] gm_src_tensor 输入数据块的首地址（float32）
  * @param [in] repeat 重复搬运次数
  * @param [in] copyCount 单个数据块长度（float32、假定按block对齐）
  * @param [in] srcDValue 输入每行数据的间隔（假定按block对齐）
@@ -95,8 +95,8 @@ __aicore__ __inline__ void LoadDataFromGmToUbDev(
 
 /*********************************
  * @brief 从ub指定位置搬出连续数据至gm（使用所有VectorCore）
- * @param [out] gm_dst gm输出数据块的首地址（float32）
- * @param [in] ub_src ub源数据块的首地址（float32）
+ * @param [out] gm_dst_tensor gm输出数据块的首地址（float32）
+ * @param [in] ub_src_tensor ub源数据块的首地址（float32）
  * @param [in] repeat 重复搬运次数
  * @param [in] copyCount 单个数据块长度（float32、假定按block对齐）
  * @param [in] dstDValue 输入每行数据的间隔（假定按block对齐）

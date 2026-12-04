@@ -49,11 +49,9 @@ const uint16_t PATTERN_MODE_REPEAT_TWO_GET_SECOND = 2;
 
 /*********************************
  * @brief 从gm指定位置拷入数据至连续ub（使用所有VectorCore）
- * @param [out] ub_dst ub数据块的首地址（float32）
- * @param [in] gm_src 输入数据块的首地址（float32）
- * @param [in] repeat 重复搬运次数
+ * @param [out] dst_ub_tensor ub数据块的首地址（float32）
+ * @param [in] src_gm_tensor 输入数据块的首地址（float32）
  * @param [in] copyCount 单个数据块长度（float32、假定按block对齐）
- * @param [in] srcDValue 输入每行数据的间隔（假定按block对齐）
 *********************************/
 __aicore__ __inline__ void LoadDataFromGmToUb(AscendC::LocalTensor<float> dst_ub_tensor, AscendC::GlobalTensor<float> src_gm_tensor, uint32_t copyCount) {
 
@@ -72,11 +70,9 @@ __aicore__ __inline__ void LoadDataFromGmToUb(AscendC::LocalTensor<float> dst_ub
 
 /*********************************
  * @brief 从ub指定位置搬出连续数据至gm（使用所有VectorCore）
- * @param [out] gm_dst gm输出数据块的首地址（float32）
- * @param [in] ub_src ub源数据块的首地址（float32）
- * @param [in] repeat 重复搬运次数
+ * @param [out] dst_gm_tensor gm输出数据块的首地址（float32）
+ * @param [in] src_ub_tensor ub源数据块的首地址（float32）
  * @param [in] copyCount 单个数据块长度（float32、假定按block对齐）
- * @param [in] dstDValue 输入每行数据的间隔（假定按block对齐）
 *********************************/
 __aicore__ __inline__ void SaveDataFromUbToGm(AscendC::GlobalTensor<float> dst_gm_tensor, AscendC::LocalTensor<float> src_ub_tensor, uint32_t copyCount) {
 
