@@ -99,10 +99,12 @@ Build package success: build_out/cann-910b-ops-fft_9.0.0_linux-*.run
 ### 安装ops-fft算子包
 
 ```bash
-./build_out/cann-910b-ops-fft_9.0.0_linux-*.run --full
+# 此处以 Docker 镜像内的安装路径为例。
+install_root=/usr/local/Ascend
+./build_out/cann-910b-ops-fft_9.0.0_linux-*.run --full --install-path="$install_root"
 ```
 
-ops-fft安装在`${ASCEND_HOME_PATH}/cann`路径中，`${ASCEND_HOME_PATH}`表示CANN软件安装目录。
+将 `install_root` 设为安装 CANN Toolkit 时使用的安装前缀。如果省略 `--install-path`，安装包按当前用户选用默认前缀（root 为 `/usr/local/Ascend`，非 root 为 `~/Ascend`）。将安装包安装到非默认的 Toolkit 前缀时，须显式传入该参数。
 
 ### 配置环境变量
 

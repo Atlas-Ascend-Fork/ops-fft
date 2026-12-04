@@ -34,11 +34,12 @@
 2. **安装ops-fft包**
 
     ```bash
-    # 安装命令
-    ./build_out/cann-*-ops-fft_*_linux-*.run --full
+    # 将此示例值替换为安装 CANN Toolkit 时使用的安装前缀。
+    install_root=/usr/local/Ascend
+    ./build_out/cann-*-ops-fft_*_linux-*.run --full --install-path="$install_root"
     ```
 
-    ops-fft安装在`${ASCEND_HOME_PATH}/cann`路径中，`${ASCEND_HOME_PATH}`表示CANN软件安装目录。
+    如果省略 `--install-path`，安装包按当前用户选用默认前缀（root 为 `/usr/local/Ascend`，非 root 为 `~/Ascend`）。使用非默认前缀时，请在安装和卸载时传入同一路径。
 
 3. **配置环境变量**
 
@@ -52,7 +53,7 @@
 
     ```bash
     # 卸载命令
-    ./build_out/cann-*-ops-fft_*_linux-*.run --uninstall
+    ./build_out/cann-*-ops-fft_*_linux-*.run --uninstall --install-path="$install_root"
     ```
 
 ## 本地验证
