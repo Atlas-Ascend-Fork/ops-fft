@@ -234,9 +234,9 @@ inline void GenerateBlockedTwiddle(int n, int row, int col, int blockNum,
         for (int blockIdx = 0; blockIdx < blockNum; ++blockIdx) {
             int averageM = l2Step * stepN / blockNum;
             int remainderM = l2Step * stepN % blockNum;
-            int startIdx = blockIdx * averageM + std::min(blockIdx, remainderM);
-            int calcM = averageM + (blockIdx < remainderM);
-            auto buf = reinterpret_cast<float *>(twiddleBuf + col * (blockIdx + i * blockNum) * sizeof(float));
+            int64_t startIdx = static_cast<int64_t>(blockIdx) * averageM + std::min(blockIdx, remainderM);
+            auto buf = reinterpret_cast<float *>(
+                twiddleBuf + static_cast<size_t>(col) * static_cast<size_t>(blockIdx + i * blockNum) * sizeof(float));
 
             for (int j = 0; j < col; ++j) {
                 C wk(cos(pi * (startIdx + l2Idx * stepN) * j * 2 / n), -sin(pi * (startIdx + l2Idx * stepN) * j * 2 / n));

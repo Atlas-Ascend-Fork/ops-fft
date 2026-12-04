@@ -52,14 +52,20 @@ __aicore__ inline void CMatmulCustom<T>::ProcessReal(int offsetA, int offsetB, i
         tailN = min(singleCoreN - i * baseN, baseN);
         for (int j = 0; j < mBlocks; ++j) {
             tailM = min(singleCoreM - j * baseM, baseM);
-            int offsetC_1 = offsetC + j * baseM * strideC + i * baseN;
+            int64_t offsetC_1 = static_cast<int64_t>(offsetC) +
+                                static_cast<int64_t>(j) * baseM * strideC +
+                                static_cast<int64_t>(i) * baseN;
             LocalTensor<T> c1RealLocal = outBufCO1Real.Get<T>();
 
             for (int k = 0; k < kBlocks; k += stepK) {
                 tailK = baseK;
                 cnt = min(kBlocks - k, stepK);
-                int offsetA_1 = offsetA + j * baseM * strideA + k * baseK;
-                int offsetB_1 = offsetB + k * baseK * strideB + i * baseN;
+                int64_t offsetA_1 = static_cast<int64_t>(offsetA) +
+                                    static_cast<int64_t>(j) * baseM * strideA +
+                                    static_cast<int64_t>(k) * baseK;
+                int64_t offsetB_1 = static_cast<int64_t>(offsetB) +
+                                    static_cast<int64_t>(k) * baseK * strideB +
+                                    static_cast<int64_t>(i) * baseN;
 
                 CopyInB<ComplexPart::Real>(offsetB_1, cnt, batch);
 
@@ -107,7 +113,7 @@ template<typename T>
 template<typename CMatmulCustom<T>::ProcessMode mode>
 __aicore__ inline void CMatmulCustom<T>::AccumulateImaginaryB(LocalTensor<T> &a1RealLocal, LocalTensor<T> &c1RealLocal,
                                            LocalTensor<T> &c1ImagLocal, int k, int cnt,
-                                           int kBlocks, int offsetC_1, int batch) {
+                                           int kBlocks, int64_t offsetC_1, int batch) {
     LocalTensor<T> a1ImagNegLocal;
     if constexpr (mode == ProcessMode::BatchedA) a1ImagNegLocal = inQueueA1.DeQue<T>();
     else a1ImagNegLocal = a1Reside[2];
@@ -154,15 +160,21 @@ __aicore__ inline void CMatmulCustom<T>::ProcessComplex(int offsetA, int offsetB
         tailN = min(singleCoreN - i * baseN, baseN);
         for (int j = 0; j < mBlocks; ++j) {
             tailM = min(singleCoreM - j * baseM, baseM);
-            int offsetC_1 = offsetC + j * baseM * strideC + i * baseN;
+            int64_t offsetC_1 = static_cast<int64_t>(offsetC) +
+                                static_cast<int64_t>(j) * baseM * strideC +
+                                static_cast<int64_t>(i) * baseN;
             LocalTensor<T> c1RealLocal = outBufCO1Real.Get<T>();
             LocalTensor<T> c1ImagLocal = outBufCO1Imag.Get<T>();
 
             for (int k = 0; k < kBlocks; k += stepK) {
                 tailK = baseK;
                 cnt = min(kBlocks - k, stepK);
-                int offsetA_1 = offsetA + j * baseM * strideA + k * baseK;
-                int offsetB_1 = offsetB + k * baseK * strideB + i * baseN;
+                int64_t offsetA_1 = static_cast<int64_t>(offsetA) +
+                                    static_cast<int64_t>(j) * baseM * strideA +
+                                    static_cast<int64_t>(k) * baseK;
+                int64_t offsetB_1 = static_cast<int64_t>(offsetB) +
+                                    static_cast<int64_t>(k) * baseK * strideB +
+                                    static_cast<int64_t>(i) * baseN;
 
                 if constexpr (mode == ProcessMode::BatchedA) {
                     CopyInA<ComplexPart::Real>(offsetA_1, cnt, batch);

@@ -117,7 +117,9 @@ public:
             for (int j = 0; j < mBlocks; ++j) {
                 int curM = min(realM - j * baseM, baseM);
                 int curMAligned = (curM + 15) / 16 * 16;
-                int offsetC_1 = offsetC + j * baseM * strideC + i * baseN;
+                int64_t offsetC_1 = static_cast<int64_t>(offsetC) +
+                                    static_cast<int64_t>(j) * baseM * strideC +
+                                    static_cast<int64_t>(i) * baseN;
                 LocalTensor<T> c1Local = outBufCO1.Get<T>();
                 Load3DSetFMatrixCal(1, curMAligned, padList);
 
@@ -125,8 +127,13 @@ public:
                     cnt = min(kBlocks - k, stepK);
                     Load3DSetFMatrixBCal(1, alignedK * cnt, padList);
 
-                    int offsetA_1 = offsetA + j * baseM * strideA + k * baseK;
-                    int offsetB_1 = offsetB + k * baseK * strideB + i * baseN;
+                    int64_t offsetA_1 = static_cast<int64_t>(offsetA) +
+                                        static_cast<int64_t>(j) * baseM * strideA +
+                                        static_cast<int64_t>(k) * baseK;
+                    int64_t offsetB_1 = static_cast<int64_t>(offsetB) +
+                                        static_cast<int64_t>(k) * baseK * strideB +
+                                        static_cast<int64_t>(i) * baseN;
+                    (void)offsetB_1;
 
                     CopyInA(offsetA_1, cnt, curM);
 
@@ -146,7 +153,7 @@ public:
         inQueueB1.FreeTensor(b1Local);
     }
 private:
-    __aicore__ inline void CopyInA(int offsetA_1, int cnt, int curM) {
+    __aicore__ inline void CopyInA(int64_t offsetA_1, int cnt, int curM) {
         int curMAligned = (curM + 15) / 16 * 16;
         LocalTensor<T> a1Local = inQueueA1.AllocTensor<T>();
         Nd2NzParams intriParamsMatA {
@@ -163,7 +170,7 @@ private:
         inQueueA1.EnQue(a1Local);
     }
 
-    __aicore__ inline void CopyInB(int offsetB_1, int cnt, int curN) {
+    __aicore__ inline void CopyInB(int64_t offsetB_1, int cnt, int curN) {
         int curNAligned = (curN + 15) / 16 * 16;
         LocalTensor<T> b1Local = inQueueB1.AllocTensor<T>();
         Nd2NzParams intriParamsMatB {
@@ -227,7 +234,7 @@ private:
         inQueueB2.FreeTensor(b2Local);
     }
 
-    __aicore__ inline void CopyOut(const LocalTensor<T> &c1Local, int offsetC_1, int curM, int curN) {
+    __aicore__ inline void CopyOut(const LocalTensor<T> &c1Local, int64_t offsetC_1, int curM, int curN) {
         int curMAligned = (curM + 15) / 16 * 16;
         FixpipeParamsV220 fixpipeParams;
         fixpipeParams.nSize = realN;

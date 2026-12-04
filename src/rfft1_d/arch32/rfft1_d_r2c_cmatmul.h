@@ -169,7 +169,7 @@ private:
     }
 
     template<ProcessMode mode, ComplexPart cp>
-    __aicore__ inline void CopyInBForMode(int offset, int cnt, int batch) {
+    __aicore__ inline void CopyInBForMode(int64_t offset, int cnt, int batch) {
         if constexpr (mode == ProcessMode::Normal) CopyInB<cp>(offset, cnt, batch);
         else if constexpr (mode == ProcessMode::BatchMerged) CopyInBWithTransposeBatchMerged<cp>(offset, cnt, batch);
         else CopyInBWithTranspose<cp>(offset, cnt, batch);
@@ -204,7 +204,7 @@ private:
     template<ProcessMode mode>
     __aicore__ inline void AccumulateImaginaryB(LocalTensor<T> &a1RealLocal, LocalTensor<T> &c1RealLocal,
                                                LocalTensor<T> &c1ImagLocal, int k, int cnt,
-                                               int kBlocks, int offsetC_1, int batch);
+                                               int kBlocks, int64_t offsetC_1, int batch);
 
     template<ProcessMode mode>
     __aicore__ inline void ProcessComplex(int offsetA, int offsetB, int offsetC, int blockM, int blockN, int blockK, int batch = 1);
@@ -246,7 +246,7 @@ public:
     }
 private:
     template<ComplexPart cp, DFTType dt = DFTType::Col>
-    __aicore__ inline void CopyInA(int offsetA_1, int cnt, int batch) {
+    __aicore__ inline void CopyInA(int64_t offsetA_1, int cnt, int batch) {
         LocalTensor<T> a1Local = inQueueA1.AllocTensor<T>();
         if constexpr (dt == DFTType::Col) {
             Nd2NzParams intriParamsMatA {
@@ -284,7 +284,7 @@ private:
         inQueueA1.EnQue(a1Local);
     }
     template<ComplexPart cp, DFTType dt = DFTType::Col>
-    __aicore__ inline void CopyInB(int offsetB_1, int cnt, int batch) {
+    __aicore__ inline void CopyInB(int64_t offsetB_1, int cnt, int batch) {
         if constexpr (dt == DFTType::Col) {
             CopyInBLayout<cp, false>(offsetB_1, cnt, batch);
             return;
@@ -310,7 +310,7 @@ private:
         }
     }
     template<ComplexPart cp, bool Transposed, bool BatchMerged = false>
-    __aicore__ inline void CopyInBLayout(int offsetB, int cnt, int batch) {
+    __aicore__ inline void CopyInBLayout(int64_t offsetB, int cnt, int batch) {
         LocalTensor<T> b1Local = inQueueB1.AllocTensor<T>();
         GlobalTensor<T> src = cp == ComplexPart::Real ? bRealGlobal : bImagGlobal;
         int n = Transposed ? tailN : tailK * cnt;
@@ -331,19 +331,19 @@ private:
                 static_cast<uint16_t>(Transposed ? 0 : 1)
             };
             for (int i = 0; i < batch; ++i) {
-                DataCopy(b1Local[i * matrixStride], src[offsetB + i * strideBatchB], params);
+                DataCopy(b1Local[i * matrixStride], src[offsetB + static_cast<int64_t>(i) * strideBatchB], params);
             }
         }
         inQueueB1.EnQue(b1Local);
     }
 
     template<ComplexPart cp>
-    __aicore__ inline void CopyInBWithTranspose(int offsetB, int cnt, int batch) {
+    __aicore__ inline void CopyInBWithTranspose(int64_t offsetB, int cnt, int batch) {
         CopyInBLayout<cp, true>(offsetB, cnt, batch);
     }
 
     template<ComplexPart cp>
-    __aicore__ inline void CopyInBWithTransposeBatchMerged(int offsetB, int cnt, int batch) {
+    __aicore__ inline void CopyInBWithTransposeBatchMerged(int64_t offsetB, int cnt, int batch) {
         CopyInBLayout<cp, true, true>(offsetB, cnt, batch);
     }
     __aicore__ inline void SplitA(const LocalTensor<T> &a1Local, int splitIdx) {
@@ -410,7 +410,7 @@ private:
     __aicore__ inline void Compute3(const LocalTensor<T> &a, const LocalTensor<T> &b,
                                      const LocalTensor<T> &c, int first, int unitFlag, int batch = 1);
     template<ComplexPart cp>
-    __aicore__ inline void CopyOut(const LocalTensor<T> &c1Local, int offsetC_1, int batch = 1) {
+    __aicore__ inline void CopyOut(const LocalTensor<T> &c1Local, int64_t offsetC_1, int batch = 1) {
         FixpipeParamsV220 fixpipeParams;
         fixpipeParams.nSize = tailN;
         fixpipeParams.mSize = tailM;
