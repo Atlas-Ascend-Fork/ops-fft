@@ -157,14 +157,10 @@ __aicore__ __inline__ void step_ppmatmul_0_1(__gm__ float *__restrict__ gm_a, __
                                        static_cast<int64_t>(n_idx) * N0;
                         }
 
-                        if (fft_n > 16384) {
-                            offset_c = static_cast<int64_t>(batch_id) * fft_n * 2 +
-                                       static_cast<int64_t>(fft_batch_id) * M * N +
-                                       static_cast<int64_t>(m_idx) * M0 * N +
-                                       static_cast<int64_t>(n_idx) * N0;  // batch_id * fft_n * 2
-                        } else {
-                            offset_c = ping_flag ? static_cast<int64_t>(aic_id) * 128 * 256 : static_cast<int64_t>(aic_id) * 128 * 256 + 128 * 128;
-                        }
+                        // fft_n 域由入口 InitRadixB 门禁保证 ∈ {256,...,16384}
+                        //（issue #296/#411 收口口径）；原 fft_n > 16384 全局 GM 偏移分支
+                        // 静态不可达，已删除（issue #542）；结果仅写本核 ping/pong L0C 暂存区
+                        offset_c = ping_flag ? static_cast<int64_t>(aic_id) * 128 * 256 : static_cast<int64_t>(aic_id) * 128 * 256 + 128 * 128;
 
                         int32_t k_actual = (k_idx == (k_loop - 1)) ? (K - k_idx * K0) : K0;  // K 16
                         int32_t k_round = (k_actual + 15) / 16 * 16;
