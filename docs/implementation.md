@@ -98,12 +98,13 @@ CANN FFT 库提供 FFT 接口，用于在华为昇腾 NPU 上执行快速傅里�
 | `aclfftSetAutoAllocation` | 设置是否自动分配工作空间 | ❌ |
 | `aclfftSetWorkArea` | 设置自定义工作空间 | ❌ |
 
-### 库信息
+### 库信息与工具接口
 
 | 接口 | 功能 | 状态 |
 |------|------|------|
 | `aclfftGetVersion` | 获取库版本号 | ❌ |
 | `aclfftGetProperty` | 获取库属性（主版本号、次版本号、补丁级别） | ❌ |
+| `aclfftSetStride` | 设置 Plan 的行间步长 | ❌ |
 
 ---
 
@@ -209,7 +210,7 @@ aclfftDestroy(plan);
 |------|------|--------|
 | `aclfftSetScaleFactor` | 设置输出缩放因子 | P1 |
 | `aclfftGetVersion` | 获取库版本号 | P1 |
-| `aclfftGetErrorString` | 获取错误描述字符串 | P1 |
+| ~~`aclfftGetErrorString`~~ | ~~获取错误描述字符串~~（已完成，见"已实现的接口"表与 `lib/fft_utils_api.cpp`） | P1 |
 
 ---
 
