@@ -102,10 +102,12 @@ __aicore__ __inline__ __attribute__((always_inline)) void matrix_dot_kernel(
     SET_FLAG(V, MTE2, EVENT_ID2);
     SET_FLAG(V, MTE2, EVENT_ID3);
 
-    int32_t per1_N1_idx = -1;
+    // int64 口径（issue #529）：per*_N1_idx 回存 N1_idx（out_N1_idx 派生偏移），
+    // 保持 int32 会在大维度下窄化回绕，导致 tw 矩阵复用判断失效
+    int64_t per1_N1_idx = -1;
     int32_t per1_N2_idx = -1;
 
-    int32_t per2_N1_idx = -1;
+    int64_t per2_N1_idx = -1;
     int32_t per2_N2_idx = -1;
 
     bool flag = 0;
@@ -190,7 +192,9 @@ __aicore__ __inline__ __attribute__((always_inline)) void matrix_dot_kernel(
         }
 
         int32_t tile_N1_idx = (aiv_id_per_group == 0 ? 0 : N1_actual / 4 * 2);
-        int32_t N1_idx = out_N1_idx;
+        // int64 承接（issue #529，同 complex_combination_RI.h 三处同型整改），
+        // 避免 N1_idx *= tile_M0 偏移乘法在 int32 域溢出
+        int64_t N1_idx = out_N1_idx;
         N1_idx *= tile_M0;
         N1_idx += tile_N1_idx;
 

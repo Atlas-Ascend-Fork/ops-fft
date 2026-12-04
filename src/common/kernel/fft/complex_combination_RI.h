@@ -338,7 +338,9 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void common_c
         // 矩阵较大，需要按照矩阵来划分成两半。
         if (aiv_split_way == 1) {
             int32_t tile_N1_idx = 0;
-            int32_t N1_idx = out_N1_idx;
+            // int64 承接（issue #529，与 int64 外层 out_N1_idx 口径一致，
+            // 避免 N1_idx *= tile_M0 偏移乘法在 int32 域溢出）
+            int64_t N1_idx = out_N1_idx;
             N1_idx *= tile_M0;
             N1_idx += tile_N1_idx;
 
@@ -402,7 +404,7 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void common_c
             flag = 1 - flag;
         } else if (aiv_split_way == 2) {
             int32_t tile_N1_idx = (aiv_id_per_group == 0 ? 0 : N1_actual / 4);
-            int32_t N1_idx = out_N1_idx;
+            int64_t N1_idx = out_N1_idx;
             N1_idx *= tile_M0;
             N1_idx += tile_N1_idx;
 
@@ -458,7 +460,7 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void common_c
             flag = 1 - flag;
         } else {
             int32_t tile_N1_idx = (aiv_id_per_group == 0 ? 0 : N1_actual / 4 * 2);
-            int32_t N1_idx = out_N1_idx;
+            int64_t N1_idx = out_N1_idx;
             N1_idx *= tile_M0;
             N1_idx += tile_N1_idx;
 

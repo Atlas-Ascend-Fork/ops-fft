@@ -18,8 +18,6 @@
 static constexpr int MUL_DIV_TWO = 2;
 static constexpr int64_t DFT_C2R_WORKSPACE_SIZE = 32;
 static constexpr int CUBE_DATA_COUNT_PER_LOOP_SMALL = 128;
-static constexpr int CUBE_DATA_COUNT_PER_LOOP_LARGE = 64;
-static constexpr int THRESHOLD_K = 32768;
 
 static std::vector<float> GenerateDftMatrixC2R(int64_t fftN, bool isForward)
 {
@@ -124,11 +122,9 @@ extern "C" aclError aclfftIrfft1DDft(
     tilingData.m0 = CUBE_DATA_COUNT_PER_LOOP_SMALL;
     tilingData.n0 = CUBE_DATA_COUNT_PER_LOOP_SMALL;
     tilingData.k0 = CUBE_DATA_COUNT_PER_LOOP_SMALL;
-    if (K > THRESHOLD_K) {
-        tilingData.m0 = CUBE_DATA_COUNT_PER_LOOP_LARGE;
-        tilingData.n0 = CUBE_DATA_COUNT_PER_LOOP_LARGE;
-        tilingData.k0 = CUBE_DATA_COUNT_PER_LOOP_LARGE;
-    }
+    // 原 K > THRESHOLD_K 大分块档位已删除（issue #532）：入口 n ≤ 1024 时
+    // K=(n/2+1)*2 ≤ 1026，恒小于原 THRESHOLD_K=32768，分支静态不可达；
+    // 日后放开 n 范围时需重新评估分块档位，而非直接恢复该档位
 
     std::vector<float> dftMatrix = GenerateDftMatrixC2R(fftN, isForward != 0);
 

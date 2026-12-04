@@ -30,7 +30,7 @@ __aicore__ __attribute__((always_inline)) inline void nd2nz_copy_tail(
     AscendC::LocalTensor<DTYPE> dst,
     AscendC::GlobalTensor<DTYPE> src,
     int32_t ndNum, int32_t remains, int32_t validCol,
-    int64_t srcNStride, int32_t stride, int32_t C, int32_t R0)
+    int64_t srcNStride, int64_t stride, int32_t C, int32_t R0)
 {
     if (remains > 0) {
         AscendC::DataCopy(
@@ -44,15 +44,16 @@ __aicore__ __attribute__((always_inline)) inline void nd2nz_copy_tail(
 
 // 两档分段搬运：srcNdStride < 上限时整矩阵单次 Nd2Nz（含尾块）；仅 srcNStride <
 // 上限时逐 R0 块搬运（含尾块）。两档均不命中时返回 false，由调用方执行其逐行
-// 搬运路径。矩阵维跨度以 int64 表达式计算：R0 与 stride 均为 int32，直接相乘在
-// stride > INT32_MAX / R0 时先溢出再拓宽（收敛前两份副本同有此隐患，实际业务
-// stride 远低于该边界，此处一并修正）
+// 搬运路径。矩阵维跨度与 GM 下标均以 int64 表达式计算（issue #520/#528）：
+// stride 形参为 int64_t，与调用方 load_matrix_zZ 的 int64 stride 口径一致，
+// 调用链不再发生 int64→int32 隐式窄化击穿判限；分支下标先提升 int64 再相乘，
+// 避免 validRow * stride 乘积在 int32 域先溢出再拓宽
 template <typename DTYPE = float>
 __aicore__ __attribute__((always_inline)) inline bool nd2nz_copy_segmented(
     AscendC::LocalTensor<DTYPE> dst,
     AscendC::GlobalTensor<DTYPE> src,
     int32_t validRow, int32_t validCol,
-    int32_t stride, int32_t C, int32_t R0)
+    int64_t stride, int32_t C, int32_t R0)
 {
     int64_t srcNdStride = static_cast<int64_t>(R0) * stride;
     int64_t srcNStride = stride;
@@ -75,7 +76,7 @@ __aicore__ __attribute__((always_inline)) inline bool nd2nz_copy_segmented(
         int32_t remains = validRow % R0;
         for (int32_t i = 0; i < ndNum; i++) {
             AscendC::DataCopy(
-                dst[i * R0 * C], src[i * R0 * stride],
+                dst[i * R0 * C], src[static_cast<int64_t>(i) * R0 * stride],
                 AscendC::Nd2NzParams(
                     1, R0, validCol, 0,                 // ndNum/nValue/dValue/srcNdMatrixStride
                     srcNStride, R0, 1, 0)               // srcDValue/dstNzC0Stride/dstNzNStride/dstNzMatrixStride

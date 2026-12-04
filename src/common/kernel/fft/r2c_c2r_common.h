@@ -52,7 +52,9 @@ __aicore__ __inline__ void C2R_odd(
 
         // 每次取N个数, 执行batch_size次
         int32_t real_len = (N / 2 + 1) * 2;     // 结果为N + 1，实际输入长度
-        int32_t copy_len = (N / 2) * 2;         // 结果为N - 1, 输入长度为((N / 2 + 1) * 2)，但第一个复数不需要共轭倒序
+        // 截断到不超过 N 的最大偶数（issue #530）：奇数 N 时为 N - 1，偶数 N 时为 N；
+        // 输入长度为((N / 2 + 1) * 2)，但第一个复数不需要共轭倒序
+        int32_t copy_len = (N / 2) * 2;
 
         // 每次把实数和虚部一起取出来
         uint64_t loopN_times = batch_size;

@@ -405,7 +405,9 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void c2r_even
 
         int64_t N2_block_idx = loop_idx % N2_loop;
         int64_t batch_N1_idx = loop_idx / N2_loop;
-        int32_t N1_idx = batch_N1_idx % N1_loop;
+        // int64 承接（issue #527，与 :138/:715/:940 同构处及本函数其余索引口径一致），
+        // 避免 batch_N1_idx 超过 2^31 时窄化为 int32 产生错误负值索引
+        int64_t N1_idx = batch_N1_idx % N1_loop;
         int64_t batch_idx = batch_N1_idx / N1_loop;
 
         int32_t N2_actual = N2_max_num;
@@ -617,7 +619,13 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void complex_
     now_UB += C0_SIZE * 16 * sizeof(float);
 
     int32_t N2_max_num = max_num;
-    int32_t N1_max_num = N2_max_num / ROUND(N2, tile_N0);
+    // 除0整改（issue #526）：N2==0 时 ROUND(N2, tile_N0) 为 0，先兜底再作除数，
+    // 口径与下方 N1_max_num/N2_max_num 的既有除0兜底一致
+    int32_t n2_tile_round = ROUND(N2, tile_N0);
+    if (n2_tile_round == 0) {
+        n2_tile_round = 1;
+    }
+    int32_t N1_max_num = N2_max_num / n2_tile_round;
     N1_max_num = N1_max_num + (N1_max_num == 0);
 
     int32_t batch_max_num;
