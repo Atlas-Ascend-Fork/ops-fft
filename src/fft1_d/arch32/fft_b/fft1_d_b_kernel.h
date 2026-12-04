@@ -827,7 +827,8 @@ __aicore__ __inline__ void step_reduce(__gm__ float *__restrict__ gm_input, __gm
                 for (int32_t j = 0; j < batch_actual; ++j) {
                     AscendC::DataCopy(
                         complex_buf_tensor[j * N_radix * 2],
-                        gm_input_tensor[batch_id * N * 2 + aiv_id * N + j * N * 2 + i * max_repeat_count * 64 * 2],
+                        gm_input_tensor[static_cast<int64_t>(batch_id) * N * 2 + aiv_id * N + j * N * 2 +
+                                        i * max_repeat_count * 64 * 2],
                         AscendC::DataCopyParams(
                             N / N_radix / 2, // blockCount
                             N_radix / 4, // blockLen
@@ -839,7 +840,7 @@ __aicore__ __inline__ void step_reduce(__gm__ float *__restrict__ gm_input, __gm
             } else {
                 AscendC::DataCopy(
                     complex_buf_tensor,
-                    gm_input_tensor[batch_id * N * 2 + aiv_id * N + i * max_repeat_count * 64],
+                    gm_input_tensor[static_cast<int64_t>(batch_id) * N * 2 + aiv_id * N + i * max_repeat_count * 64],
                     AscendC::DataCopyParams(
                         1, // blockCount
                         repeat * 8, // blockLen
@@ -878,7 +879,8 @@ __aicore__ __inline__ void step_reduce(__gm__ float *__restrict__ gm_input, __gm
 
             if (N < FFT_B_MERGE_N_BASE) {
                 AscendC::DataCopy(
-                    gm_output_tensor[batch_id * N * 2 + aiv_id * N / 2 * batch_actual + i * max_repeat_count * 64 * 2],
+                    gm_output_tensor[static_cast<int64_t>(batch_id) * N * 2 + aiv_id * N / 2 * batch_actual +
+                                     i * max_repeat_count * 64 * 2],
                     real_buf_tensor,
                     AscendC::DataCopyParams(
                         1, // blockCount
@@ -888,8 +890,8 @@ __aicore__ __inline__ void step_reduce(__gm__ float *__restrict__ gm_input, __gm
                     )
                 );
                 AscendC::DataCopy(
-                    gm_output_tensor[batch_id * N * 2 + N * batch_actual + aiv_id * N / 2 * batch_actual +
-                                    i * max_repeat_count * 64 * 2],
+                    gm_output_tensor[static_cast<int64_t>(batch_id) * N * 2 + N * batch_actual +
+                                     aiv_id * N / 2 * batch_actual + i * max_repeat_count * 64 * 2],
                     imag_buf_tensor,
                     AscendC::DataCopyParams(
                         1, // blockCount
@@ -900,7 +902,8 @@ __aicore__ __inline__ void step_reduce(__gm__ float *__restrict__ gm_input, __gm
                 );
             } else {
                 AscendC::DataCopy(
-                    gm_output_tensor[batch_id * N * 2 + aiv_id * N / 2 + i * max_repeat_count * 64 / 2],
+                    gm_output_tensor[static_cast<int64_t>(batch_id) * N * 2 + aiv_id * N / 2 +
+                                     i * max_repeat_count * 64 / 2],
                     real_buf_tensor,
                     AscendC::DataCopyParams(
                         1, // blockCount
@@ -911,7 +914,8 @@ __aicore__ __inline__ void step_reduce(__gm__ float *__restrict__ gm_input, __gm
                 );
 
                 AscendC::DataCopy(
-                    gm_output_tensor[batch_id * N * 2 + N + aiv_id * N / 2 + i * max_repeat_count * 64 / 2],
+                    gm_output_tensor[static_cast<int64_t>(batch_id) * N * 2 + N + aiv_id * N / 2 +
+                                     i * max_repeat_count * 64 / 2],
                     imag_buf_tensor,
                     AscendC::DataCopyParams(
                         1, // blockCount
@@ -1460,7 +1464,7 @@ __aicore__ __inline__ void SeparateRIwithRadix4(__gm__ float *__restrict__ gm_in
             WAIT_FLAG(V, MTE3, event_id);
 
             AscendC::DataCopy(
-                gm_output_tensor[batch_id * 2 * inputN + n_idx * 2 * N0 + aiv_id * 4 * N0],
+                gm_output_tensor[static_cast<int64_t>(batch_id) * 2 * inputN + n_idx * 2 * N0 + aiv_id * 4 * N0],
                 output_ub_tensor,
                 AscendC::DataCopyParams(
                     4, // blockCount
@@ -1873,7 +1877,7 @@ __aicore__ __inline__ void step_complex_mul_0_1(__gm__ float *__restrict__ input
                     } else {
                         AscendC::DataCopy(
                             input1_ub_tensor,
-                            input1_tensor[batch_id * fftN * 2 + fft_batch_id * row * col +
+                            input1_tensor[static_cast<int64_t>(batch_id) * fftN * 2 + fft_batch_id * row * col +
                                             (m_idx * M0 + aiv_id * m_actual / 2) * col + n_idx * N0],
                             AscendC::DataCopyParams(
                                 m_actual / 2, // blockCount
@@ -1938,7 +1942,7 @@ __aicore__ __inline__ void step_complex_mul_0_1(__gm__ float *__restrict__ input
 
                     if (fftN < FFT_B_MERGE_N_BASE) {
                         AscendC::DataCopy(
-                            output_tensor[batch_id * fftN * 2 + aiv_id * fftN],
+                            output_tensor[static_cast<int64_t>(batch_id) * fftN * 2 + aiv_id * fftN],
                             output_ub_tensor,
                             AscendC::DataCopyParams(
                                 batch_actual, // blockCount
@@ -1950,7 +1954,8 @@ __aicore__ __inline__ void step_complex_mul_0_1(__gm__ float *__restrict__ input
                     } else if (fftN == FFT_B_MERGE_N_BASE) {
                         for (int32_t zz = 0; zz < fft_batch_actual; zz++) {  // 8192 由于有fft_batch级的合并 搬运特殊
                             AscendC::DataCopy(
-                                output_tensor[batch_id * fftN * 2 + aiv_id * 64 * 64 * 2 + zz * 64 * 2],
+                                output_tensor[static_cast<int64_t>(batch_id) * fftN * 2 + aiv_id * 64 * 64 * 2 +
+                                              zz * 64 * 2],
                                 output_ub_tensor[zz * 64 * 64],
                                 AscendC::DataCopyParams(
                                     32, // blockCount
@@ -1963,8 +1968,8 @@ __aicore__ __inline__ void step_complex_mul_0_1(__gm__ float *__restrict__ input
                     } else if (fftN == 16384) {
                         for (int32_t zz = 0; zz < fft_batch_actual; zz++) {  // 8192 由于有fft_batch级的合并 搬运特殊
                             AscendC::DataCopy(
-                                output_tensor[batch_id * fftN * 2 + aiv_id * 64 * 64 * 4 + zz * 64 * 2 +
-                                                fft_batch_id * 128 * 2],
+                                output_tensor[static_cast<int64_t>(batch_id) * fftN * 2 + aiv_id * 64 * 64 * 4 +
+                                              zz * 64 * 2 + fft_batch_id * 128 * 2],
                                 output_ub_tensor[zz * 64 * 64],
                                 AscendC::DataCopyParams(
                                     32, // blockCount
@@ -1976,7 +1981,7 @@ __aicore__ __inline__ void step_complex_mul_0_1(__gm__ float *__restrict__ input
                         }
                     } else {
                         AscendC::DataCopy(
-                            output_tensor[batch_id * fftN * 2 + fft_batch_id * row * col +
+                            output_tensor[static_cast<int64_t>(batch_id) * fftN * 2 + fft_batch_id * row * col +
                                             (m_idx * M0 + aiv_id * m_actual / 2) * col + n_idx * N0],
                             output_ub_tensor,
                             AscendC::DataCopyParams(
@@ -2161,7 +2166,8 @@ __aicore__ __inline__ void step_2iter_count_gather_real_imag(__gm__ float *__res
 
                     if (fftN == FFT_B_MERGE_N_BASE) {
                         AscendC::DataCopy(
-                            gm_output_tensor[batch_id * fftN * 2 + fft_batch_id * 128 * 128 + aiv_id * 128 * 64],
+                            gm_output_tensor[static_cast<int64_t>(batch_id) * fftN * 2 + fft_batch_id * 128 * 128 +
+                                             aiv_id * 128 * 64],
                             output_ub_tensor,
                             AscendC::DataCopyParams(
                                 1, // blockCount
@@ -2172,7 +2178,8 @@ __aicore__ __inline__ void step_2iter_count_gather_real_imag(__gm__ float *__res
                         );
                     } else if (fftN == 16384) {
                         AscendC::DataCopy(
-                            gm_output_tensor[batch_id * fftN * 2 + fft_batch_id * 256 + aiv_id * 128 * 64 * 2],
+                            gm_output_tensor[static_cast<int64_t>(batch_id) * fftN * 2 + fft_batch_id * 256 +
+                                             aiv_id * 128 * 64 * 2],
                             output_ub_tensor,
                             AscendC::DataCopyParams(
                                 128 * 64 / 256, // blockCount
@@ -2183,7 +2190,7 @@ __aicore__ __inline__ void step_2iter_count_gather_real_imag(__gm__ float *__res
                         );
                     } else {
                         AscendC::DataCopy(
-                            gm_output_tensor[batch_id * fftN * 2 + fft_batch_id * col * 2 +
+                            gm_output_tensor[static_cast<int64_t>(batch_id) * fftN * 2 + fft_batch_id * col * 2 +
                                             (m_idx * M0 + aiv_id * m_actual / 2) * col * fft_batch_size +
                                             n_idx * n_actual * 2],
                             output_ub_tensor,
