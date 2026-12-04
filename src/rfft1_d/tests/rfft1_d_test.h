@@ -77,7 +77,7 @@ inline bool run_r2c_case(aclrtStream stream, const R2CTestCase& tc) {
     }
 
     std::vector<float> output_flat(output_size * 2);
-    for (uint32_t i = 0; i < output_size; i++) {
+    for (size_t i = 0; i < output_size; i++) {
         output_flat[i * 2] = output[i].x;
         output_flat[i * 2 + 1] = output[i].y;
     }

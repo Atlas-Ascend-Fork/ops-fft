@@ -31,7 +31,8 @@ inline bool run_c2r_case(aclrtStream stream, const C2RTestCase& tc) {
         return false;
     }
 
-    uint32_t total_input = (tc.n / 2 + 1) * tc.batch * 2;
+    size_t input_complex_count = static_cast<size_t>(tc.n / 2 + 1) * static_cast<size_t>(tc.batch);
+    size_t total_input = input_complex_count * 2;
     if (input_flat.size() != total_input) {
         std::cerr << "  [ERROR] " << tc.name << ": input size mismatch: got " << input_flat.size()
                   << ", expected " << total_input << std::endl;
@@ -39,8 +40,8 @@ inline bool run_c2r_case(aclrtStream stream, const C2RTestCase& tc) {
     }
 
     size_t output_size = static_cast<size_t>(tc.n) * static_cast<size_t>(tc.batch);
-    std::vector<aclfftComplex> input_complex((tc.n / 2 + 1) * tc.batch);
-    for (uint32_t i = 0; i < (tc.n / 2 + 1) * tc.batch; i++) {
+    std::vector<aclfftComplex> input_complex(input_complex_count);
+    for (size_t i = 0; i < input_complex_count; i++) {
         input_complex[i].x = input_flat[i * 2];
         input_complex[i].y = input_flat[i * 2 + 1];
     }
