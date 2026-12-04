@@ -276,6 +276,8 @@ aclfftResult aclfftExecC2R(aclfftHandle     plan,
 | C2R | DFT（`aclfftIrfft1DDft`） | n ≤ 1024 | 任意正整数，1 ≤ nx ≤ 1024 | 任意 | 横向 | **仅后向** | 复数（aclfftComplex） |
 | C2R | C2R FFT（`aclfftIrfft1DC2RFft`） | radix==mix | 1024 < nx ≤ $2^{27}$，质因子 ⊆ {2,3,5,7,11,13,17,19,23,29,31,37,41,43,47} | 任意 | 横向 | **仅后向** | 复数（aclfftComplex） |
 
+> 表中 R2C 幂次路径的 $2^{29}$ 是内核入口的长度上限。使用 `aclfftPlan1d` 或 `aclfftMakePlan1d` 配置横向一维 R2C 时，`nx` 超过 $2^{27}$ 会返回 `ACLFFT_INVALID_SIZE`。
+
 ### Ascend 950（arch35）
 
 > 注：Ascend 950 暂不支持纵向（VERTICAL）1D FFT，纵向 plan 执行时返回 `ACLFFT_NOT_IMPLEMENTED`。
