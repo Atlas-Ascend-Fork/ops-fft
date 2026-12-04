@@ -72,9 +72,9 @@ __aicore__ __inline__ void R2C_odd(
 
             for(uint64_t loopN = batch_id_begin; loopN < batch_id_end; loopN+=1) {  // Batch方向的循环
 
-                int32_t B_id = loopN - batch_id_begin;
-                int32_t N_id = loop;
-                int32_t loop_id = B_id * repeat_times + N_id;
+                uint64_t B_id = loopN - batch_id_begin;
+                uint64_t N_id = loop;
+                uint64_t loop_id = B_id * repeat_times + N_id;
                 if (loop_id % aiv_num != aiv_id) {
                     continue;
                 }
@@ -223,9 +223,9 @@ __aicore__ __inline__ void C2R_even(
 
             for(uint64_t loopN = batch_id_begin; loopN < batch_id_end; loopN+=1) {  // Batch方向的循环
 
-                int32_t B_id = loopN - batch_id_begin;
-                int32_t N_id = loop;
-                int32_t loop_id = N_id * batch_size + B_id;
+                uint64_t B_id = loopN - batch_id_begin;
+                uint64_t N_id = loop;
+                uint64_t loop_id = N_id * batch_size + B_id;
                 if (loop_id % aiv_num != aiv_id) {
                     continue;
                 }
@@ -548,9 +548,9 @@ __aicore__ __inline__ void R2C_even(
 
             for(uint64_t loopN = batch_id_begin; loopN < batch_id_end; loopN+=1) {  // Batch方向的循环
 
-                int32_t B_id = loopN - batch_id_begin;
-                int32_t N_id = loop;
-                int32_t loop_id = B_id * repeat_times + N_id;
+                uint64_t B_id = loopN - batch_id_begin;
+                uint64_t N_id = loop;
+                uint64_t loop_id = B_id * repeat_times + N_id;
 
                 if (loop_id % aiv_num != aiv_id) {
                     continue;
