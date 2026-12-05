@@ -463,14 +463,9 @@ build_package() {
         if [ -z "$package_dir" ]; then
             package_dir="$SCRIPT_DIR/build_out"
         fi
+        # build_out 下可能留有其他 SoC/版本的旧包；取最新生成的那个，而不是字母序第一个
         local run_file=""
-        local candidate=""
-        for candidate in "$package_dir"/*.run; do
-            if [ -f "$candidate" ]; then
-                run_file="$candidate"
-                break
-            fi
-        done
+        run_file=$(ls -t -- "$package_dir"/*.run 2>/dev/null | head -n 1 || true)
         if [ -n "$run_file" ]; then
             log_success "Package file: $run_file"
         else
