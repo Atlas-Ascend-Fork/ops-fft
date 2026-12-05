@@ -215,10 +215,13 @@ register_operator(
 ### 步骤 1：创建目录和文件
 
 ```bash
+mkdir -p src/<op_name>/arch35 # Ascend 950 架构实现目录（build.sh 默认 SoC 为 Ascend950）
 mkdir -p src/<op_name>/tests
 touch src/<op_name>/<op_name>.cpp
 touch src/<op_name>/CMakeLists.txt
 ```
+
+> **注意**：`register_operator` 按 SoC 自动发现 `arch35`（Ascend 950，默认）或 `arch32`（Ascend 910B）目录。目录不存在时该算子会被跳过（`Operator: <op_name> - SKIPPED (no arch35 directory ...)`），步骤 5 的 `./build.sh --ops=<op_name> --run` 会以 `no test cases registered` 退出。面向 Ascend 910B 时请改为创建 `src/<op_name>/arch32`。
 
 （可选）独立的 struct 文件：
 ```bash
