@@ -48,7 +48,7 @@ def test_original_ordered_tolerance_and_cleanup_controls(operation, arguments, m
 
 
 def first_config_name(script):
-    for node in ast.parse(script.read_text()).body:
+    for node in ast.parse(script.read_text(encoding="utf-8")).body:
         if not isinstance(node, ast.Assign):
             continue
         for item in node.targets:
