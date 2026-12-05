@@ -275,8 +275,8 @@ __aicore__ inline void FftC2RKernelMultiCore::Init(
 
 __aicore__ inline void FftC2RKernelMultiCore::Process()
 {
-    if (blockIdx_ > blockNum_ - 1) return;
-
+    // 原 blockIdx_ > blockNum_ - 1 恒假守卫已删除：GetBlockIdx() 恒小于 GetBlockNum()，
+    // 多余核的早退防线由下方 localBatchSize_ <= 0 承担
     if (localBatchSize_ <= 0) {
         return;
     }
