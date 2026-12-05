@@ -93,7 +93,6 @@ constexpr int32_t RADIX_LEN_59049 = 59049;
 constexpr int32_t RADIX_LEN_177147 = 177147;
 constexpr int32_t RADIX_LEN_1594323 = 1594323;
 constexpr int32_t RADIX_LEN_129140163 = 129140163;
-constexpr int32_t RADIX_LEN_387420489 = 387420489;
 constexpr int32_t RADIX_LEN_625 = 625;
 constexpr int32_t RADIX_LEN_3125 = 3125;
 constexpr int32_t RADIX_LEN_15625 = 15625;
@@ -224,10 +223,9 @@ inline void InitMixRadixLong(int64_t fftN, std::vector<int64_t>& radixVec)
         radixVec = {27, 27, 27, 81, 81};
         return;
     }
-    if (inputLen == RADIX_LEN_387420489) {
-        radixVec = {27, 27, 81, 81, 81};
-        return;
-    }
+    // RADIX_LEN_387420489（3^18）特化分支已删除（issue #595）：本函数唯一调用方为
+    // arch32 mix 族三入口，入口均已拒绝 n > 2^27，3^18 静态不可达，与 #269 不可达
+    // 分支清理先例同类
     if (inputLen == RADIX_LEN_625) {
         radixVec = {25, 25};
         return;
