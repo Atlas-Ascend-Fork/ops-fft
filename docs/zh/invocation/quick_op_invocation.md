@@ -36,7 +36,9 @@
     ```bash
     # 将此示例值替换为安装 CANN Toolkit 时使用的安装前缀。
     install_root=/usr/local/Ascend
-    ./build_out/cann-*-ops-fft_*_linux-*.run --full --install-path="$install_root"
+    # 将此示例值替换为 Build package success 输出的完整包路径。
+    run_package=./build_out/cann-950-ops-fft_9.0.0_linux-aarch64.run
+    "$run_package" --full --install-path="$install_root"
     ```
 
     如果省略 `--install-path`，安装包按当前用户选用默认前缀（root 为 `/usr/local/Ascend`，非 root 为 `~/Ascend`）。使用非默认前缀时，请在安装和卸载时传入同一路径。
@@ -53,7 +55,7 @@
 
     ```bash
     # 卸载命令
-    ./build_out/cann-*-ops-fft_*_linux-*.run --uninstall --install-path="$install_root"
+    "$run_package" --uninstall --install-path="$install_root"
     ```
 
 ## 本地验证
