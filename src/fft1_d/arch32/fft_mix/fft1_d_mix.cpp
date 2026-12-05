@@ -160,8 +160,11 @@ static aclError AllocFft1DMixDevBuffers(Fft1DMixDevBuffers &dev, const float *x,
 static aclError LaunchFft1DMixKernel(int64_t fftN, std::vector<int64_t> &radixVec, uint32_t needCoreNum,
                                      void *stream, const Fft1DMixDevBuffers &dev)
 {
-    // 7. Select kernel variant based on aivSplitWay (1-6)
+    // 7. Select kernel variant based on aivSplitWay：1..3 有专属内核，
+    // InitAiVSplitWay 返回值域静态可证仅 1..3，钳位对齐 c2r 同族口径
+    //（irfft1_d_c2r_fft.cpp），原 case 4/5/6 与 default 静态不可达已删除（issue #580）
     int32_t aivSplitWay = InitAiVSplitWay(fftN, radixVec);
+    aivSplitWay = (aivSplitWay >= 1 && aivSplitWay <= 3) ? aivSplitWay : 1;
     uint8_t *sync = nullptr;
     CHECK_ACL(aclrtGetHardwareSyncAddr((void **)&sync));
     void *dIn = dev.in.get();
@@ -178,10 +181,7 @@ static aclError LaunchFft1DMixKernel(int64_t fftN, std::vector<int64_t> &radixVe
         case 1: LAUNCH_MIX(1); break;
         case 2: LAUNCH_MIX(2); break;
         case 3: LAUNCH_MIX(3); break;
-        case 4: LAUNCH_MIX(4); break;
-        case 5: LAUNCH_MIX(5); break;
-        case 6: LAUNCH_MIX(6); break;
-        default: LAUNCH_MIX(1); break;
+        default: break;
     }
 #undef LAUNCH_MIX
     return ACL_SUCCESS;
