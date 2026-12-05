@@ -38,7 +38,7 @@ build.sh 支持多种功能，可通过 `--help` 参数查看所有选项：
 | `--run` | 可选 | 编译后执行测试（脚本内部自动启用 BUILD_TESTING，无需手动设置）。除 NPU 算子用例外，还会自动执行 pytest 回归目录 tests/host、tests/python（需 pytest，未安装时跳过并告警）；tests/scripts 为独立的 bash 回归套件（`test_*.sh`），不依赖 pytest，`--run` 时照常执行。 |
 | `--pkg` | 可选 | 编译并打包成 .run 安装包。 |
 | `--soc=SOC` | 可选 | 指定目标 SoC 型号，支持大小写不敏感输入（如：`--soc=ascend950` 或 `--soc=Ascend950`）。默认为 `Ascend950`。 |
-| `--cann_3rd_lib_path=PATH` | 可选 | 指定 CANN 三方依赖目录。默认为项目根目录下的 `third_party`，指定的目录必须已存在。 |
+| `--cann_3rd_lib_path=PATH` | 可选 | 指定 `--pkg` 打包使用的 CANN 三方依赖目录，默认是项目根目录下的 `third_party`。需要下载 makeself 时，构建会创建相应目录。 |
 | `-j[N]` | 可选 | 指定编译线程数，默认为 8（如：`-j16`）。若线程数超过 CPU 核心数，会自动调整为 CPU 核心数。 |
 | `--test-timeout=N` | 可选 | 限制 NPU 测试程序 `all_ops_test` 的总运行时间，单位为秒，默认为 300。 |
 | `--test=TEST_FILTER` | 可选 | 按注册名或其前缀筛选 `all_ops_test` 的 NPU 用例（逗号分隔，如 `--test=fft1_d`）。设置后自动启用测试，pytest 和 Bash 回归仍按 `--run` 的规则执行。 |
@@ -72,9 +72,6 @@ build.sh 支持多种功能，可通过 `--help` 参数查看所有选项：
 
 # 使用 16 线程编译
 ./build.sh -j16
-
-# 指定 CANN 三方依赖目录
-./build.sh --cann_3rd_lib_path=/path/to/third_party
 ```
 
 ### 编译并测试
@@ -95,6 +92,9 @@ build.sh 支持多种功能，可通过 `--help` 参数查看所有选项：
 ```bash
 # 编译所有算子并打包（默认 SoC: Ascend950）
 ./build.sh --pkg
+
+# 打包时指定 CANN 三方依赖目录
+./build.sh --pkg --cann_3rd_lib_path=/path/to/third_party
 
 # 编译指定算子并打包
 ./build.sh --ops=rfft1_d --pkg
