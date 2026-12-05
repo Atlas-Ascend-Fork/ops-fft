@@ -59,11 +59,11 @@ typedef enum aclfftResult_t
     ACLFFT_UNALIGNED_DATA = 9,
     /*! Missing parameters in call */
     ACLFFT_INCOMPLETE_PARAMETER_LIST = 10,
-    /*! Execution of a plan was on different NPU than plan creation */
+    /*! Reserved status code, currently unused by the FFT API */
     ACLFFT_INVALID_DEVICE = 11,
     /*! Internal plan database error */
     ACLFFT_PARSE_ERROR = 12,
-    /*! No workspace has been provided prior to plan execution */
+    /*! Reserved status code, currently unused by the FFT API */
     ACLFFT_NO_WORKSPACE = 13,
     /*! Function does not implement functionality for parameters given. */
     ACLFFT_NOT_IMPLEMENTED = 14,

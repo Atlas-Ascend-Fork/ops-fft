@@ -335,9 +335,9 @@ const char* aclfftGetErrorString(aclfftResult result);
 | `ACLFFT_INVALID_SIZE` | 8 | 无效变换尺寸（如 `nx`/`batch` ≤ 0）。 |
 | `ACLFFT_UNALIGNED_DATA` | 9 | 保留，当前未使用。 |
 | `ACLFFT_INCOMPLETE_PARAMETER_LIST` | 10 | 参数缺失。 |
-| `ACLFFT_INVALID_DEVICE` | 11 | Plan 创建与执行不在同一 NPU。 |
+| `ACLFFT_INVALID_DEVICE` | 11 | 保留，当前未使用。 |
 | `ACLFFT_PARSE_ERROR` | 12 | 内部 Plan 解析错误。 |
-| `ACLFFT_NO_WORKSPACE` | 13 | 执行前未提供 workspace。 |
+| `ACLFFT_NO_WORKSPACE` | 13 | 保留，当前未使用。 |
 | `ACLFFT_NOT_IMPLEMENTED` | 14 | 功能未实现（如超出支持的 `fftSize` 范围、3D 变换；3D plan 创建期传入双精度类型也返回本码）。 |
 | `ACLFFT_NOT_SUPPORTED` | 16 | 参数组合不支持（如 `fft2_d` 尺寸不在支持集合内、1D/2D plan 创建期传入当前无执行实现的双精度类型 `Z2Z`/`D2Z`/`Z2D`）。 |
 
