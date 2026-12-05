@@ -15,6 +15,9 @@
  * fft1_d_exec_api.cpp (issue #410). dft/tw layout matches original exactly.
  */
 
+#include <exception>
+#include <new>
+
 #include "../../fft1_d.h"
 #include "fft_common_core.h"
 // FftAllMixTilingData 统一取自公共定义（issue #254，原 arch35 本地副本已删除）
@@ -124,8 +127,8 @@ static std::vector<float> GenerateMixTwiddle(const std::vector<int32_t>& radixLi
     return tw;
 }
 
-extern "C" aclError aclfftFft1DC2CMix(
-    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+static aclError ValidateFft1DC2CMixParams(
+    const float* x, const float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward)
 {
     // 防护: 本函数经 ACLFFT_API 导出可被外部直接调用，需校验输入输出指针（issue #52）
     if (x == nullptr || y == nullptr) {
@@ -159,36 +162,14 @@ extern "C" aclError aclfftFft1DC2CMix(
                   << " is out of supported range [1, INT32_MAX]" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
-    // 平台管理器实例判空（issue #472，与 #468 同口径）：GetInstance() 在平台信息
-    // 初始化失败时返回 nullptr，未判空即解引用取 AIV 核数导致进程崩溃；实例为空
-    // 时返回内部错误码，coreNum == 0 的既有兜底保持不变
-    auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
-    if (ascendcPlatform == nullptr) {
-        std::cerr << "[ops-fft] aclfftFft1DC2CMix: platform manager init failed" << std::endl;
-        return ACL_ERROR_INTERNAL_ERROR;
-    }
-    uint32_t coreNum = ascendcPlatform->GetCoreNumAiv();
-    if (coreNum == 0) {
-        coreNum = 1;
-    }
+    return ACL_SUCCESS;
+}
 
-    int32_t isInverse = 1 - isForward;
-    int64_t fftN = static_cast<int64_t>(n);
-
-    // 值初始化（issue #289，#117 类残留点）：FftAllMixTilingData 无类内初始化器，
-    // 栈上 tiling 整体 memcpy 上设备；SetMixTilingData 显式覆盖全部字段时未初始化
-    // 字节恰好无暴露，但结构体新增字段漏填时未初始化宿主内存将随之下发，
-    // 与同结构体其余用法（fft1_d_mix.cpp tilingData{} 等）口径一致
-    FftAllMixTilingData tilingData{};
-    std::vector<int32_t> radixListHost;
-    if (SetMixTilingData(tilingData, fftN, isInverse, batches, radixListHost) != ACL_SUCCESS) {
-        // 质因子不支持：按能力不支持返回参数错误，exec 层翻译为 NOT_IMPLEMENTED（issue #97）
-        return ACL_ERROR_INVALID_PARAM;
-    }
-
-    std::vector<float> allDftMatrices = GenerateMixDft(radixListHost, isInverse);
-    std::vector<float> allTwiddleFactors = GenerateMixTwiddle(radixListHost, isInverse);
-
+static aclError RunFft1DC2CMixDevice(
+    const float* x, float* y, void* stream, uint32_t coreNum, uint32_t n, uint32_t batches,
+    const FftAllMixTilingData& tilingData, const std::vector<float>& allDftMatrices,
+    const std::vector<float>& allTwiddleFactors, const std::vector<int32_t>& radixListHost)
+{
     // 用 size_t 计算，避免 n*batches 等中间结果在 uint32_t 域溢出截断（issue #74）
     const size_t inputSize = static_cast<size_t>(n) * batches * sizeof(float) * 2;
     const size_t outputSize = inputSize;
@@ -239,4 +220,56 @@ extern "C" aclError aclfftFft1DC2CMix(
     CHECK_ACL(aclrtMemcpy(y, outputSize, dev_output, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
 
     return ACL_SUCCESS;
+}
+
+static aclError AclfftFft1DC2CMixInner(
+    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+{
+    CHECK_ACL(ValidateFft1DC2CMixParams(x, y, n, norm, batches, isForward));
+    // 平台管理器实例判空（issue #472，与 #468 同口径）：GetInstance() 在平台信息
+    // 初始化失败时返回 nullptr，未判空即解引用取 AIV 核数导致进程崩溃；实例为空
+    // 时返回内部错误码，coreNum == 0 的既有兜底保持不变
+    auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    if (ascendcPlatform == nullptr) {
+        std::cerr << "[ops-fft] aclfftFft1DC2CMix: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
+    uint32_t coreNum = ascendcPlatform->GetCoreNumAiv();
+    if (coreNum == 0) {
+        coreNum = 1;
+    }
+
+    int32_t isInverse = 1 - isForward;
+    int64_t fftN = static_cast<int64_t>(n);
+
+    // 值初始化（issue #289，#117 类残留点）：FftAllMixTilingData 无类内初始化器，
+    // 栈上 tiling 整体 memcpy 上设备；SetMixTilingData 显式覆盖全部字段时未初始化
+    // 字节恰好无暴露，但结构体新增字段漏填时未初始化宿主内存将随之下发，
+    // 与同结构体其余用法（fft1_d_mix.cpp tilingData{} 等）口径一致
+    FftAllMixTilingData tilingData{};
+    std::vector<int32_t> radixListHost;
+    if (SetMixTilingData(tilingData, fftN, isInverse, batches, radixListHost) != ACL_SUCCESS) {
+        // 质因子不支持：按能力不支持返回参数错误，exec 层翻译为 NOT_IMPLEMENTED（issue #97）
+        return ACL_ERROR_INVALID_PARAM;
+    }
+
+    std::vector<float> allDftMatrices = GenerateMixDft(radixListHost, isInverse);
+    std::vector<float> allTwiddleFactors = GenerateMixTwiddle(radixListHost, isInverse);
+
+    return RunFft1DC2CMixDevice(
+        x, y, stream, coreNum, n, batches, tilingData, allDftMatrices, allTwiddleFactors, radixListHost);
+}
+
+extern "C" aclError aclfftFft1DC2CMix(
+    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+{
+    try {
+        return AclfftFft1DC2CMixInner(x, y, n, norm, batches, isForward, stream);
+    } catch (const std::bad_alloc& e) {
+        std::cerr << "[ops-fft] aclfftFft1DC2CMix: host memory allocation failed: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (const std::exception& e) {
+        std::cerr << "[ops-fft] aclfftFft1DC2CMix: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 }
