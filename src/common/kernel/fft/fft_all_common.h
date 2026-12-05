@@ -58,8 +58,6 @@ __aicore__ __inline__ __attribute__((always_inline)) void fft_matmul_last_step(
     int32_t tile_N0, int32_t tile_K0, int32_t step_index, int32_t step_len, int64_t is_sync, bool seq357)
 {
     int64_t B = batch_size;
-    int64_t trans_a = 0;
-    int64_t trans_b = 1;
     int64_t M = N1 * 2;
     int64_t K = 2 * ROUND(N1, 16);
     int64_t N = N0;
