@@ -349,7 +349,13 @@ install_pigz() {
         fi
     fi
 
-    read -p "Install pigz? [Y/n] " -n 1 -r
+    # stdin 已关闭（CI/Dockerfile 中非交互执行）时 read 失败，set -e 会让脚本在此无提示退出；
+    # 按未确认处理并继续后续依赖安装
+    if ! read -p "Install pigz? [Y/n] " -n 1 -r; then
+        echo
+        echo "Skipping pigz installation (non-interactive stdin)"
+        return
+    fi
     echo
     if [[ ! $REPLY =~ ^[Yy]$ ]]; then
         echo "Skipping pigz installation"

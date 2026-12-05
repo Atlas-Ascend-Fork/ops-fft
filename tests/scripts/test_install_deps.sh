@@ -42,3 +42,33 @@ chmod +x "$fake_bin/gcc-ubuntu" "$fake_bin/gcc-rhel" "$fake_bin/gcc-short"
 [[ "$(parse_gcc_version "$tmp_dir/definitely-missing-compiler")" == "0.0.0" ]]
 
 echo "install_deps.sh run_command and parse_gcc_version tests passed"
+
+# issue: install_pigz asks [Y/n] when pigz is missing or too old; with a closed stdin (CI,
+# Dockerfile) the prompt must not abort the whole dependency installation.
+pigz_bin="${tmp_dir}/bin"
+mkdir -p "${pigz_bin}"
+cat > "${pigz_bin}/pigz" <<'PIGZ'
+#!/usr/bin/env bash
+echo "pigz 2.3.5"
+PIGZ
+chmod +x "${pigz_bin}/pigz"
+run_command() { echo "run_command: $*"; }
+OS="rhel"
+PKG_MANAGER="yum"
+set +e
+PATH="${pigz_bin}:${PATH}" bash -c 'source "$1"; install_pigz; echo "PIGZ_STEP_DONE"' _ "${repo_root}/install_deps.sh" \
+    < /dev/null > "${tmp_dir}/pigz_eof.txt" 2>&1
+status=$?
+set -e
+[[ "${status}" == "0" ]]
+grep -q 'Current pigz version: 2.3.5' "${tmp_dir}/pigz_eof.txt"
+grep -q 'Skipping pigz installation (non-interactive stdin)' "${tmp_dir}/pigz_eof.txt"
+grep -q 'PIGZ_STEP_DONE' "${tmp_dir}/pigz_eof.txt"
+
+# an explicit answer still decides whether pigz is installed
+PATH="${pigz_bin}:${PATH}" bash -c 'source "$1"; install_pigz; echo "PIGZ_STEP_DONE"' _ "${repo_root}/install_deps.sh" \
+    <<< "n" > "${tmp_dir}/pigz_no.txt" 2>&1
+grep -q 'Skipping pigz installation' "${tmp_dir}/pigz_no.txt"
+! grep -q 'run_command: .*install.*pigz' "${tmp_dir}/pigz_no.txt"
+
+echo "test_install_deps (pigz prompt): PASS"
