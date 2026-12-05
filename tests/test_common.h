@@ -391,14 +391,28 @@ inline void BatchGenAllData(const std::string& data_dir, const std::string& case
     }
 }
 
+// 异常退出兜底清理的登记表：RunBatchTests 执行前登记 (数据目录, 用例名)，test_common.cpp 的
+// ExitCleanupHandler 只清理这些用例的自有产物，与 CleanupCaseData 同口径（#374 之后正常
+// 收尾已不再做通配删除，兜底路径不应扩大范围）。登记表在堆上常驻：函数级静态对象若晚于
+// atexit 注册才构造，会先于兜底处理函数析构。
+inline std::vector<std::pair<std::string, std::string>>& ExecutedCaseRegistry() {
+    static auto* registry = new std::vector<std::pair<std::string, std::string>>();
+    return *registry;
+}
+
+// Match test_helper.cleanup_case: remove only one case's owned artifacts.
+inline void RemoveOwnedCaseFiles(const std::string& data_dir, const std::string& case_name) {
+    for (const char* suffix : {"input", "golden", "golden_forward", "output"}) {
+        std::string path = data_dir + "/" + case_name + "_" + suffix + ".bin";
+        std::remove(path.c_str());
+    }
+}
+
 // Match test_helper.cleanup_case: remove only the executed cases' owned artifacts.
 template <typename CaseT>
 inline void CleanupCaseData(const std::string& data_dir, const std::vector<CaseT>& cases) {
     for (const auto& tc : cases) {
-        for (const char* suffix : {"input", "golden", "golden_forward", "output"}) {
-            std::string path = data_dir + "/" + tc.name + "_" + suffix + ".bin";
-            std::remove(path.c_str());
-        }
+        RemoveOwnedCaseFiles(data_dir, tc.name);
     }
 }
 
@@ -488,6 +502,9 @@ inline void RunBatchTests(aclrtStream stream, TestStats& stats,
                            const std::vector<CaseT>& cases,
                            RunFunc run_func) {
     std::string data_dir = GetDataRoot(op_name);
+    for (const auto& tc : cases) {
+        ExecutedCaseRegistry().emplace_back(data_dir, tc.name);
+    }
 
     // issue #345：仅对本架构实际运行的用例做 golden 生成与比对
     std::string cases_arg = BuildCasesArg(cases);

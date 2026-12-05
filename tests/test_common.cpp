@@ -70,12 +70,10 @@ void ExitCleanupHandler()
     }
     aclrtResetDevice(GetTestDeviceId());
     aclFinalize();
-    const char* data_root = std::getenv("OPS_FFT_TEST_DATA_ROOT");
-    if (data_root != nullptr && *data_root != '\0') {
-        // 清理范围与 main 收尾一致：限定各算子 *_data 测试数据目录（issue #363）
-        std::string cleanup_cmd = std::string("find ") + ShellQuote(data_root) +
-                                  " -type f -path '*/tests/*_data/*' -name '*.bin' -delete 2>/dev/null";
-        system(cleanup_cmd.c_str());
+    // 只清理本次实际执行过的用例的自有产物（与正常收尾的 CleanupCaseData 同口径，issue #374）；
+    // 此前的 find 通配删除会连带删掉 measurements.bin、未选中算子与前缀相邻用例的 .bin
+    for (const auto& entry : OpsFftTest::ExecutedCaseRegistry()) {
+        OpsFftTest::RemoveOwnedCaseFiles(entry.first, entry.second);
     }
 }
 
