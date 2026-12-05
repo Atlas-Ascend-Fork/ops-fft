@@ -2,13 +2,14 @@
 
 ## 文件结构
 
-写一个算子的测试需按架构拆分（参照 `src/rfft1_d/tests/`）：
+通用测试使用 `<op_name>_test.cpp`。架构专用测试使用 `_test_arch32.cpp`（Ascend 910B）或 `_test_arch35.cpp`（Ascend 950），按算子已实现的架构选用。
+以下以 `src/rfft1_d/tests/` 的拆分方式为例。
 
 ```
 src/<op_name>/tests/
 ├── <op_name>_test.h            # 头文件（必需，声明 run_all_tests）
-├── <op_name>_test_arch32.cpp   # Ascend 910B 测试用例（必需）
-├── <op_name>_test_arch35.cpp   # Ascend 950 测试用例（必需）
+├── <op_name>_test_arch32.cpp   # Ascend 910B 专用测试用例
+├── <op_name>_test_arch35.cpp   # Ascend 950 专用测试用例
 └── <op_name>_data/             # 测试数据目录（gen_data.py / compare_data.py）
 ```
 
@@ -37,7 +38,7 @@ namespace <OpName>Test {
 
 ## 实现文件（必需）
 
-**文件**：`<op_name>_test.cpp`
+**文件**：通用用例使用 `<op_name>_test.cpp`，架构专用用例使用对应的架构后缀。
 
 **必须包含的 3 个部分**：
 

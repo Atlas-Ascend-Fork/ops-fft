@@ -2,7 +2,7 @@
 
 ## 目录结构
 
-开发一个算子需要以下文件（以 `rfft1_d` 为参照，实际文件名可自定义）：
+以下以同时实现 arch32 和 arch35 的 `rfft1_d` 为例，实际文件名可自定义。
 
 ```
 ${op_name}/                              # 算子名的小写下划线形式
@@ -20,7 +20,7 @@ ${op_name}/                              # 算子名的小写下划线形式
 │       ├── ${op_name}_${impl}.cpp
 │       ├── ${op_name}_${impl}_kernel.h
 │       └── ${op_name}_${impl}_tilingdata.h
-└── tests/                               # 测试用例目录（按架构拆分）
+└── tests/                               # 测试用例目录（此例按架构拆分）
     ├── ${op_name}_test.h                # 测试头文件
     ├── ${op_name}_test_arch32.cpp       # arch32 测试用例
     ├── ${op_name}_test_arch35.cpp       # arch35 测试用例
@@ -31,7 +31,7 @@ ${op_name}/                              # 算子名的小写下划线形式
 - Host 与 Kernel 通常分文件：`*_kernel.h` 放核函数，`*.cpp` 放 Host 侧（Tiling、内存、核函数调用）
 - TilingData 可独立为 `_tilingdata.h`，也可定义在 `.cpp` 中
 - `arch32/`（910B）与 `arch35/`（950）按 SOC 架构分目录，由 `register_operator` 自动发现
-- 测试按架构拆分为 `_test_arch32.cpp` / `_test_arch35.cpp`
+- 通用测试使用 `_test.cpp`。架构专用测试按需使用 `_test_arch32.cpp` / `_test_arch35.cpp`。
 
 ---
 
