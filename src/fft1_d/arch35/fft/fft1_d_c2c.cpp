@@ -15,6 +15,9 @@
  * mixed-radix n (non-power-of-2) is handled by fft1_d_c2c_mix.cpp
  */
 
+#include <exception>
+#include <new>
+
 #include "../../fft1_d.h"
 #include "fft_common_core.h"
 #include "fft1_d_c2c_tilingdata.h"
@@ -135,8 +138,8 @@ static aclError SetTilingData(
     return ACL_SUCCESS;
 }
 
-extern "C" aclError aclfftFft1DC2C(
-    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+static aclError ValidateFft1DC2CParams(
+    const float* x, const float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward)
 {
     // 防护: 本函数经 ACLFFT_API 导出可被外部直接调用，需校验输入输出指针（issue #81）
     if (x == nullptr || y == nullptr) {
@@ -170,44 +173,28 @@ extern "C" aclError aclfftFft1DC2C(
         std::cerr << "[ops-fft] aclfftFft1DC2C: batches=0 is not supported" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
-    // 平台管理器实例判空（issue #471，与 #468 同口径）：GetInstance() 在平台信息
-    // 初始化失败时返回 nullptr，未判空即解引用取 AIV 核数导致进程崩溃；实例为空
-    // 时返回内部错误码，coreNum == 0 的既有兜底保持不变
-    auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
-    if (ascendcPlatform == nullptr) {
-        std::cerr << "[ops-fft] aclfftFft1DC2C: platform manager init failed" << std::endl;
-        return ACL_ERROR_INTERNAL_ERROR;
-    }
-    uint32_t coreNum = ascendcPlatform->GetCoreNumAiv();
-    if (coreNum == 0) {
-        coreNum = 1;
-    }
+    return ACL_SUCCESS;
+}
 
-    int32_t isInverse = 1 - isForward;
-    int64_t fftN = static_cast<int64_t>(n);
-
-    Fft1DC2CTilingData tilingData = {};
-    if (SetTilingData(tilingData, fftN, isInverse, batches) != ACL_SUCCESS) {
-        // 透传 SetTilingData 的 ACL_ERROR_INVALID_PARAM（issue #132），不再返回魔法值 1
-        return ACL_ERROR_INVALID_PARAM;
-    }
-
-    std::vector<float> allDftMatrices;
-    std::vector<float> allTwiddleFactors;
-    int64_t dftOff = 0;
-    int64_t twOff = 0;
-
+static void BuildFft1DC2CHostTables(
+    const Fft1DC2CTilingData& tilingData, int32_t isInverse,
+    std::vector<float>& allDftMatrices, std::vector<float>& allTwiddleFactors)
+{
     for (int32_t s = 0; s < tilingData.radixListLen; s++) {
         int32_t radix = tilingData.radix_arr[s];
         int64_t M = tilingData.M_arr[s];
-
         auto dftMat = GenerateDftMatrix(radix, isInverse);
         auto twMat = GenerateTwiddleFactors(radix, M, isInverse);
-
         allDftMatrices.insert(allDftMatrices.end(), dftMat.begin(), dftMat.end());
         allTwiddleFactors.insert(allTwiddleFactors.end(), twMat.begin(), twMat.end());
     }
+}
 
+static aclError RunFft1DC2CDevice(
+    float* x, float* y, void* stream, uint32_t coreNum, uint32_t n, uint32_t batches,
+    const Fft1DC2CTilingData& tilingData,
+    const std::vector<float>& allDftMatrices, const std::vector<float>& allTwiddleFactors)
+{
     // 用 size_t 计算，避免 n*batches 等中间结果在 uint32_t 域溢出截断（issue #74）
     const size_t inputSize = static_cast<size_t>(n) * batches * sizeof(float) * 2;
     const size_t outputSize = inputSize;
@@ -242,7 +229,6 @@ extern "C" aclError aclfftFft1DC2C(
     CHECK_ACL(
         aclrtMemcpy(dev_dft_matrix, dftMatrixSize, allDftMatrices.data(), dftMatrixSize, ACL_MEMCPY_HOST_TO_DEVICE));
     CHECK_ACL(aclrtMemcpy(dev_tw_matrix, twSize, allTwiddleFactors.data(), twSize, ACL_MEMCPY_HOST_TO_DEVICE));
-
     CHECK_ACL(aclrtMemcpy(dev_tiling, tilingSize, &tilingData, tilingSize, ACL_MEMCPY_HOST_TO_DEVICE));
 
     // radix_list 死代码移除（issue #149）：内核仅从 tiling_buf 读取 radix 信息
@@ -254,8 +240,54 @@ extern "C" aclError aclfftFft1DC2C(
         (__gm__ float*)dev_output, (__gm__ float*)dev_workspace, (__gm__ uint8_t*)dev_tiling);
 
     CHECK_ACL(aclrtSynchronizeStream(stream));
-
     CHECK_ACL(aclrtMemcpy(y, outputSize, dev_output, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
-
     return ACL_SUCCESS;
+}
+
+static aclError AclfftFft1DC2CInner(
+    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+{
+    CHECK_ACL(ValidateFft1DC2CParams(x, y, n, norm, batches, isForward));
+    // 平台管理器实例判空（issue #471，与 #468 同口径）：GetInstance() 在平台信息
+    // 初始化失败时返回 nullptr，未判空即解引用取 AIV 核数导致进程崩溃；实例为空
+    // 时返回内部错误码，coreNum == 0 的既有兜底保持不变
+    auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    if (ascendcPlatform == nullptr) {
+        std::cerr << "[ops-fft] aclfftFft1DC2C: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
+    uint32_t coreNum = ascendcPlatform->GetCoreNumAiv();
+    if (coreNum == 0) {
+        coreNum = 1;
+    }
+
+    int32_t isInverse = 1 - isForward;
+    int64_t fftN = static_cast<int64_t>(n);
+
+    Fft1DC2CTilingData tilingData = {};
+    if (SetTilingData(tilingData, fftN, isInverse, batches) != ACL_SUCCESS) {
+        // 透传 SetTilingData 的 ACL_ERROR_INVALID_PARAM（issue #132），不再返回魔法值 1
+        return ACL_ERROR_INVALID_PARAM;
+    }
+
+    std::vector<float> allDftMatrices;
+    std::vector<float> allTwiddleFactors;
+    BuildFft1DC2CHostTables(tilingData, isInverse, allDftMatrices, allTwiddleFactors);
+
+    return RunFft1DC2CDevice(
+        x, y, stream, coreNum, n, batches, tilingData, allDftMatrices, allTwiddleFactors);
+}
+
+extern "C" aclError aclfftFft1DC2C(
+    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+{
+    try {
+        return AclfftFft1DC2CInner(x, y, n, norm, batches, isForward, stream);
+    } catch (const std::bad_alloc& e) {
+        std::cerr << "[ops-fft] aclfftFft1DC2C: host memory allocation failed: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (const std::exception& e) {
+        std::cerr << "[ops-fft] aclfftFft1DC2C: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 }
