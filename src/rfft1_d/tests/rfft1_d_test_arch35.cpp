@@ -49,7 +49,7 @@ namespace Rfft1DApiIntegrationTest {
 
     void run_all_tests(aclrtStream stream, OpsFftTest::TestStats& stats) {
         std::vector<R2CTestCase> cases = {
-            // r2c n<=4096 -> arch35/fast_dft/ : rfft1_d_fast_dft
+            // FFT takes priority for these sizes: n > 1024 and all prime factors are in {2, 3, 5, 7}.
             {"r2c_n2048",  2048,  1},
             {"r2c_n4096",  4096,  1},
             {"r2c_n2100",  2100,  1},
@@ -58,7 +58,7 @@ namespace Rfft1DApiIntegrationTest {
             // branch, 1023 the zero-padded branch)
             {"r2c_n999",   999,   1},
             {"r2c_n1023",  1023,  1},
-            // r2c n>4096 radix-mix -> arch35/fft/ : fft_r2c_multi_core
+            // FFT also handles these sizes above the FastDFT limit of 4096.
             {"r2c_n5040",  5040,  1},
             {"r2c_n25200", 25200, 1},
         };

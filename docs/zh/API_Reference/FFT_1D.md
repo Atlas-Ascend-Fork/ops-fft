@@ -317,9 +317,9 @@ batch 不在上述范围或 nx 未命中时按以下规则兜底：`nx ≤ 256 �
 
 **950 R2C 选核（FFT 优先，FastDFT 兜底）**
 
-约束规则：`n > 1024 且 radix==mix → FFT（aclfftRfft1DFft，质因子 ⊆ {2,3,5,7}）`，**优先级最高**——重叠区间（1024 < n ≤ 4096 且 radix==mix）也走 FFT。`n ≤ 4096 且不满足上述 FFT 条件 → FastDFT（aclfftRfft1D，任意正整数）`，**优先级最低（兜底）**；其余不支持。
+当 `n > 1024`、`radix == mix` 且质因子均属于 `{2, 3, 5, 7}` 时，优先选择 FFT（`aclfftRfft1DFft`）。未命中这些条件时，`1 ≤ n ≤ 4096` 使用 FastDFT（`aclfftRfft1D`），`n > 4096` 返回 `ACLFFT_NOT_IMPLEMENTED`。
 
-> **注**：950 R2C 的 FastDFT 兜底范围（≤4096）大于 910B R2C 的 DFT（≤1024）。重叠区间优先走 FFT，仅当 radix!=mix 或 n ≤ 1024 时才回退到 FastDFT。
+> **注**：950 R2C 的 FastDFT 兜底范围（≤4096）大于 910B R2C 的 DFT（≤1024）。例如 `n = 1540` 含质因子 11，在 Ascend 950 上走 FastDFT。
 
 **950 C2R 选核**
 
