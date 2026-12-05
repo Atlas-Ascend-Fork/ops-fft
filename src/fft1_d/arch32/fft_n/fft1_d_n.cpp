@@ -125,10 +125,9 @@ static void InitTilingArgs(
     } else if (n <= N_DOING_27) {
         aicInputAddr = {1, 0, 0, 1, 0};
         aivOutputAddr = {0, 0, 1, 0, 1};
-    } else {
-        aicInputAddr = {1, 1, 0, 1, 0};
-        aivOutputAddr = {0, 0, 1, 0, 1};
     }
+    // 原 else 分支（n > N_DOING_27）已删除（issue #577）：入口 aclfftFft1DN 已
+    // 拒绝 n > 2^27，该分支静态不可达
     lessTCopy = {1, 1, 1, 1, 1};
     syncTilingNum = {4, 4, 4, 4, 4};
     if (n <= N_DOING_15) {
