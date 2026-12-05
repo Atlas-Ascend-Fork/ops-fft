@@ -40,8 +40,8 @@ build.sh 支持多种功能，可通过 `--help` 参数查看所有选项：
 | `--soc=SOC` | 可选 | 指定目标 SoC 型号，支持大小写不敏感输入（如：`--soc=ascend950` 或 `--soc=Ascend950`）。默认为 `Ascend950`。 |
 | `--cann_3rd_lib_path=PATH` | 可选 | 指定 CANN 三方依赖目录。默认为项目根目录下的 `third_party`，指定的目录必须已存在。 |
 | `-j[N]` | 可选 | 指定编译线程数，默认为 8（如：`-j16`）。若线程数超过 CPU 核心数，会自动调整为 CPU 核心数。 |
-| `--test-timeout=N` | 可选 | 指定测试超时时间（单位：秒），默认为 300。仅在 `--run` 模式下有效。 |
-| `--test=TEST_FILTER` | 可选 | 按过滤条件只运行指定测试（逗号分隔，如 `--test=fft1_d`）。设置后自动启用测试执行（等效隐式 `--run`），也可与 `--run` 组合使用。 |
+| `--test-timeout=N` | 可选 | 限制 NPU 测试程序 `all_ops_test` 的总运行时间，单位为秒，默认为 300。 |
+| `--test=TEST_FILTER` | 可选 | 按注册名或其前缀筛选 `all_ops_test` 的 NPU 用例（逗号分隔，如 `--test=fft1_d`）。设置后自动启用测试，pytest 和 Bash 回归仍按 `--run` 的规则执行。 |
 | `-v, --verbose` | 可选 | 输出详细构建日志。 |
 | `--make_clean` | 可选 | 清理构建产物。 |
 | `-h, --help` | 可选 | 显示帮助信息。 |
@@ -86,7 +86,7 @@ build.sh 支持多种功能，可通过 `--help` 参数查看所有选项：
 # 编译指定算子并运行测试
 ./build.sh --ops=rfft1_d --run
 
-# 指定测试超时时间（600 秒）
+# 指定 NPU 测试程序的总运行时限（600 秒）
 ./build.sh --run --test-timeout=600
 ```
 
