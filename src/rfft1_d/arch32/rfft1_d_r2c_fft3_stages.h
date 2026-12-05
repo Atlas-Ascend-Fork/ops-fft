@@ -64,7 +64,9 @@ __aicore__ inline void ProcessFft3DistributedDft1(
     }
     int64_t averageNum = static_cast<int64_t>(calcN) * block / blockNum;
     int64_t remainderNum = static_cast<int64_t>(calcN) * block % blockNum;
-    int64_t startIdx = blockIdx * averageNum + min(blockIdx, remainderNum);
+    // min 实参类型对齐（!403 int64 加宽遗留）：blockIdx(int) 与 int64_t remainderNum
+    // 混用致 bisheng 编译 min 二义性，910B 构建失败
+    int64_t startIdx = blockIdx * averageNum + min(static_cast<int64_t>(blockIdx), remainderNum);
     int calcNum = averageNum + (blockIdx < remainderNum);
     opmm.CopyInAReside(twiddleGlobal, n1, n1);
     int idx = 0;
@@ -108,7 +110,9 @@ __aicore__ inline void ProcessFft3DistributedDft2(
     }
     int64_t averageNum = static_cast<int64_t>(calcN) * n1 / blockNum;
     int64_t remainderNum = static_cast<int64_t>(calcN) * n1 % blockNum;
-    int startIdx = blockIdx * averageNum + min(blockIdx, remainderNum);
+    // min 实参类型对齐（!403 int64 加宽遗留）：remainderNum 显式收窄回 int 与
+    // blockIdx 同型（取值 < blockNum，无截断风险），startIdx 保持原 int 口径
+    int startIdx = blockIdx * averageNum + min(blockIdx, static_cast<int>(remainderNum));
     int calcNum = averageNum + (blockIdx < remainderNum);
     int idx = 0;
     for (int i1 = startIdx / calcN; idx < calcNum; ++i1) {
