@@ -80,4 +80,6 @@ def gen_one(cfg, seed):
                 f"{name}_golden.bin ({len(golden_flat)} floats)")
 
 if __name__ == "__main__":
+    # 与 compare_data.py 的口径一致：数据固定产出在脚本所在目录，不落在调用方的当前目录
+    os.chdir(os.path.dirname(os.path.realpath(__file__)))
     sys.exit(test_helper.gen_main(configs, gen_one))
