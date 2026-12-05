@@ -102,7 +102,10 @@ namespace Fft1DApiIntegrationTest {
         std::vector<float> in(64 * 2, 0.0f);
         std::vector<float> out(64 * 2, 0.0f);
         bool b_ok = aclfftFft1DB(in.data(), out.data(), 64, 0, 1, 1, nullptr) != ACL_SUCCESS;
-        bool stride_ok = aclfftFft1DStride(in.data(), out.data(), 64, 0, 2, 1, 1, nullptr) != ACL_SUCCESS;
+        // stride 子断言传 32B 对齐的 stride=256（issue #592）：原传 stride=2 时先命中
+        // stride%8!=0 对齐拒绝（issue #297 门禁，位于 n 域 switch 之前），断言被另一
+        // 门禁顶替后用例仍 PASS，stride 入口的 n 域拒绝路径实际零覆盖
+        bool stride_ok = aclfftFft1DStride(in.data(), out.data(), 64, 0, 256, 1, 1, nullptr) != ACL_SUCCESS;
         if (b_ok && stride_ok) {
             TEST_CASE_PASS_DETAIL(stats, "host_entry_unsupported_n",
                                    "unsupported n rejected with error code, no exception");
@@ -157,6 +160,10 @@ namespace Fft1DApiIntegrationTest {
         //    fft_b 补齐（issue #462，对齐 #119 口径）：kernel 按 int32 读
         //    tiling.batchSize，超界读负值后全循环跳过、假成功返回
         if (aclfftFft1DB(&dummy, &dummy, 512, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        //    mix 族三入口补齐（issue #590，对齐 #462/#119 口径）：直连调用超界值统一拒绝
+        if (aclfftFft1DMix(&dummy, &dummy, 210, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftRfft1DR2CFft(&dummy, &dummy, 210, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftIrfft1DC2RFft(&dummy, &dummy, 210, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         // 5) isForward 非法值拒绝（issue #147/#167/#168/#169）
         if (aclfftFft1DDft(&dummy, &dummy, 256, 0, 1, 2, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftIrfft1DDft(&dummy, &dummy, 256, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;

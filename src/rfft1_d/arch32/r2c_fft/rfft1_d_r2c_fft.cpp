@@ -8,6 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <limits>
+
 #include "../../rfft1_d.h"
 #include "fft_common_core.h"
 #include "fft_all_mix_tiling_data.h"
@@ -122,6 +124,13 @@ static aclError ValidateRfft1DR2CFftParams(const float* x, const float* y, uint3
     // 触发 0 字节 aclrtMalloc 与空内核启动，返回"成功"但输出缓冲未写入
     if (batches == 0) {
         std::cerr << "[ops-fft] aclfftRfft1DR2CFft: batches=0 is not supported" << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    // batch 上界校验（issue #590，对齐 fft_b #462 / fft_n #119 同族口径）：API 签名为
+    // uint32_t，batches > INT32_MAX 的超界值按 int32 解读将回绕为负；当前 mix tiling
+    // .batchSize 为 int64 暂无实际截断，先行统一同族入口校验口径
+    if (batches > static_cast<uint32_t>(std::numeric_limits<int32_t>::max())) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft: batches=" << batches << " exceeds INT32_MAX" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     return ACL_SUCCESS;
