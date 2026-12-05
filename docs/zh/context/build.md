@@ -140,7 +140,7 @@ build.sh 支持多种功能，可通过 `--help` 参数查看所有选项：
 build/
 ├── libcann_ops_fft.so    # 动态库（CMakeLists 中 OUTPUT_NAME=cann_ops_fft）
 ├── tests/
-│   └── all_ops_test         # 测试可执行文件
+│   └── all_ops_test         # 测试可执行文件（仅启用 BUILD_TESTING 时生成）
 └── ...
 ```
 
