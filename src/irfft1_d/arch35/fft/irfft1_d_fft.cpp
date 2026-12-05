@@ -78,7 +78,6 @@ static aclError SetTilingData(
     tiling.isInverse = isInverse;
 
     int64_t tempN = fftN;
-    int64_t tempBatch = batches;
     int64_t fftOff = 0;
     int64_t twOff = 0;
     int32_t stageCount = 0;
@@ -93,11 +92,9 @@ static aclError SetTilingData(
 
         tiling.radix_arr[stageCount] = radix;
         tiling.M_arr[stageCount] = tempN / radix;
-        tiling.currentBatch_arr[stageCount] = tempBatch;
         tiling.fft_offset_arr[stageCount] = fftOff;
         tiling.tw_offset_arr[stageCount] = twOff;
 
-        tempBatch *= radix;
         fftOff += 2 * radix * radix;
         twOff += 2 * radix * tiling.M_arr[stageCount];
         tempN = tiling.M_arr[stageCount];

@@ -100,7 +100,6 @@ static aclError SetTilingData(
 
     bool isOddN = (fftN % 2 != 0);
     int64_t tempN = isOddN ? fftN : (fftN / 2);
-    int64_t currentBatch = 1;
     int64_t dftOffset = 0;
     int64_t twOffset = 0;
     int32_t stageCount = 0;
@@ -117,14 +116,12 @@ static aclError SetTilingData(
 
         tiling.radix_arr[stageCount] = radix;
         tiling.M_arr[stageCount] = M;
-        tiling.currentBatch_arr[stageCount] = currentBatch;
         tiling.dft_offset_arr[stageCount] = dftOffset;
         tiling.tw_offset_arr[stageCount] = twOffset;
 
         dftOffset += 2 * radix * radix;
         twOffset += 2 * radix * M;
 
-        currentBatch *= radix;
         tempN = M;
         stageCount++;
     }

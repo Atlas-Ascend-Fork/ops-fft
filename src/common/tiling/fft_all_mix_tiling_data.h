@@ -29,7 +29,6 @@ struct FftAllMixTilingData {
     int64_t M_arr[MAX_FFT_STAGES_TILING];
     int64_t dft_offset_arr[MAX_FFT_STAGES_TILING];
     int64_t tw_offset_arr[MAX_FFT_STAGES_TILING];
-    int64_t currentBatch_arr[MAX_FFT_STAGES_TILING];
 
     int32_t isOddN;  // 新增：1 if N is odd, 0 if N is even
     int32_t outer;
@@ -42,8 +41,9 @@ struct FftAllMixTilingData {
 using OpsFft::FftAllMixTilingData;
 
 // 设备侧按 C 布局 offset 解析 tiling，布局漂移无编译期信号，以字节数断言兜底
-// （int64*2 + int32*2 + int64[5] + int32[32] + int64[32]*4 + int32*4 = 1232 字节）
-static_assert(sizeof(OpsFft::FftAllMixTilingData) == 1232,
+// （int64*2 + int32*2 + int64[5] + int32[32] + int64[32]*3 + int32*4 = 976 字节；
+// currentBatch_arr 死字段已按 issue #594/#407 先例清理）
+static_assert(sizeof(OpsFft::FftAllMixTilingData) == 976,
               "FftAllMixTilingData layout changed; sync all device-side parsing sites");
 
 #endif

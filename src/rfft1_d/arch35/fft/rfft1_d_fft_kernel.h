@@ -309,7 +309,9 @@ __aicore__ inline void FftR2CKernelMultiCore::Init(
     batchSize_ = (*(__gm__ int64_t *)((__gm__ uint8_t *)tiling_buf));
     fftN_ = (*(__gm__ int64_t *)((__gm__ uint8_t *)tiling_buf + 8));
     radixListLen_ = (*(__gm__ int32_t *)((__gm__ uint8_t *)tiling_buf + 16));
-    isOddN_ = (*(__gm__ int32_t *)((__gm__ uint8_t *)tiling_buf + 1216));
+    // isOddN 紧随 tw_offset_arr 之后（currentBatch_arr 死字段已按 issue #594 清理，
+    // 偏移由 1216 同步为 960）
+    isOddN_ = (*(__gm__ int32_t *)((__gm__ uint8_t *)tiling_buf + 960));
 
     for (int32_t i = 0; i < 5; i++) {
         workspaceOffsets_[i] = (*(__gm__ int64_t *)((__gm__ uint8_t *)tiling_buf + 24 + 8 * i));

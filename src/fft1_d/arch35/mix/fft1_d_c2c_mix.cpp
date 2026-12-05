@@ -46,7 +46,6 @@ static aclError SetMixTilingData(
         t.M_arr[i] = 0;
         t.dft_offset_arr[i] = 0;
         t.tw_offset_arr[i] = 0;
-        t.currentBatch_arr[i] = 0;
     }
 
     radixList.clear();
