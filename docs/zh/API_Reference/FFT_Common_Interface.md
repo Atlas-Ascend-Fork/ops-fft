@@ -325,20 +325,20 @@ const char* aclfftGetErrorString(aclfftResult result);
 | 枚举值 | 数值 | 说明 |
 | :--- | :---: | :--- |
 | `ACLFFT_SUCCESS` | 0 | 操作成功。 |
-| `ACLFFT_INVALID_PLAN` | 1 | 无效的 Plan 句柄（如已销毁或未创建）。 |
+| `ACLFFT_INVALID_PLAN` | 1 | Plan 句柄已通过 `aclfftCreate` 创建，但尚未调用 `aclfftMakePlan1d`/`aclfftMakePlan2d` 初始化。传入空句柄返回 `ACLFFT_INVALID_VALUE`。 |
 | `ACLFFT_ALLOC_FAILED` | 2 | NPU 或 CPU 内存分配失败。 |
 | `ACLFFT_INVALID_TYPE` | 3 | 变换类型不匹配（如 Plan 类型与 Exec 接口不一致）。 |
 | `ACLFFT_INVALID_VALUE` | 4 | 无效参数（如空指针、`dimType` 非法）。 |
 | `ACLFFT_INTERNAL_ERROR` | 5 | 驱动或内部库错误。 |
 | `ACLFFT_EXEC_FAILED` | 6 | NPU 执行失败（含当前 SoC 不支持该算子路径）。 |
-| `ACLFFT_SETUP_FAILED` | 7 | 初始化失败。 |
-| `ACLFFT_INVALID_SIZE` | 8 | 无效变换尺寸（如 `nx`/`batch` ≤ 0）。 |
+| `ACLFFT_SETUP_FAILED` | 7 | 保留，当前未使用。 |
+| `ACLFFT_INVALID_SIZE` | 8 | 无效变换尺寸（如 `nx`/`batch` ≤ 0，或 `fftSize` 超出支持的取值范围）。 |
 | `ACLFFT_UNALIGNED_DATA` | 9 | 保留，当前未使用。 |
-| `ACLFFT_INCOMPLETE_PARAMETER_LIST` | 10 | 参数缺失。 |
+| `ACLFFT_INCOMPLETE_PARAMETER_LIST` | 10 | 保留，当前未使用。 |
 | `ACLFFT_INVALID_DEVICE` | 11 | 保留，当前未使用。 |
-| `ACLFFT_PARSE_ERROR` | 12 | 内部 Plan 解析错误。 |
+| `ACLFFT_PARSE_ERROR` | 12 | 保留，当前未使用。 |
 | `ACLFFT_NO_WORKSPACE` | 13 | 保留，当前未使用。 |
-| `ACLFFT_NOT_IMPLEMENTED` | 14 | 功能未实现（如超出支持的 `fftSize` 范围、3D 变换；3D plan 创建期传入双精度类型也返回本码）。 |
+| `ACLFFT_NOT_IMPLEMENTED` | 14 | 功能未实现（如 3D 变换、当前 SoC 未实现的变换路径；3D plan 创建期传入双精度类型也返回本码）。 |
 | `ACLFFT_NOT_SUPPORTED` | 16 | 参数组合不支持（如 `fft2_d` 尺寸不在支持集合内、1D/2D plan 创建期传入当前无执行实现的双精度类型 `Z2Z`/`D2Z`/`Z2D`）。 |
 
 > **说明**：数值 15 在枚举中未使用。算子层内部若返回 ACL 错误，Exec 分发层按错误类型转换：`ACL_ERROR_INVALID_PARAM`（如质因子不支持、尺寸超限）转换为 `ACLFFT_NOT_IMPLEMENTED`，其余运行期失败统一转换为 `ACLFFT_EXEC_FAILED`。
