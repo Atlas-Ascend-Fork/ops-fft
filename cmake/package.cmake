@@ -111,6 +111,7 @@ function(pack_built_in)
     set(CPACK_MAKESELF_PATH "${MAKESELF_PATH}")
     set(CPACK_SOC "${SOC_VERSION}")
     set(CPACK_ARCH "${ARCH}")
+    set(CPACK_PROJECT_PYTHON "${OPS_FFT_PYTHON_EXECUTABLE}")
     set(CPACK_SET_DESTDIR ON)
 
     set(CPACK_GENERATOR External)
