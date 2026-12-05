@@ -60,7 +60,7 @@ install_latest_manager() {
 # 卸载latest管理器
 uninstall_latest_manager_for_upgrade() {
     local var_path="$1"
-    ${var_path}/manager/uninstall.sh --upgrade
+    "${var_path}/manager/uninstall.sh" --upgrade
 }
 
 # 升级latest管理器

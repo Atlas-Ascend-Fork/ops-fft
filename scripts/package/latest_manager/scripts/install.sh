@@ -9,7 +9,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------
 
-CURPATH=$(dirname $(readlink -f "$0"))
+CURPATH=$(dirname "$(readlink -f "$0")")
 USERNAME=$(id -un)
 USERGROUP=$(id -gn)
 common_func_path="${CURPATH}/common_func.inc"
