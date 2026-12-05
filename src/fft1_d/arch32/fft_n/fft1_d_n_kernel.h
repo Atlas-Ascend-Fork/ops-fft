@@ -493,8 +493,8 @@ __aicore__ __inline__ void SeparateRIzZLayout(__gm__ float *__restrict__ gm_inpu
         int32_t batch_idx = loop_idx / n_loop;
         int32_t n_idx = loop_idx % n_loop;
 
-        int32_t offset_input = batch_idx * 2 * inputN + n_idx * N0 * 2;
-        int32_t offset_output = batch_idx * 2 * inputN + M * N0 * n_idx;
+        int64_t offset_input = static_cast<int64_t>(batch_idx) * 2 * inputN + static_cast<int64_t>(n_idx) * N0 * 2;
+        int64_t offset_output = static_cast<int64_t>(batch_idx) * 2 * inputN + static_cast<int64_t>(M) * N0 * n_idx;
 #ifdef AIV_MTE2
         if ((N - N0) / 8 < 32768) {                   // (2 * N  - 2 * N0) / 8 < 65536
             AscendC::DataCopy(
@@ -511,7 +511,7 @@ __aicore__ __inline__ void SeparateRIzZLayout(__gm__ float *__restrict__ gm_inpu
             for (int32_t i = 0; i < M / 2; ++i) {
                 AscendC::DataCopy(
                     input_ub_tensor[i * 2 * N0],
-                    gm_input_tensor[offset_input + i * 2 * N],
+                    gm_input_tensor[offset_input + static_cast<int64_t>(i) * 2 * N],
                     AscendC::DataCopyParams(
                         1, // blockCount
                         2 * N0 / 8, // blockLen
