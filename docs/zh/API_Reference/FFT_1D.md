@@ -468,7 +468,7 @@ int main()
     auto ret = Init(deviceId, &stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("Init acl failed. ERROR: %d\n", ret); return ret);
 
-    int batch = 32, Nfft = 256;
+    int batch = 32, Nfft = 2048;  // 950 的 C2R 仅支持 nx > 1024（见「950 C2R 选核」），910B 上 256 等小 N 亦可
     const int64_t inSize = static_cast<int64_t>(batch) * (Nfft / 2 + 1);
     const int64_t outSize = static_cast<int64_t>(batch) * Nfft;
 
