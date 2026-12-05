@@ -94,6 +94,13 @@ macro(_discover_operators)
             list(APPEND BUILD_OPERATORS ${OP})
         endforeach()
         list(REMOVE_DUPLICATES BUILD_OPERATORS)
+        # 仅含分隔符的选择（如 --ops=,,）与"全部算子被架构跳过"同样会得到空算子列表，
+        # 但不会触发下方 ALL_OPERATORS_SKIPPED 守卫（issue #211），这里直接报错
+        if(NOT BUILD_OPERATORS)
+            message(FATAL_ERROR
+                "ENABLED_OPERATORS '${ENABLED_OPERATORS}' selects no operator. "
+                "Use a comma separated list of operator names, or omit --ops to build all.")
+        endif()
         message(STATUS "✓ Build: ${BUILD_OPERATORS}")
     endif()
 endmacro()

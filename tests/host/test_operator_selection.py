@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+# -*- coding: UTF-8 -*-
+# ----------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------
+
+
+"""An operator selection made only of separators must fail at configure time instead of building nothing."""
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+PROBE = """
+set(CMAKE_SOURCE_DIR "{root}")
+include("{root}/cmake/init_env.cmake")
+set(ENABLED_OPERATORS "{selection}")
+_discover_operators()
+message(STATUS "SELECTED=${{BUILD_OPERATORS}}")
+"""
+
+
+def run_probe(tmp_path, selection):
+    cmake = shutil.which("cmake")
+    if cmake is None:
+        pytest.skip("cmake is required to evaluate the operator selection macro")
+    script = tmp_path / "probe.cmake"
+    script.write_text(
+        PROBE.format(root=ROOT.as_posix(), selection=selection), encoding="utf-8"
+    )
+    return subprocess.run(
+        [cmake, "-P", str(script)], capture_output=True, text=True, check=False
+    )
+
+
+@pytest.mark.parametrize("selection", [",,", ",,,"])
+def test_separator_only_selection_is_rejected(tmp_path, selection):
+    result = run_probe(tmp_path, selection)
+
+    assert result.returncode != 0
+    assert "selects no operator" in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("selection", ["rfft1_d,", "rfft1_d,rfft1_d"])
+def test_selection_with_usable_names_still_builds_them(tmp_path, selection):
+    result = run_probe(tmp_path, selection)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "SELECTED=rfft1_d" in result.stdout
