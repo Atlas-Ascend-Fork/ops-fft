@@ -245,7 +245,8 @@ inline void GenerateBlockedTwiddle(int n, int row, int col, int blockNum,
             }
         }
     }
-    auto buf = reinterpret_cast<float *>(twiddleBuf + col * blockNum * l2Blocks * sizeof(float));
+    auto buf = reinterpret_cast<float *>(
+        twiddleBuf + static_cast<size_t>(col) * static_cast<size_t>(blockNum) * static_cast<size_t>(l2Blocks) * sizeof(float));
     for (int j = 0; j < col; ++j) {
         C wk(cos(pi * j * 2 / n), -sin(pi * j * 2 / n));
         buf[j] = wk.real();
@@ -373,14 +374,16 @@ inline aclError RunFft3(float *x, float *y, uint32_t n,
     }
     int64_t fftN = static_cast<int64_t>(n);
     int64_t halfN = fftN / 2;
-    size_t inputSize = batches * fftN * sizeof(float);
-    size_t outputSize = batches * (halfN + 1) * sizeof(float) * 2;
-    size_t twiddleSize = fftN * sizeof(float) * 2 + (n1 * n1 + n1 * n2 * n2 + n3 * n3) * sizeof(float) * 3;
-    size_t workSize = fftN * (batches + 2) * sizeof(float);
+    size_t inputSize = static_cast<size_t>(batches) * static_cast<size_t>(fftN) * sizeof(float);
+    size_t outputSize = static_cast<size_t>(batches) * static_cast<size_t>(halfN + 1) * sizeof(float) * 2;
+    size_t twiddleSize =
+        static_cast<size_t>(fftN) * sizeof(float) * 2 +
+        (static_cast<size_t>(n1) * n1 + static_cast<size_t>(n1) * n2 * n2 + static_cast<size_t>(n3) * n3) * sizeof(float) * 3;
+    size_t workSize = static_cast<size_t>(fftN) * (static_cast<size_t>(batches) + 2) * sizeof(float);
     size_t gatherSize = TILE_LENGTH * 2 * sizeof(uint32_t);
     uint32_t tilingSize = sizeof(TilingData);
 
-    TilingData tilingData;
+    TilingData tilingData{};
     InitializeTiling<3>(tilingData, n, batches, n1, n2, n3);
 
     HostBuffers host;
