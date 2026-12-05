@@ -241,7 +241,7 @@ inline void GenerateBlockedTwiddle(int n, int row, int col, int blockNum,
             for (int j = 0; j < col; ++j) {
                 C wk(cos(pi * (startIdx + l2Idx * stepN) * j * 2 / n), -sin(pi * (startIdx + l2Idx * stepN) * j * 2 / n));
                 buf[j] = wk.real();
-                buf[j + col * (blockNum * l2Blocks + 1)] = wk.imag();
+                buf[j + static_cast<uint64_t>(col) * (blockNum * l2Blocks + 1)] = wk.imag();
             }
         }
     }
@@ -250,7 +250,7 @@ inline void GenerateBlockedTwiddle(int n, int row, int col, int blockNum,
     for (int j = 0; j < col; ++j) {
         C wk(cos(pi * j * 2 / n), -sin(pi * j * 2 / n));
         buf[j] = wk.real();
-        buf[j + col * (blockNum * l2Blocks + 1)] = wk.imag();
+        buf[j + static_cast<uint64_t>(col) * (blockNum * l2Blocks + 1)] = wk.imag();
     }
 }
 

@@ -92,7 +92,7 @@ void GenerateTiling(int n, int n1, int n2, int n3, int n4, int blockNum, uint8_t
         RfftHost::GenerateBlockedTwiddle(n, row, col, blockNum, stepN, l2Step, twiddleBuf);
         {
 
-            auto buf = reinterpret_cast<float *>(twiddleBuf + (blockNum * l2Blocks + 1) * col * sizeof(float) * 2);
+            auto buf = reinterpret_cast<float *>(twiddleBuf + static_cast<uint64_t>(blockNum * l2Blocks + 1) * col * sizeof(float) * 2);
             RfftHost::GenerateDft<>(buf, n1);
 
             buf += n1 * n1 * 3;

@@ -77,8 +77,8 @@ static void GenerateVectorTwiddle(uint32_t n, uint32_t n1, uint32_t n2, uint32_t
     int calcN = std::max<uint32_t>(1, std::min(n / 2, vectorTileLength));
     int vecNum = blockNum * 2;
     for (int blockIdx = 0; blockIdx < vecNum; ++blockIdx) {
-        auto twiddleReal = reinterpret_cast<float *>(twiddleBuf + (blockNum * l2Blocks + 1) * col * sizeof(float) * 2 + blockIdx * vectorTileLength * sizeof(float));
-        auto twiddleImag = reinterpret_cast<float *>(twiddleBuf + (blockNum * l2Blocks + 1) * col * sizeof(float) * 2 + blockIdx * vectorTileLength * sizeof(float) + vecNum * vectorTileLength * sizeof(float));
+        auto twiddleReal = reinterpret_cast<float *>(twiddleBuf + static_cast<uint64_t>(blockNum * l2Blocks + 1) * col * sizeof(float) * 2 + blockIdx * vectorTileLength * sizeof(float));
+        auto twiddleImag = reinterpret_cast<float *>(twiddleBuf + static_cast<uint64_t>(blockNum * l2Blocks + 1) * col * sizeof(float) * 2 + blockIdx * vectorTileLength * sizeof(float) + vecNum * vectorTileLength * sizeof(float));
         int totalNum = n / 2 / calcN;
         int averageNum = totalNum / vecNum;
         int remainderNum = totalNum % vecNum;
@@ -101,7 +101,7 @@ static void GenerateDftTables(uint8_t *twiddleBuf, uint32_t n, uint32_t n1, uint
     int col = n3 * n4 * n5;
     int l2Blocks = row / 128;
     static constexpr uint32_t vectorTileLength = 4096;
-    auto buf = reinterpret_cast<float *>(twiddleBuf + (blockNum * l2Blocks + 1) * col * sizeof(float) * 2 + (blockNum * 2) * vectorTileLength * sizeof(float) * 2);
+    auto buf = reinterpret_cast<float *>(twiddleBuf + static_cast<uint64_t>(blockNum * l2Blocks + 1) * col * sizeof(float) * 2 + (blockNum * 2) * vectorTileLength * sizeof(float) * 2);
     RfftHost::GenerateDft<>(buf, n1);
     buf += n1 * n1 * 3;
     RfftHost::GenerateDftWithTwiddle(buf, n2, n1);
