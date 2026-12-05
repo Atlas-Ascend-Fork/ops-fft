@@ -49,9 +49,7 @@ static aclError SetTilingData(
     // norm/coreNum 死形参删除（issue #276）：函数体仅使用 fftN/isInverse/batches，
     // norm 恒为 0 由入口校验保证、coreNum 与 tiling 布局无关联；返回类型同步为
     // aclError 口径（原 int 承载 ACL_SUCCESS）
-    const int thresholdK = 32768;
     const int cubeDataCountPerLoopSmall = 128;
-    const int cubeDataCountPerLoopLarge = 64;
 
     tiling.batchSize = 1;
     tiling.m = batches;
@@ -74,11 +72,9 @@ static aclError SetTilingData(
     tiling.m0 = cubeDataCountPerLoopSmall;
     tiling.n0 = cubeDataCountPerLoopSmall;
     tiling.k0 = cubeDataCountPerLoopSmall;
-    if (tiling.k > thresholdK) {
-        tiling.m0 = cubeDataCountPerLoopLarge;
-        tiling.n0 = cubeDataCountPerLoopLarge;
-        tiling.k0 = cubeDataCountPerLoopLarge;
-    }
+    // 原 tiling.k > thresholdK 大分块档位已删除：唯一调用方 aclfftFft1DDft 已限制
+    // n <= 1024，故 tiling.k = n * 2 <= 2048，恒小于原 thresholdK=32768，分支静态不可达；
+    // 日后放开 n 范围时需重新评估分块档位
     return ACL_SUCCESS;
 }
 
