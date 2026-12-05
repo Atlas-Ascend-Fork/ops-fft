@@ -256,7 +256,7 @@ aclfftResult aclfftExecC2R(aclfftHandle     plan,
   - 对纵向FFT：
     - 纵向FFT当前仅在 Ascend 910B 上支持 C2C（Stride kernel）；其余变换（R2C/C2R）及 Ascend 950 上的纵向 plan 在执行时返回 ACLFFT_NOT_IMPLEMENTED。
     - fftSize需保证是2的幂且大于等于256、小于等于262144（2^18，与下方芯片表格及 Stride 实现一致，issue #92）。
-    - batchSize需保证大于0；在存储允许范围内无其他额外约束（与实现校验一致：plan 创建层仅校验 batch>0，Stride 内核无 128 整数倍限制，issue #172）。
+    - batchSize需保证大于0；plan 创建层仅校验 batch>0，但当 `batch > 1` 进入 Ascend 910B Stride 内核（`aclfftFft1DStride`）时，`batch`（对应 `stride`）须为 8 的整数倍（实虚分离搬运 32B 对齐要求）且满足 `nx * batch ≤ 2^30`（未对齐或超限时执行期返回 `ACLFFT_NOT_IMPLEMENTED`）；`batch == 1` 时走横向单列路径，不受 8 倍数约束。
     - 输入的元素个数理论支持[1，$2^{30}$]。
     - 输入的元素不支持inf、-inf和nan，如果输入中包含这些值, 那么结果为未定义。
 
@@ -267,7 +267,7 @@ aclfftResult aclfftExecC2R(aclfftHandle     plan,
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | C2C | FFTB（`aclfftFft1DB`） | radix==2 | 2 的幂，256 < nx < 32768 | 任意 | 横向 | 前向+后向 | 复数（aclfftComplex） |
 | C2C | FFTN（`aclfftFft1DN`） | radix==2 | 2 的幂，32768 ≤ nx ≤ $2^{27}$ | 任意 | 横向 | 前向+后向 | 复数（aclfftComplex） |
-| C2C | Stride（`aclfftFft1DStride`） | stride>1 | 2 的幂，256 ≤ nx ≤ 262144 | 任意 | **纵向** | 前向+后向 | 复数（aclfftComplex） |
+| C2C | Stride（`aclfftFft1DStride`） | stride>1 | 2 的幂，256 ≤ nx ≤ 262144 | 8 的整数倍，且 nx*batch ≤ $2^{30}$ | **纵向** | 前向+后向 | 复数（aclfftComplex） |
 | C2C | DFT（`aclfftFft1DDft`） | 表内/默认/兜底 | 任意正整数，n≤256（受 batch 影响，见选核说明） | 任意 | 横向 | 前向+后向 | 复数（aclfftComplex） |
 | C2C | Mix（`aclfftFft1DMix`） | radix==mix | 256 < nx ≤ $2^{27}$，质因子 ⊆ {2,3,5,7,11,13,17,19,23,29,31,37,41,43,47} | 任意 | 横向 | 前向+后向 | 复数（aclfftComplex） |
 | R2C | DFT（`aclfftRfft1DDft`） | n ≤ 1024 | 任意正整数，1 ≤ nx ≤ 1024 | 任意 | 横向 | **仅前向** | 实数（aclfftReal） |
