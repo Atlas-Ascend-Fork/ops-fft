@@ -60,8 +60,9 @@ add_library(${OPS_FFT} SHARED ${CMAKE_BINARY_DIR}/ops_fft_stub.cpp)
 
 # 设置库属性
 set_target_properties(${OPS_FFT} PROPERTIES
-    VERSION ${PROJECT_VERSION}
-    SOVERSION 1
+    # 不设置 VERSION/SOVERSION：安装清单（scripts/package/module/ascend/OpsFft.xml）只登记
+    # libcann_ops_fft.so，若带版本号该名只是指向 libcann_ops_fft.so.1 的符号链接，
+    # 安装后链接目标不存在（与 CANN 自带的 libops_base.so 等未版本化库名保持一致）
     OUTPUT_NAME "cann_ops_fft"  # 生成 libcann_ops_fft.so
 )
 
