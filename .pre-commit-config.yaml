@@ -31,7 +31,7 @@ repos:
           - torch==2.8.0
           - pytest
         pass_filenames: false
-        files: ^(src/.*/(compare_data|test_helper)\.py|tests/(host|python)/.*\.py)$
+        files: ^(src/.*/(compare_data|gen_data|test_helper)\.py|tests/(host|python)/.*\.py|tests/(all_tests\.cpp\.in|test_common\.(h|cpp))|cmake/func\.cmake|version\.cmake|scripts/check_build_dependencies\.py|scripts/package/.*\.(py|xml)|docs/zh/API_Reference/FFT_1D\.md)$
 
   # OAT 合规性检查 (Open Source Audit Tool) — compliance 远程 Python hook
   - repo: https://gitcode.com/HiAgent/compliance
