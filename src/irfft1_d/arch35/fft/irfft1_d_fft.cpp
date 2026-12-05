@@ -8,6 +8,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <exception>
+#include <new>
+
 #include "../irfft1_d.h"
 #include "fft_common_core.h"
 #include "irfft1_d_fft_tilingdata.h"
@@ -122,8 +125,8 @@ static aclError SetTilingData(
     return ACL_SUCCESS;
 }
 
-extern "C" aclError aclfftIrfft1DFft(
-    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+static aclError ValidateIrfft1DFftParams(
+    const float* x, const float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward)
 {
     if (x == nullptr || y == nullptr) {
         std::cerr << "[ops-fft] aclfftIrfft1DFft: input/output pointer is null" << std::endl;
@@ -143,7 +146,7 @@ extern "C" aclError aclfftIrfft1DFft(
         return ACL_ERROR_INVALID_PARAM;
     }
     // n 域校验（issue #140）：与 #130 修复的 aclfftFft1DC2C 口径一致，n ∈ (0, 2^27]。
-    // 上界防止 O(n) 宿主 twiddle 分配失败抛 std::bad_alloc 穿透 extern "C"；
+    // 上界控制 O(n) 宿主表内存水位，异常穿透防护由入口 try/catch 兜底；
     // 下界防止 n=0 直通 tiling 推导启动内核。
     if (n == 0 || n > (1u << 27)) {
         std::cerr << "[ops-fft] aclfftIrfft1DFft: n=" << n << " out of range (0, " << (1u << 27) << "]" << std::endl;
@@ -155,30 +158,13 @@ extern "C" aclError aclfftIrfft1DFft(
         std::cerr << "[ops-fft] aclfftIrfft1DFft: batches=0 is not supported" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
-    auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
-    // 平台管理器实例判空（issue #497，同 #468-#472 口径）：实例为空返回内部错误码
-    // 而非解引用崩溃；coreNum == 0 的既有兜底保持不变
-    if (ascendcPlatform == nullptr) {
-        std::cerr << "[ops-fft] aclfftIrfft1DFft: platform manager init failed" << std::endl;
-        return ACL_ERROR_INTERNAL_ERROR;
-    }
-    uint32_t coreNum = ascendcPlatform->GetCoreNumAiv();
-    if (coreNum == 0) {
-        coreNum = 1;
-    }
+    return ACL_SUCCESS;
+}
 
-    int32_t isInverse = 1 - isForward;
-    int64_t fftN = static_cast<int64_t>(n);
-
-    Irfft1DfftTilingData tilingData = {};
-    if (SetTilingData(tilingData, fftN, isInverse, batches) != ACL_SUCCESS) {
-        // 质因子不支持：按能力不支持返回参数错误，exec 层翻译为 NOT_IMPLEMENTED（issue #97）
-        return ACL_ERROR_INVALID_PARAM;
-    }
-
-    std::vector<float> allfftMatrices;
-    std::vector<float> allTwiddleFactors;
-
+static void BuildIrfft1DFftHostTables(
+    const Irfft1DfftTilingData& tilingData, int32_t isInverse, std::vector<float>& allfftMatrices,
+    std::vector<float>& allTwiddleFactors)
+{
     for (int32_t s = 0; s < tilingData.radixListLen; s++) {
         int32_t radix = tilingData.radix_arr[s];
         int64_t M = tilingData.M_arr[s];
@@ -189,7 +175,13 @@ extern "C" aclError aclfftIrfft1DFft(
         allfftMatrices.insert(allfftMatrices.end(), fftMat.begin(), fftMat.end());
         allTwiddleFactors.insert(allTwiddleFactors.end(), twMat.begin(), twMat.end());
     }
+}
 
+static aclError RunIrfft1DFftDevice(
+    const float* x, float* y, void* stream, uint32_t coreNum, uint32_t n, uint32_t batches,
+    const Irfft1DfftTilingData& tilingData, const std::vector<float>& allfftMatrices,
+    const std::vector<float>& allTwiddleFactors)
+{
     const size_t inputSize = static_cast<size_t>(batches) * (n / 2 + 1) * sizeof(float) * 2;
     const size_t outputSize = static_cast<size_t>(batches) * n * sizeof(float);
     // 尺寸常量统一 size_t 口径（issue #141）：与 rfft1_d_fft.cpp 一致，防大 n 时 uint32 回绕
@@ -222,24 +214,62 @@ extern "C" aclError aclfftIrfft1DFft(
     CHECK_ACL(
         aclrtMemcpy(dev_fft_matrix, fftMatrixSize, allfftMatrices.data(), fftMatrixSize, ACL_MEMCPY_HOST_TO_DEVICE));
     CHECK_ACL(aclrtMemcpy(dev_tw_matrix, twSize, allTwiddleFactors.data(), twSize, ACL_MEMCPY_HOST_TO_DEVICE));
-
     // radix_list 死代码移除（issue #149）：内核仅从 tiling_buf 读取 radix 信息，
     // radix_list 参数从未被解引用，不再分配/构表/H2D 拷贝，传 nullptr 占位
     CHECK_ACL(aclrtMemcpy(dev_tiling, tilingSize, &tilingData, tilingSize, ACL_MEMCPY_HOST_TO_DEVICE));
 
     fft_c2r_multi_core<<<coreNum, nullptr, stream>>>(
-        (__gm__ float *)dev_input,
-        (__gm__ float *)dev_fft_matrix,
-        (__gm__ float *)dev_tw_matrix,
-        nullptr,  // radix_list：内核不消费（issue #149），传 nullptr 占位
-        (__gm__ float *)dev_output,
-        (__gm__ float *)dev_workspace,
-        (__gm__ uint8_t *)dev_tiling
-    );
+        (__gm__ float*)dev_input, (__gm__ float*)dev_fft_matrix, (__gm__ float*)dev_tw_matrix,
+        nullptr, (__gm__ float*)dev_output, (__gm__ float*)dev_workspace, (__gm__ uint8_t*)dev_tiling);
 
     CHECK_ACL(aclrtSynchronizeStream(stream));
-
     CHECK_ACL(aclrtMemcpy(y, outputSize, dev_output, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
 
     return ACL_SUCCESS;
+}
+
+static aclError AclfftIrfft1DFftInner(
+    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+{
+    CHECK_ACL(ValidateIrfft1DFftParams(x, y, n, norm, batches, isForward));
+    auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    // 平台管理器实例判空（issue #497，同 #468-#472 口径）：实例为空返回内部错误码
+    // 而非解引用崩溃；coreNum == 0 的既有兜底保持不变
+    if (ascendcPlatform == nullptr) {
+        std::cerr << "[ops-fft] aclfftIrfft1DFft: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
+    uint32_t coreNum = ascendcPlatform->GetCoreNumAiv();
+    if (coreNum == 0) {
+        coreNum = 1;
+    }
+
+    int32_t isInverse = 1 - isForward;
+    int64_t fftN = static_cast<int64_t>(n);
+
+    Irfft1DfftTilingData tilingData = {};
+    if (SetTilingData(tilingData, fftN, isInverse, batches) != ACL_SUCCESS) {
+        // 质因子不支持：按能力不支持返回参数错误，exec 层翻译为 NOT_IMPLEMENTED（issue #97）
+        return ACL_ERROR_INVALID_PARAM;
+    }
+
+    std::vector<float> allfftMatrices;
+    std::vector<float> allTwiddleFactors;
+    BuildIrfft1DFftHostTables(tilingData, isInverse, allfftMatrices, allTwiddleFactors);
+
+    return RunIrfft1DFftDevice(x, y, stream, coreNum, n, batches, tilingData, allfftMatrices, allTwiddleFactors);
+}
+
+extern "C" aclError aclfftIrfft1DFft(
+    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+{
+    try {
+        return AclfftIrfft1DFftInner(x, y, n, norm, batches, isForward, stream);
+    } catch (const std::bad_alloc& e) {
+        std::cerr << "[ops-fft] aclfftIrfft1DFft: host memory allocation failed: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (const std::exception& e) {
+        std::cerr << "[ops-fft] aclfftIrfft1DFft: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 }
