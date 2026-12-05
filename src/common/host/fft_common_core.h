@@ -75,7 +75,6 @@ constexpr int32_t RADIX_LEN_FOUR_NUM = 4;
 constexpr int32_t ROUND_16 = 16;
 constexpr int32_t ROUND_32 = 32;
 constexpr int32_t AUXILSIZE = 64;
-constexpr int32_t VECVTRANS_LEN = 88;
 // AIV 分档阈值（issue #269 更名，原 RADIX_LIST_LEN）：InitAiVSplitWay 以
 // 末级 radix 尺寸是否不超过该阈值作为 aivSplitWay=1 的判定条件之一，
 // 与"radix 表长度"无关
@@ -530,21 +529,6 @@ inline int32_t InitAiVSplitWay(int64_t fftN, std::vector<int64_t>& radixVec)
 {
     int64_t stepLen = (int64_t)radixVec.size();
     int64_t n = fftN;
-    bool isVecVtransLoad = false;
-    {
-        int64_t n0 = 1;
-        for (int64_t s = 0; s < stepLen - 1; s++) {
-            int64_t n1 = radixVec[s];
-            if (n1 == 0)
-                continue;
-            int64_t n2 = n / n1 / n0;
-            int32_t tM0, tN0, tK0;
-            getTile(n1, (n2 > 1) ? n2 : n0, s, stepLen, tM0, tN0, tK0);
-            if (s == 0 && stepLen >= RADIX_LEN_EVEN_NUM)
-                isVecVtransLoad = ROUND_UP(n2, tN0) <= VECVTRANS_LEN;
-            n0 *= n1;
-        }
-    }
     int64_t n1 = radixVec[stepLen - 1];
     if (n1 == 0)
         n1 = 1;
