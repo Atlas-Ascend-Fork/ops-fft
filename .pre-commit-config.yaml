@@ -19,6 +19,14 @@ repos:
       - id: detect-private-key
   - repo: local
     hooks:
+      - id: fft-bash-regression-tests
+        name: FFT bash regression tests
+        # tests/scripts 下的安装/打包回归原先只在 build.sh --run 中执行，pre-commit 不触发；
+        # 被测脚本（安装器、依赖预检、打包 cmake）改动时在此执行，均为纯 bash 脚本
+        entry: bash tests/scripts/run_bash_tests.sh
+        language: system
+        pass_filenames: false
+        files: ^(tests/scripts/.*\.sh|build\.sh|install_deps\.sh|cmake/.*|scripts/package/.*)$
       - id: fft-comparison-host-tests
         name: FFT comparison Host tests
         # python3 口径（issue #321）：多数 Linux 发行版默认无 python 别名
@@ -31,7 +39,7 @@ repos:
           - torch==2.8.0
           - pytest
         pass_filenames: false
-        files: ^(src/.*/(compare_data|gen_data|test_helper)\.py|tests/(host|python)/.*\.py|tests/(all_tests\.cpp\.in|test_common\.(h|cpp))|cmake/func\.cmake|version\.cmake|scripts/check_build_dependencies\.py|scripts/package/.*\.(py|xml)|docs/zh/API_Reference/FFT_1D\.md)$
+        files: ^(src/.*/(compare_data|gen_data|test_helper)\.py|tests/(host|python)/.*\.py|tests/(all_tests\.cpp\.in|test_common\.(h|cpp))|cmake/func\.cmake|version\.cmake|scripts/check_build_dependencies\.py|scripts/package/.*\.(py|xml)|docs/zh/API_Reference/FFT_(1D|Common_Interface)\.md|docs/zh/develop/operator_development_guide\.md|Third_Party_Open_Source_Software_(Notice|List\.yaml))$
 
   # OAT 合规性检查 (Open Source Audit Tool) — compliance 远程 Python hook
   - repo: https://gitcode.com/HiAgent/compliance
