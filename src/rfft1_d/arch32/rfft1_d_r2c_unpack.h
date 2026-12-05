@@ -100,7 +100,8 @@ public:
             const int cnt = batch - base < maxItems ? batch - base : maxItems;
             LocalTensor<T> dstLocal = outQueueDst.AllocTensor<T>();
             for (int i = 0; i < cnt; ++i) {
-                dstLocal.SetValue(i * elementsPerBlock, srcGlobal.GetValue((base + i) * srcStride));
+                dstLocal.SetValue(i * elementsPerBlock,
+                                  srcGlobal.GetValue(static_cast<int64_t>(base + i) * srcStride));
             }
             outQueueDst.EnQue(dstLocal);
             dstLocal = outQueueDst.DeQue<T>();
@@ -111,7 +112,7 @@ public:
                 static_cast<uint32_t>((dstStride - 1) * sizeof(T)),
                 0
             };
-            DataCopyPad(dstGlobal[base * dstStride], dstLocal, CopyOutParams);
+            DataCopyPad(dstGlobal[static_cast<int64_t>(base) * dstStride], dstLocal, CopyOutParams);
             outQueueDst.FreeTensor(dstLocal);
         }
     }
