@@ -1735,11 +1735,9 @@ extern "C" __global__ __aicore__ void dd(
             if ((loop_idx % AscendC::GetBlockNum()) != (AscendC::GetBlockIdx() / 2)) {
                 continue;
             }
-            if ((loop_idx == loop_count - 1) && (batch_remain > 0)){
-                current_batch_nums = batch_remain;
-            }else {
-                current_batch_nums = batch_nums_per_loop;
-            }
+            // else 分支恒有 loop_count > L2_CACHE_LOOP_NUM，本段 loop_idx < L2_CACHE_LOOP_NUM <= loop_count - 1，
+            // 尾 batch 已在上方 Phase A 处理，此段恒为满批
+            current_batch_nums = batch_nums_per_loop;
 
             input_current_gm_tensor.SetGlobalBuffer(gm_input + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
             output_current_gm_tensor.SetGlobalBuffer(gm_output + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
@@ -1934,11 +1932,9 @@ extern "C" __global__ __aicore__ void dd(
             if (loop_idx % AscendC::GetBlockNum() != AscendC::GetBlockIdx()) {
                 continue;
             }
-            if ((loop_idx == loop_count - 1) && (batch_remain > 0)){
-                current_batch_nums = batch_remain;
-            }else {
-                current_batch_nums = batch_nums_per_loop;
-            }
+            // else 分支恒有 loop_count > L2_CACHE_LOOP_NUM，本段 loop_idx < L2_CACHE_LOOP_NUM <= loop_count - 1，
+            // 尾 batch 已在上方 Phase A 处理，此段恒为满批
+            current_batch_nums = batch_nums_per_loop;
 
             workspace_current_gm_tensor.SetGlobalBuffer(gm_workspace + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
             output_current_gm_tensor.SetGlobalBuffer(gm_output + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
@@ -1973,11 +1969,9 @@ extern "C" __global__ __aicore__ void dd(
             if (loop_idx % AscendC::GetBlockNum() != AscendC::GetBlockIdx()) {
                 continue;
             }
-            if ((loop_idx == loop_count - 1) && (batch_remain > 0)){
-                current_batch_nums = batch_remain;
-            }else {
-                current_batch_nums = batch_nums_per_loop;
-            }
+            // else 分支恒有 loop_count > L2_CACHE_LOOP_NUM，本段 loop_idx < L2_CACHE_LOOP_NUM <= loop_count - 1，
+            // 尾 batch 已在上方 Phase A 处理，此段恒为满批
+            current_batch_nums = batch_nums_per_loop;
 
             workspace_current_gm_tensor.SetGlobalBuffer(gm_workspace + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
             output_current_gm_tensor.SetGlobalBuffer(gm_output + static_cast<int64_t>(loop_idx) * batch_nums_per_loop * (static_cast<int64_t>(dft_xlength) * dft_ylength * COMPLEX_DOUBLE));
