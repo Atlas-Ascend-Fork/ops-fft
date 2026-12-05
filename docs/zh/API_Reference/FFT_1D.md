@@ -265,10 +265,10 @@ aclfftResult aclfftExecC2R(aclfftHandle     plan,
 
 | 算子 | Kernel（接口） | 触发条件 | fftSize(nx) | batch | 横向/纵向 | 前向/后向 | 输入类型 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| C2C | FFTB（`aclfftFft1DB`） | radix==2 | 2 的幂，256 < nx < 32768 | 任意 | 横向 | 前向+后向 | 复数（aclfftComplex） |
-| C2C | FFTN（`aclfftFft1DN`） | radix==2 | 2 的幂，32768 ≤ nx ≤ $2^{27}$ | 任意 | 横向 | 前向+后向 | 复数（aclfftComplex） |
+| C2C | FFTB（`aclfftFft1DB`） | radix==2 | 2 的幂，256 < nx < 32768 | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | 前向+后向 | 复数（aclfftComplex） |
+| C2C | FFTN（`aclfftFft1DN`） | radix==2 | 2 的幂，32768 ≤ nx ≤ $2^{27}$ | >0 且 ≤ $2^{31}-1$（INT32_MAX），且 batch*2*nx ≤ $2^{31}$ | 横向 | 前向+后向 | 复数（aclfftComplex） |
 | C2C | Stride（`aclfftFft1DStride`） | stride>1 | 2 的幂，256 ≤ nx ≤ 262144 | 8 的整数倍，且 nx*batch ≤ $2^{30}$ | **纵向** | 前向+后向 | 复数（aclfftComplex） |
-| C2C | DFT（`aclfftFft1DDft`） | 表内/默认/兜底 | 任意正整数，n≤256（受 batch 影响，见选核说明） | 任意 | 横向 | 前向+后向 | 复数（aclfftComplex） |
+| C2C | DFT（`aclfftFft1DDft`） | 表内/默认/兜底 | 任意正整数，n≤256（受 batch 影响，见选核说明） | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | 前向+后向 | 复数（aclfftComplex） |
 | C2C | Mix（`aclfftFft1DMix`） | radix==mix | 256 < nx ≤ $2^{27}$，质因子 ⊆ {2,3,5,7,11,13,17,19,23,29,31,37,41,43,47} | 任意 | 横向 | 前向+后向 | 复数（aclfftComplex） |
 | R2C | DFT（`aclfftRfft1DDft`） | n ≤ 1024 | 任意正整数，1 ≤ nx ≤ 1024 | 任意 | 横向 | **仅前向** | 实数（aclfftReal） |
 | R2C | 幂次（`aclfftRfft1DR2CFft1/2/31/32/4/5`） | n 为 2 的幂（n>1） | 2 ≤ nx ≤ $2^{29}$，按区间路由：≤128→Fft1、≤16384→Fft2、≤65536→Fft31、≤$2^{21}$→Fft32、≤$2^{25}$→Fft4、其余→Fft5；约束 batch*(n+2) ≤ $2^{31}$ | 多batch | 多stream | **正向仅** | 输入类型：aclfftReal |
@@ -277,6 +277,8 @@ aclfftResult aclfftExecC2R(aclfftHandle     plan,
 | C2R | C2R FFT（`aclfftIrfft1DC2RFft`） | radix==mix | 1024 < nx ≤ $2^{27}$，质因子 ⊆ {2,3,5,7,11,13,17,19,23,29,31,37,41,43,47} | 任意 | 横向 | **仅后向** | 复数（aclfftComplex） |
 
 > 表中 R2C 幂次路径的 $2^{29}$ 是内核入口的长度上限。使用 `aclfftPlan1d` 或 `aclfftMakePlan1d` 配置横向一维 R2C 时，`nx` 超过 $2^{27}$ 会返回 `ACLFFT_INVALID_SIZE`。
+>
+> C2C FFTB/FFTN/DFT 行的 batch 上限为执行期门禁：使用 `aclfftPlan1d` 或 `aclfftMakePlan1d` 配置超限 batch 时 plan 创建成功，执行期返回 `ACLFFT_NOT_IMPLEMENTED`（issue #462/#119/#336/#513）。
 
 ### Ascend 950（arch35）
 
