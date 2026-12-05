@@ -386,7 +386,10 @@ inline void BatchGenAllData(const std::string& data_dir, const std::string& case
                       + " TORCH_DEVICE_BACKEND_AUTOLOAD=0 python3 -u gen_data.py" + cases_arg;
     int genRes = system(cmd.c_str());
     if (genRes != 0) {
-        std::cerr << "[ERROR] gen_data.py failed (exit=" << genRes << ") in " << data_dir
+        // system() 返回 wait status：脚本正常退出时取高 8 位的真实退出码（与下方 compare 路径
+        // 的 WEXITSTATUS 口径一致），否则原始 status 会被误读成 768 之类的数值
+        int genExit = WIFEXITED(genRes) ? WEXITSTATUS(genRes) : -1;
+        std::cerr << "[ERROR] gen_data.py failed (exit=" << genExit << ") in " << data_dir
                   << "; subsequent comparisons will fail due to missing golden files." << std::endl;
     }
 }
