@@ -120,14 +120,12 @@ __aicore__ __inline__ void C2R_even(
         AscendC::GlobalTensor<float> input_gm_tensor;
         AscendC::GlobalTensor<float> output_gm_tensor;
         AscendC::GlobalTensor<uint32_t> input_index_gm_tensor;
-        AscendC::GlobalTensor<uint32_t> output_index_gm_tensor;
         AscendC::GlobalTensor<float> a_gm_tensor;
         AscendC::GlobalTensor<float> b_gm_tensor;
 
         input_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gm_input));
         output_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gm_output));
         input_index_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ uint32_t *>(gm_input_index));
-        output_index_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ uint32_t *>(gm_output_index));
         a_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gm_a));
         b_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gm_b));
 
@@ -139,15 +137,11 @@ __aicore__ __inline__ void C2R_even(
         // 每次取N个数, 执行batch_size次
         uint64_t num = N + 2 > BIASC ? BIASC : N + 2;
         int index_size = (N + 2)>= BIASC ? BIAS : (((N + 2) / 2 + 63) / 64) * 64;
-        uint64_t lenBurstC = (num + 7) / 8;
-        uint64_t lenBurstOut = ((N > BIASC ? BIASC : N) + 7) / 8;
         uint64_t lenBurstIndex = (index_size + 7) / 8;
         // 每次vector乘加需要的次数
         uint8_t repeat = (num / 2 + 63) / 64; // repeat 上限 32（num 受 BIASC=4096 封顶），无越界（issue #317 更正陈旧警示）
         // 每次vector reduce需要的次数
         uint8_t repeat_reduce = (num + 63) / 64;
-        // 每次把实数和虚部一起取出来
-        uint64_t loopN_times = batch_size;
         // 每次取得数的个数
         uint64_t repeat_times = (N + BIASC - 1) / BIASC;
 
@@ -460,7 +454,6 @@ __aicore__ __inline__ void R2C_even(
         // 每次取N个数, 执行batch_size次
         uint64_t num = N - 2 > BIASC ? BIASC : N - 2;
         int index_size = N >= BIASC ? BIAS : ((N / 2 + 63) / 64) * 64;
-        uint64_t lenBurstC = (num + 7) / 8;
         uint64_t lenBurstIndex = (index_size + 7) / 8;
         // output_index 表实际条目数 = index_size*2（与 host GenOutputIndex 同式，N 即完整变换点数），
         // N<4096 时表小于 4096 项，固定按 16KB 搬入会越界读设备缓冲（issue #344）
@@ -473,8 +466,6 @@ __aicore__ __inline__ void R2C_even(
         uint8_t repeat_reduce = (num + 63) / 64;
         // 每次vgather output需要的次数
         uint8_t repeat_out = (num + 63) / 64;
-        // 每次把实数和虚部一起取出来
-        uint64_t loopN_times = batch_size;
         // 每次取得数的个数
         uint64_t repeat_times = (N - 2 + BIASC - 1) / BIASC;
 
