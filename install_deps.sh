@@ -32,8 +32,8 @@ version_ge() {
     IFS='.' read -r -a req_arr <<< "$2"
 
     for ((i=0; i<${#req_arr[@]}; i++)); do
-        curr=${curr_arr[i]:-0}
-        req=${req_arr[i]}
+        curr=$((10#${curr_arr[i]:-0}))
+        req=$((10#${req_arr[i]}))
         if (( curr > req )); then
             return 0
         elif (( curr < req )); then
