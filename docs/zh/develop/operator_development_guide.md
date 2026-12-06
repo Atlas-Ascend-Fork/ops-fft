@@ -58,11 +58,16 @@ namespace <OpName>Op {
     struct <OpName>TilingData {
         int64_t totalLength;
         int64_t usedCoreNum;
+        int64_t blockLoopCnt;   // 下方核函数读取，结构体中必须声明
         // ... 其他 Tiling 参数
     };
 }
 
 // ========== Host 部分：对外接口 ==========
+
+// 核函数封装在文件末尾定义，Host 函数中先行调用，必须提前声明，否则编译报 not declared in this scope
+void <op_name>_kernel_do(GM_ADDR input, GM_ADDR output, GM_ADDR tiling,
+                         GM_ADDR workspace, uint32_t numBlocks, void *stream);
 
 extern "C" aclError aclfft<OpName>(float* input, float* output,
                                          int64_t size, void* stream)
@@ -76,6 +81,7 @@ extern "C" aclError aclfft<OpName>(float* input, float* output,
     <OpName>Op::<OpName>TilingData tilingData;
     tilingData.totalLength = size;
     tilingData.usedCoreNum = CalculateCoreNum(size);  // 自定义函数
+    tilingData.blockLoopCnt = 1;  // 示例值，按实际切分填写
     // ... 其他 Tiling 参数
 
     // 3. 分配设备内存
@@ -142,7 +148,11 @@ void <op_name>_kernel_do(GM_ADDR input, GM_ADDR output, GM_ADDR tiling,
 **Host 部分关键点**：
 1. 定义 TilingData 结构体（或 include 独立的 `_struct.h`）
 2. 计算 Tiling 参数
-3. 实现对外接口（如 `aclfftRfft1D`、`aclfftIrfft1DFft` 等，前缀统一为 `aclfft`，由 `lib/` 的 `aclfftExec*` 分发层调用）
+3. 实现内核入口（如 `aclfftRfft1D`、`aclfftIrfft1DFft` 等，前缀统一为 `aclfft`）。公共 API
+   `aclfftExecC2C`/`aclfftExecR2C`/`aclfftExecC2R` 位于 `lib/`，只分发到各算子
+   `arch*/<op_name>_exec_api.cpp` 中定义的 `aclfftExecC2C_1D`、`aclfftExecR2C_1D`、`aclfftExecC2R_1D`
+   及对应的 `_2D` 入口，再由这些入口按尺寸选择内核实现；新增的内核入口只有被上述
+   `aclfftExec*_1D`/`_2D` 入口调用，才能通过公共 API 执行
 4. 使用 `<<<numBlocks, workspace, stream>>>` 调用核函数
 
 **Kernel 部分关键点**：
@@ -238,7 +248,11 @@ touch src/<op_name>/tests/<op_name>_test.cpp
 
 在 `<op_name>.cpp` 中：
 1. 定义 TilingData 结构体（或 include 独立的 `_struct.h`）
-2. 实现对外接口（如 `aclfftRfft1D`、`aclfftIrfft1DFft` 等，前缀统一为 `aclfft`，由 `lib/` 的 `aclfftExec*` 分发层调用）
+2. 实现内核入口（如 `aclfftRfft1D`、`aclfftIrfft1DFft` 等，前缀统一为 `aclfft`）。公共 API
+   `aclfftExecC2C`/`aclfftExecR2C`/`aclfftExecC2R` 位于 `lib/`，只分发到各算子
+   `arch*/<op_name>_exec_api.cpp` 中定义的 `aclfftExecC2C_1D`、`aclfftExecR2C_1D`、`aclfftExecC2R_1D`
+   及对应的 `_2D` 入口，再由这些入口按尺寸选择内核实现；新增的内核入口只有被上述
+   `aclfftExec*_1D`/`_2D` 入口调用，才能通过公共 API 执行
 3. 计算 Tiling 参数
 4. 实现核函数（使用 `__global__ __aicore__`）
 
