@@ -119,7 +119,7 @@ get_package_version() {
   if [ -f "${version_file}" ]; then
       local ver=$(grep "^${KEY_RUNPKG_VERSION}=" "${version_file}" 2>/dev/null | cut -d"=" -f2-)
       if [ -n "${ver}" ]; then
-          eval "${var_name}=\"${ver}\""
+          printf -v "${var_name}" '%s' "${ver}"
           return
       fi
   fi
