@@ -938,9 +938,7 @@ __aicore__ __inline__ void ppmatmul(__gm__ T_INPUT *__restrict__ gm_a, __gm__ T_
     auto l0b_base = reinterpret_cast<__cb__ T_INPUT *>((uintptr_t)(l0b_base_tensor.GetPhyAddr()));
     auto l0c_buf = reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf_tensor.GetPhyAddr()));
 
-    int32_t trans_a = 0;
-    int32_t trans_b = 0;
-
+    // trans_a/trans_b 在本函数中未使用，删除死声明（issue #575）
     int32_t M0 = 128;
     int32_t N0 = M < 128 ? 256 : 128;
     int32_t K0 = 128;
@@ -1249,9 +1247,7 @@ __aicore__ __inline__ void ppmatmul_stride(__gm__ T_INPUT *__restrict__ gm_a, __
     auto l0b_base = reinterpret_cast<__cb__ T_INPUT *>((uintptr_t)(l0b_base_tensor.GetPhyAddr()));
     auto l0c_buf = reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf_tensor.GetPhyAddr()));
 
-    int32_t trans_a = 0;
-    int32_t trans_b = 0;
-
+    // trans_a/trans_b 在本函数中未使用，删除死声明（issue #575）
     int32_t M0 = 128;
     int32_t N0 = M < 128 ? 256 : 128;
     int32_t K0 = 128;
