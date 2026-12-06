@@ -9,7 +9,10 @@
  */
 
 #include "../../fft2_d.h"
+#include <exception>
+#include <iostream>
 #include <limits>
+#include <new>
 #include "fft_common_core.h"
 #include "fft2_d_dd_tilingdata.h"
 #include "fft2_d_dd_kernel.h"
@@ -65,8 +68,14 @@ static std::vector<float> InitPQMatrix(int64_t fftN, bool forward, bool isP)
     return pqMatrix;
 }
 
-extern "C" aclError aclfftFft2DDd(float *x, float *y, uint32_t fftX, uint32_t fftY,
-                                   uint32_t batches, int isForward, void *stream) {
+// 入口主体按阶段拆分（参数校验 / 设备阶段），使各函数规模收敛在 CodeCheck
+// 新增函数阈值内；ACL 调用顺序与错误返回口径与拆分前一致
+static aclError RunFft2DDdDevice(float *x, float *y, void *stream, uint32_t coreNum, uint32_t fftX,
+                                 uint32_t fftY, uint32_t batches, int isForward, int32_t batchNumsPerLoop,
+                                 const std::vector<float> &pMatrixHost, const std::vector<float> &qMatrixHost);
+
+static aclError ValidateFft2DDdParams(const float *x, const float *y, uint32_t fftX, uint32_t fftY,
+                                      uint32_t batches, int isForward) {
     // 防护: 本函数经 ACLFFT_API 导出可被外部直接调用，需校验输入输出指针（issue #53）
     if (x == nullptr || y == nullptr) {
         std::cerr << "[ops-fft] aclfftFft2DDd: input/output pointer is null" << std::endl;
@@ -100,6 +109,15 @@ extern "C" aclError aclfftFft2DDd(float *x, float *y, uint32_t fftX, uint32_t ff
                   << ", fftY=" << fftY << ")" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
+    return ACL_SUCCESS;
+}
+
+static aclError AclfftFft2DDdInner(float *x, float *y, uint32_t fftX, uint32_t fftY,
+                                   uint32_t batches, int isForward, void *stream) {
+    aclError ret = ValidateFft2DDdParams(x, y, fftX, fftY, batches, isForward);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
     // 平台管理器实例判空（issue #469，与 #468 同口径）：GetInstance() 在平台信息
     // 初始化失败时返回 nullptr，未判空即解引用取 AIC 核数导致进程崩溃；实例为空
     // 时返回内部错误码，coreNum == 0 的既有兜底保持不变
@@ -119,11 +137,21 @@ extern "C" aclError aclfftFft2DDd(float *x, float *y, uint32_t fftX, uint32_t ff
         return ACL_ERROR_INVALID_PARAM;
     }
 
+    std::vector<float> pMatrixHost = InitPQMatrix(fftX, isForward != 0, true);
+    std::vector<float> qMatrixHost = InitPQMatrix(fftY, isForward != 0, false);
+
+    return RunFft2DDdDevice(x, y, stream, coreNum, fftX, fftY, batches, isForward, batchNumsPerLoop,
+                            pMatrixHost, qMatrixHost);
+}
+
+// 设备阶段：分配、H2D 拷贝、tiling 下发、内核启动、同步与 D2H 拷回；
+// unique_ptr 守卫保证任一步失败时已分配的设备内存随栈展开释放
+static aclError RunFft2DDdDevice(float *x, float *y, void *stream, uint32_t coreNum, uint32_t fftX,
+                                 uint32_t fftY, uint32_t batches, int isForward, int32_t batchNumsPerLoop,
+                                 const std::vector<float> &pMatrixHost, const std::vector<float> &qMatrixHost) {
     size_t inputSize = static_cast<size_t>(batches) * fftX * fftY * sizeof(float) * 2;
     size_t outputSize = inputSize;
 
-    std::vector<float> pMatrixHost = InitPQMatrix(fftX, isForward != 0, true);
-    std::vector<float> qMatrixHost = InitPQMatrix(fftY, isForward != 0, false);
     uint32_t pMatrixSize = pMatrixHost.size() * sizeof(float);
     uint32_t qMatrixSize = qMatrixHost.size() * sizeof(float);
 
@@ -178,4 +206,18 @@ extern "C" aclError aclfftFft2DDd(float *x, float *y, uint32_t fftX, uint32_t ff
     CHECK_ACL(aclrtSynchronizeStream(stream));
     CHECK_ACL(aclrtMemcpy(y, outputSize, dev_output, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
     return ACL_SUCCESS;
+}
+
+extern "C" aclError aclfftFft2DDd(float* x, float* y, uint32_t fftX, uint32_t fftY,
+                                   uint32_t batches, int isForward, void* stream)
+{
+    try {
+        return AclfftFft2DDdInner(x, y, fftX, fftY, batches, isForward, stream);
+    } catch (const std::bad_alloc& e) {
+        std::cerr << "[ops-fft] aclfftFft2DDd: host memory allocation failed: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (const std::exception& e) {
+        std::cerr << "[ops-fft] aclfftFft2DDd: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 }
