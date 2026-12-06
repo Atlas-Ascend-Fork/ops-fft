@@ -51,6 +51,7 @@ int GetTestDeviceId()
 namespace {
 
 aclrtStream g_exit_cleanup_stream = nullptr;
+int g_exit_cleanup_device_id = 0;
 bool g_exit_cleanup_registered = false;
 bool g_acl_finalized_normally = false;
 
@@ -68,7 +69,7 @@ void ExitCleanupHandler()
         aclrtDestroyStream(g_exit_cleanup_stream);
         g_exit_cleanup_stream = nullptr;
     }
-    aclrtResetDevice(GetTestDeviceId());
+    aclrtResetDevice(g_exit_cleanup_device_id);
     aclFinalize();
     // 只清理本次实际执行过的用例的自有产物（与正常收尾的 CleanupCaseData 同口径，issue #374）；
     // 此前的 find 通配删除会连带删掉 measurements.bin、未选中算子与前缀相邻用例的 .bin
@@ -109,8 +110,10 @@ int ACLManager::init(aclrtStream& stream)
 
     // atexit 兜底注册（issue #384）：TEST_ASSERT 断言失败 std::exit 退出时仍能
     // 释放 ACL 资源并清理运行期 .bin 产物；正常路径 finalize 后由置位标记跳过
+    g_exit_cleanup_device_id = device_id;
+    g_exit_cleanup_stream = stream;
+    g_acl_finalized_normally = false;
     if (!g_exit_cleanup_registered) {
-        g_exit_cleanup_stream = stream;
         g_exit_cleanup_registered = true;
         std::atexit(ExitCleanupHandler);
     }
@@ -123,11 +126,12 @@ void ACLManager::finalize(aclrtStream& stream)
 {
     // 正常收尾置位（issue #384）：atexit 兜底不再重复执行
     g_acl_finalized_normally = true;
+    g_exit_cleanup_stream = nullptr;
     if (stream != nullptr) {
         aclrtDestroyStream(stream);
         stream = nullptr;
     }
-    aclrtResetDevice(GetTestDeviceId());
+    aclrtResetDevice(g_exit_cleanup_device_id);
     aclFinalize();
 }
 
