@@ -173,17 +173,28 @@ inline std::vector<int64_t> FindTwoRadix(std::vector<int64_t>& factors, int64_t 
     return rl;
 }
 
-// 混合基分解完整性校验（issue #113/#114）：radixVec 非空且各因子乘积等于 n。
-// 不满足时说明 n 含 >128（Long）/无法合并（Short 素数回退）的质因子，内核不支持，
-// 调用方应返回 ACL_ERROR_INVALID_PARAM——避免 InitAiVSplitWay 对空向量取
-// radixVec[-1] 的越界读，以及按错误分解级数启动内核输出垃圾结果
+// 混合基分解完整性校验（issue #113/#114）：fftN > 0、radixVec 非空、每级因子满足设备 L1 上下界
+// （fftN == 1 仅允许 {1}；fftN > 1 每级须在 [2, 128] 之间）且各因子乘积等于 fftN。
+// 不满足时说明 n 含 >128 的质因子或分解退化，内核不支持，调用方应返回 ACL_ERROR_INVALID_PARAM——
+// 避免 L1 缓冲区越界（N1 > 128）、非末级 N2 == 1 导致的 AIC/AIV 同步死锁与 W 矩阵布局错配
 inline bool IsMixRadixValid(const std::vector<int64_t>& radixVec, int64_t fftN)
 {
-    if (radixVec.empty())
+    if (fftN <= 0 || radixVec.empty()) {
         return false;
+    }
+    if (fftN == 1) {
+        return radixVec.size() == 1 && radixVec[0] == 1;
+    }
     int64_t product = 1;
-    for (int64_t r : radixVec)
+    for (int64_t r : radixVec) {
+        if (r < RADIX_ADDR_END || r > RADIX_ADDR_START) {
+            return false;
+        }
+        if (product > fftN / r) {
+            return false;
+        }
         product *= r;
+    }
     return product == fftN;
 }
 
@@ -272,6 +283,26 @@ inline void InitMixRadixLong(int64_t fftN, std::vector<int64_t>& radixVec)
     radixVec = radixList;
 }
 
+inline bool RefineThreeRadix(std::vector<int64_t>& factors, int64_t fftN, std::vector<int64_t>& radixList)
+{
+    for (size_t i = 0; i < factors.size(); ++i) {
+        int64_t t = factors[i];
+        if (t < RADIX_ADDR_END || t > RADIX_ADDR_START) {
+            continue;
+        }
+        const auto offset = static_cast<std::vector<int64_t>::difference_type>(i);
+        factors.erase(factors.begin() + offset);
+        std::vector<int64_t> newRadixList = FindTwoRadix(factors, fftN / t);
+        factors.insert(factors.begin() + offset, t);
+        if (newRadixList[0] >= RADIX_ADDR_END && newRadixList[1] <= RADIX_ADDR_START) {
+            newRadixList.insert(newRadixList.begin(), t);
+            radixList = std::move(newRadixList);
+            return true;
+        }
+    }
+    return false;
+}
+
 inline void InitMixRadixShort(int64_t fftN, std::vector<int64_t>& radixVec)
 {
     int64_t n = fftN;
@@ -299,22 +330,9 @@ inline void InitMixRadixShort(int64_t fftN, std::vector<int64_t>& radixVec)
             break;
     }
     radixList = FindTwoRadix(factors, fftN);
-    if (radixList[1] > RADIX_ADDR_START) {
-        std::vector<int64_t> newRadixList;
-        int64_t len = (int64_t)factors.size();
-        for (int64_t i = 0; i < len; i++) {
-            int64_t t = factors[i];
-            if (t == 0)
-                continue;
-            factors.erase(factors.begin() + i);
-            newRadixList = FindTwoRadix(factors, fftN / t);
-            factors.insert(factors.begin() + i, t);
-            if (newRadixList[1] <= RADIX_ADDR_START) {
-                newRadixList.insert(newRadixList.begin(), t);
-                radixList = newRadixList;
-                break;
-            }
-        }
+    if (radixList[1] > RADIX_ADDR_START && !RefineThreeRadix(factors, fftN, radixList)) {
+        InitMixRadixLong(fftN, radixVec);
+        return;
     }
     radixVec = radixList;
 }
