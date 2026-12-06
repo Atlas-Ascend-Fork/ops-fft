@@ -13,7 +13,10 @@
  * \brief
  */
 
+#include <exception>
+#include <iostream>
 #include <limits>
+#include <new>
 
 #include "../../fft1_d.h"
 #include "fft_common_core.h"
@@ -78,8 +81,14 @@ static aclError SetTilingData(
     return ACL_SUCCESS;
 }
 
-extern "C" aclError aclfftFft1DDft(
-    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+// 入口主体按阶段拆分（参数校验 / 设备阶段），使各函数规模收敛在 CodeCheck
+// 新增函数阈值内；ACL 调用顺序与错误返回口径与拆分前一致
+static aclError RunFft1DDftDevice(float* x, float* y, void* stream, uint32_t coreNum, uint32_t n,
+                                  uint32_t batches, int isForward, const std::vector<float>& matrix,
+                                  uint32_t sysWorkspaceSize);
+
+static aclError ValidateFft1DDftParams(
+    const float* x, const float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward)
 {
     // 防护: 本函数经 ACLFFT_API 导出可被外部直接调用，需校验输入输出指针（issue #76）
     if (x == nullptr || y == nullptr) {
@@ -121,6 +130,16 @@ extern "C" aclError aclfftFft1DDft(
         std::cerr << "[ops-fft] aclfftFft1DDft: batches=" << batches << " exceeds INT32_MAX" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
+    return ACL_SUCCESS;
+}
+
+static aclError AclfftFft1DDftInner(
+    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+{
+    aclError ret = ValidateFft1DDftParams(x, y, n, norm, batches, isForward);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
     auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
     // 平台管理器实例判空（issue #496，同 #468-#472 口径）：实例为空返回内部错误码
     // 而非解引用崩溃；coreNum == 0 的既有兜底保持不变
@@ -138,6 +157,15 @@ extern "C" aclError aclfftFft1DDft(
     auto matrix = InitRotationMatrix(n);
     uint32_t sysWorkspaceSize = ascendcPlatform->GetLibApiWorkSpaceSize();
 
+    return RunFft1DDftDevice(x, y, stream, coreNum, n, batches, isForward, matrix, sysWorkspaceSize);
+}
+
+// 设备阶段：分配、H2D 拷贝、tiling 下发、内核启动、同步与 D2H 拷回；
+// unique_ptr 守卫保证任一步失败时已分配的设备内存随栈展开释放
+static aclError RunFft1DDftDevice(float* x, float* y, void* stream, uint32_t coreNum, uint32_t n,
+                                  uint32_t batches, int isForward, const std::vector<float>& matrix,
+                                  uint32_t sysWorkspaceSize)
+{
     // 用 size_t 计算，避免 n*batches*8 在 uint32_t 域溢出回绕（大 batch 4GiB 场景，
     // 与 #74/#77 对 fft1_d_c2c.cpp 等的修复同款）（issue #87）
     const size_t inputSize = static_cast<size_t>(n) * batches * sizeof(float) * 2;
@@ -185,4 +213,17 @@ extern "C" aclError aclfftFft1DDft(
     CHECK_ACL(aclrtMemcpy(y, outputSize, dev_c, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
 
     return ACL_SUCCESS;
+}
+
+extern "C" aclError aclfftFft1DDft(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+{
+    try {
+        return AclfftFft1DDftInner(x, y, n, norm, batches, isForward, stream);
+    } catch (const std::bad_alloc& e) {
+        std::cerr << "[ops-fft] aclfftFft1DDft: host memory allocation failed: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (const std::exception& e) {
+        std::cerr << "[ops-fft] aclfftFft1DDft: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 }
