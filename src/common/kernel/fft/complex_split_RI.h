@@ -47,9 +47,6 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void complex_
     if (tile_N0 == 0) {
         tile_N0 = 1;
     }
-    const int64_t N1_round = ROUND(N1, C0_SIZE);
-    const int64_t N2_round = ROUND(N2, C0_SIZE);
-
     const int16_t aic_id = get_block_idx();
     const int16_t aiv_id_per_group = AscendC::GetSubBlockIdx();
     const int16_t group_num = AscendC::GetBlockNum();
@@ -332,9 +329,6 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void c2r_even
     int32_t step_len
 ) {
 
-    const int32_t N1_round = ROUND(N1, C0_SIZE);
-    const int64_t N2_round = ROUND(N2, C0_SIZE);
-
     const int16_t aic_id = get_block_idx();
     const int16_t aiv_id_per_group = AscendC::GetSubBlockIdx();
     const int16_t group_num = AscendC::GetBlockNum();
@@ -550,9 +544,6 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void complex_
     if (N2 == 0) {
         N2 = 1;
     }
-
-    const int64_t N1_round = ROUND(N1, C0_SIZE);
-    const int64_t N2_round = ROUND(N2, C0_SIZE);
 
     const int16_t aic_id = get_block_idx();
     const int16_t aiv_id_per_group = AscendC::GetSubBlockIdx();
@@ -879,9 +870,6 @@ __aicore__ __inline__ __attribute__((always_inline)) void complex_split_RI_tile_
     if (tile_N0 == 0) {
         tile_N0 = 1;
     }
-
-    const int64_t N1_round = ROUND(N1, C0_SIZE);
-    const int64_t N2_round = ROUND(N2, C0_SIZE);
 
     const int16_t aic_id = get_block_idx();
     const int16_t aiv_id_per_group = AscendC::GetSubBlockIdx();

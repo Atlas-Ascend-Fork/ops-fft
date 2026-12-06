@@ -328,7 +328,6 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void common_c
         auto buf_input_addr_buf = flag ? buf1_input_addr_buf : buf2_input_addr_buf;
         auto buf_output_addr_buf = flag ? buf1_output_addr_buf : buf2_output_addr_buf;
 
-        int32_t N2_round = tile_N0;
         // 每个选项的选择可以查看main.cpp
         // 主要根据矩阵的大小，batch数量来采取不同策略
         // aiv_split_way == 1
@@ -338,11 +337,6 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void common_c
         // 矩阵较大，需要按照矩阵来划分成两半。
         if (aiv_split_way == 1) {
             int32_t tile_N1_idx = 0;
-            // int64 承接（issue #529，与 int64 外层 out_N1_idx 口径一致，
-            // 避免 N1_idx *= tile_M0 偏移乘法在 int32 域溢出）
-            int64_t N1_idx = out_N1_idx;
-            N1_idx *= tile_M0;
-            N1_idx += tile_N1_idx;
 
             int32_t N1_per_aiv = N1_actual;
             int32_t half_M0 = N1_per_aiv / 2;
@@ -404,14 +398,9 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void common_c
             flag = 1 - flag;
         } else if (aiv_split_way == 2) {
             int32_t tile_N1_idx = (aiv_id_per_group == 0 ? 0 : N1_actual / 4);
-            int64_t N1_idx = out_N1_idx;
-            N1_idx *= tile_M0;
-            N1_idx += tile_N1_idx;
 
             int32_t half_M0 = aiv_id_per_group == 0 ? N1_actual / 4 : N1_actual / 2 - N1_actual / 4;
             int32_t N1_per_aiv = half_M0 * 2;
-
-            int32_t N2_round = tile_N0;
 
             WAIT_FLAG(MTE3, MTE2, event_id);
 
@@ -460,14 +449,9 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void common_c
             flag = 1 - flag;
         } else {
             int32_t tile_N1_idx = (aiv_id_per_group == 0 ? 0 : N1_actual / 4 * 2);
-            int64_t N1_idx = out_N1_idx;
-            N1_idx *= tile_M0;
-            N1_idx += tile_N1_idx;
 
             int32_t N1_per_aiv = aiv_id_per_group == 0 ? N1_actual / 4 * 2 : N1_actual - N1_actual / 4 * 2;
             int32_t half_M0 = N1_per_aiv / 2;
-
-            int32_t N2_round = tile_N0;
 
             WAIT_FLAG(MTE3, MTE2, event_id);
 
