@@ -133,7 +133,10 @@ static aclError AclfftFft2DDdInner(float *x, float *y, uint32_t fftX, uint32_t f
 
     int32_t batchNumsPerLoop = CalcBatchNumsPerLoop(fftX, fftY);
     if (batchNumsPerLoop <= 0) {
-        std::cerr << "Unsupported fft sizes: " << fftX << "x" << fftY << std::endl;
+        // 日志口径统一（issue #613）：补 [ops-fft] 入口前缀与定位参数，
+        // 与同文件其余失败分支日志句式对齐，便于全仓检索
+        std::cerr << "[ops-fft] aclfftFft2DDd: unsupported fft sizes " << fftX << "x" << fftY
+                  << " (batchNumsPerLoop=" << batchNumsPerLoop << ")" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
 
