@@ -11,17 +11,34 @@
 #include "fft1_d.h"
 #include "fft_exec_helper.h"
 
+static aclError DispatchC2CArch35(aclfftHandle_t* impl, aclfftComplex* idata, aclfftComplex* odata, uint32_t n,
+                                  int32_t fft_norm, uint32_t batch, int isForward)
+{
+    std::vector<int64_t> factors = orderedFactorize(impl->lengths[0]);
+    std::vector<int64_t> uniques = deDuplicates(factors);
+    int radix = ChooseRadix(impl->type, uniques);
+    if (n > 1 && radix == K_RADIX_2) {
+        return aclfftFft1DC2C(reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch,
+                              isForward, impl->stream);
+    }
+    if (n > 1 && radix == K_RADIX_MIX) {
+        return aclfftFft1DC2CMix(reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch,
+                                 isForward, impl->stream);
+    }
+    std::cerr << "[ops-fft] C2C arch35: n=" << n << " radix=" << radix << " not implemented" << std::endl;
+    return ACL_ERROR_INVALID_PARAM;
+}
+
 extern "C" {
 aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftComplex* odata, int direction)
 {
     aclfftHandle_t* impl = plan;
     // 防护: 本函数为 weak 符号可被外部直接调用，plan/idata/odata 可能为 NULL（issue #73）
     ACLFFT_CHECK_PARAM(impl != nullptr && idata != nullptr && odata != nullptr, ACLFFT_INVALID_VALUE);
-    ACLFFT_CHECK_PARAM(impl->rank == 1, ACLFFT_INVALID_VALUE);
-    // plan 初始化状态与类型校验（issue #191）：weak 符号可被直接调用，lib 层
-    // 校验可被绕过；未初始化 plan 的 lengths/stride 为 0 值垃圾语义，R2C/C2R
-    // plan 按 C2C 语义读 2n 个 float 造成最高 2 倍输入缓冲越界读
+    // plan 初始化状态与类型校验（issue #191）：须先校验 is_initialized 再校验 rank，
+    // 避免 aclfftCreate() 产出的未初始化 handle（rank=0）被误判为 ACLFFT_INVALID_VALUE
     ACLFFT_CHECK_PARAM(impl->is_initialized, ACLFFT_INVALID_PLAN);
+    ACLFFT_CHECK_PARAM(impl->rank == 1, ACLFFT_INVALID_VALUE);
     ACLFFT_EXEC_EXPECT_TYPE(impl, aclfftType::ACLFFT_C2C, "C2C arch35");
     // direction 域校验（issue #134）：weak 符号可被直接调用，lib 层校验可被绕过
     ACLFFT_CHECK_PARAM(direction == ACLFFT_FORWARD || direction == ACLFFT_BACKWARD, ACLFFT_INVALID_VALUE);
@@ -32,9 +49,6 @@ aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftCom
     int32_t fft_norm = impl->normMode;
     int isForward = direction == ACLFFT_FORWARD ? 1 : 0;
     aclError err;
-
-    std::vector<int64_t> factors = orderedFactorize(impl->lengths[0]);
-    std::vector<int64_t> uniques = deDuplicates(factors);
 
     auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
     // 平台管理器实例判空（issue #495，同 #468-#472 口径）：平台信息初始化失败时
@@ -52,19 +66,7 @@ aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftCom
                       << ") is not supported on Ascend950" << std::endl;
             return ACLFFT_NOT_IMPLEMENTED;
         }
-        int radix = ChooseRadix(impl->type, uniques);
-        if (n > 1 && radix == K_RADIX_2) {
-            err = aclfftFft1DC2C(
-                reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch, isForward,
-                impl->stream);
-        } else if (n > 1 && radix == K_RADIX_MIX) {
-            err = aclfftFft1DC2CMix(
-                reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, fft_norm, batch, isForward,
-                impl->stream);
-        } else {
-            std::cerr << "[ops-fft] C2C arch35: n=" << n << " radix=" << radix << " not implemented" << std::endl;
-            return ACLFFT_NOT_IMPLEMENTED;
-        }
+        err = DispatchC2CArch35(impl, idata, odata, n, fft_norm, batch, isForward);
     } else {
         std::cerr << "  [ERROR] Unsupported SoC: " << SocVersionToString(socVersion) << ", expected Ascend950"
                   << std::endl;
