@@ -648,6 +648,7 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
     SET_FLAG(FIX, M, EVENT_ID0);
     SET_FLAG(FIX, M, EVENT_ID1);
 
+    int64_t M_round = (M + 16 - 1) / 16 * 16;
     int64_t N_round = (N + 16 - 1) / 16 * 16;
     int64_t K_round = (K + 16 - 1) / 16 * 16;
 
