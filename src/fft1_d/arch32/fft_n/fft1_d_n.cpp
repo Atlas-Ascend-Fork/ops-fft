@@ -63,17 +63,26 @@ static void InitRadix(uint32_t n, std::vector<uint32_t>& radixVec)
     {
         ++logN;
     }
-    if (n >= pow(minRadix, 2) && n <= pow(maxRadix, 2)) {
+    // 档位边界整数化（issue #615）：8^k 与 64^k 恒为 2 的整数次幂，改用整数
+    // 乘方比较，n 恰落边界（64/4096/262144 等）时不再依赖 pow() 浮点实现精度，
+    // 与上方 logN 整数位扫描口径统一（同 #111 浮点比较退化隐患）
+    const int64_t minRadixPow2 = minRadix * minRadix;
+    const int64_t maxRadixPow2 = maxRadix * maxRadix;
+    const int64_t minRadixPow3 = minRadixPow2 * minRadix;
+    const int64_t maxRadixPow3 = maxRadixPow2 * maxRadix;
+    const int64_t minRadixPow4 = minRadixPow3 * minRadix;
+    const int64_t maxRadixPow4 = maxRadixPow3 * maxRadix;
+    if (n >= minRadixPow2 && n <= maxRadixPow2) {
         radixVec = {8, 8};
         for (int64_t idx = 0; idx < logN - 6; idx++) {
             radixVec[1 - idx % 2] *= 2;
         }
-    } else if (n >= pow(minRadix, 3) && n <= pow(maxRadix, 3)) {
+    } else if (n >= minRadixPow3 && n <= maxRadixPow3) {
         radixVec = {8, 8, 8};
         for (int64_t idx = 0; idx < logN - 9; idx++) {
             radixVec[2 - idx % 3] *= 2;
         }
-    } else if (n >= pow(minRadix, 4) && n <= pow(maxRadix, 4)) {
+    } else if (n >= minRadixPow4 && n <= maxRadixPow4) {
         radixVec = {8, 8, 8, 8};
         for (int64_t idx = 0; idx < logN - 12; idx++) {
             radixVec[3 - idx % 4] *= 2;
