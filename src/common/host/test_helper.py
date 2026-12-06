@@ -148,7 +148,7 @@ def compare_main(curr_dir, configs):
     parser.add_argument("--cases", type=str, default=None,
                         help="comma-separated case names to restrict the batch loop (issue #345)")
     args = parser.parse_args()
-    if args.case:
+    if args.case is not None:
         cfg = configs.get(args.case)
         if cfg is None:
             logger.info(f"Unknown case: {args.case}")
@@ -196,7 +196,7 @@ def gen_main(configs, gen_one_fn):
     parser.add_argument("--cases", type=str, default=None,
                         help="comma-separated case names to restrict the batch loop (issue #345)")
     args = parser.parse_args()
-    if args.case:
+    if args.case is not None:
         cfg = next((c for c in configs if c["name"] == args.case), None)
         if cfg is None:
             logger.info(f"Unknown case: {args.case}")
