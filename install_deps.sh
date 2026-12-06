@@ -142,6 +142,7 @@ install_python() {
             return
         elif version_ge "$curr_ver" "$max_ver"; then
             echo "WARNING: Python version $curr_ver is newer than the tested range (>= 3.7.0, < 3.14); continuing, report issues if build tools misbehave"
+            return
         fi
     fi
     echo "Installing Python..."
