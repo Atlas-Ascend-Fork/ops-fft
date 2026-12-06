@@ -9,7 +9,10 @@
  */
 
 #include <cmath>
+#include <exception>
+#include <iostream>
 #include <limits>
+#include <new>
 #include <vector>
 
 #include "rfft1_d_tilingdata.h"
@@ -209,7 +212,7 @@ static aclError ValidateRfft1DFastDftParams(
     return ACL_SUCCESS;
 }
 
-extern "C" aclError aclfftRfft1D(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, void* stream)
+static aclError AclfftRfft1DInner(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, void* stream)
 {
     CHECK_ACL(ValidateRfft1DFastDftParams(x, y, n, norm, batches));
 
@@ -265,4 +268,17 @@ extern "C" aclError aclfftRfft1D(float* x, float* y, uint32_t n, int32_t norm, u
     CHECK_ACL(aclrtMemcpy(y, outputSize, dev_y, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
 
     return ACL_SUCCESS;
+}
+
+extern "C" aclError aclfftRfft1D(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, void* stream)
+{
+    try {
+        return AclfftRfft1DInner(x, y, n, norm, batches, stream);
+    } catch (const std::bad_alloc& e) {
+        std::cerr << "[ops-fft] aclfftRfft1D: host memory allocation failed: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (const std::exception& e) {
+        std::cerr << "[ops-fft] aclfftRfft1D: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 }
