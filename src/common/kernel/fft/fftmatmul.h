@@ -51,20 +51,14 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
     SET_FLAG(M, MTE1, EVENT_ID1);
     SET_FLAG(M, MTE1, EVENT_ID2);
     SET_FLAG(M, MTE1, EVENT_ID3);
-    int64_t M_round = (M + 16 - 1) / 16 * 16;
     int64_t N_round = (N + 16 - 1) / 16 * 16;
-    int64_t K_round = (K + 16 - 1) / 16 * 16;
 
     AscendC::GlobalTensor<float> gm_a_tensor;
     AscendC::GlobalTensor<float> gm_b_tensor;
-    AscendC::GlobalTensor<float> gm_c_tensor;
-    AscendC::GlobalTensor<float> workspace_tensor;
     AsdopsBuffer<ArchType::ASCEND_V220> buf;
 
     gm_a_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gm_a));
     gm_b_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gm_b));
-    gm_c_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gm_c));
-    workspace_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(workspace));
 
     AscendC::LocalTensor<float> l1_base_a = buf.GetBuffer<BufferType::ASCEND_CB, float>(0);
     AscendC::LocalTensor<float> l1_base_b= buf.GetBuffer<BufferType::ASCEND_CB, float>(256 * 1024);
@@ -80,7 +74,6 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
     auto l0b_buf = l0b_base;
 
     bool ping_flag = 0;
-    bool mte1_mad_ping_flag = 0;
     bool l0c_ping_flag = 0;
 
     int32_t batch_len = L0AB_PINGPONG_BUFFER_LEN * 2 / (tile_N0 * tile_K0);
@@ -92,7 +85,6 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
         m_loop = 1;
     }
     int64_t n_loop = (N + tile_N0 - 1) / tile_N0;
-    int64_t k_loop = (K + tile_K0 - 1) / tile_K0;
     int64_t batch_loop = (batch_size + batch_len - 1) / batch_len;
     if (batch_loop == 0) {
         batch_loop = 1;
@@ -250,7 +242,6 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
 
         auto l1_buf_b = ping_flag ? l1_base_b : l1_base_b[max_L1_B_buffer_num];
         auto event_id = ping_flag ? EVENT_ID0 : EVENT_ID1;
-        auto gm_b_ptr = gm_b_tensor[offset_b];
         WAIT_FLAG(MTE1, MTE2, event_id + 2);
         if (trans_b) {
             load_matrix_zN(l1_buf_b, gm_b_tensor[offset_b], tile_N0, tile_K0, n_actual, k_round, data_actual_ldb, batch_actual,
@@ -657,21 +648,15 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
     SET_FLAG(FIX, M, EVENT_ID0);
     SET_FLAG(FIX, M, EVENT_ID1);
 
-    int64_t M_round = (M + 16 - 1) / 16 * 16;
     int64_t N_round = (N + 16 - 1) / 16 * 16;
     int64_t K_round = (K + 16 - 1) / 16 * 16;
-    int64_t K_K0_round = (K + tile_K0 - 1) / tile_K0 * tile_K0;
 
     AscendC::GlobalTensor<float> gm_a_tensor;
     AscendC::GlobalTensor<float> gm_b_tensor;
-    AscendC::GlobalTensor<float> gm_c_tensor;
-    AscendC::GlobalTensor<float> workspace_tensor;
     AsdopsBuffer<ArchType::ASCEND_V220> buf;
 
     gm_a_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gm_a));
     gm_b_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gm_b));
-    gm_c_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(gm_c));
-    workspace_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(workspace));
 
     AscendC::LocalTensor<float> l0a_base = buf.GetBuffer<BufferType::ASCEND_L0A, float>(0);
     AscendC::LocalTensor<float> l0b_base = buf.GetBuffer<BufferType::ASCEND_L0B, float>(0);
