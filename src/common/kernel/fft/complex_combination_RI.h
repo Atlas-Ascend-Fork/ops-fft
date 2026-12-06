@@ -229,7 +229,7 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void common_c
         tile_M0 = 1;
     }
 
-    int32_t step_index = step_len - 1;  // 虚实结合默认位于最后一次迭代
+    // 虚实结合固定位于最后一次迭代（step_len - 1），loop_idx 按 N1 维展开分解
 
     AscendC::LocalTensor<uint16_t> buf1_input_addr_buf, buf1_output_addr_buf, buf2_input_addr_buf, buf2_output_addr_buf;
     AscendC::LocalTensor<float> buf1_input_real, buf1_input_imag, buf2_input_real, buf2_input_imag;
@@ -281,30 +281,18 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void common_c
         int64_t loop_idx;
         int64_t batch_len_idx;
         int64_t batch_N2_idx;
-        int64_t N1_N2_idx;
         int64_t N2_idx;
         int64_t out_N1_idx;
-        if (step_len > 3 && step_index == step_len - 3) {
-            loop_idx =
-                group_id * loop_per_group +
-                (loop_per_group_remain > 0) * (group_id > loop_per_group_remain ? loop_per_group_remain : group_id) + i;
-        } else {
-            loop_idx = group_id * loop_per_group * N1_loop +
-                       (loop_per_group_remain > 0) *
-                           (group_id > loop_per_group_remain ? loop_per_group_remain : group_id) * N1_loop +
-                       i;
-        }
-        if (step_len > 3 && step_index == step_len - 3) {
-            batch_len_idx = loop_idx % batch_loop;
-            N1_N2_idx = loop_idx / batch_loop;
-            N2_idx = N1_N2_idx % N2_loop;
-            out_N1_idx = N1_N2_idx / N2_loop;
-        } else {
-            out_N1_idx = loop_idx % N1_loop;
-            batch_N2_idx = loop_idx / N1_loop;
-            batch_len_idx = batch_N2_idx % batch_loop;
-            N2_idx = batch_N2_idx / batch_loop;
-        }
+        // step_index 固定为 step_len - 1（虚实结合位于最后一次迭代），
+        // loop_idx 按 N1_loop 维展开分解（同下方 batch/N2 下标分解路径）
+        loop_idx = group_id * loop_per_group * N1_loop +
+                   (loop_per_group_remain > 0) *
+                       (group_id > loop_per_group_remain ? loop_per_group_remain : group_id) * N1_loop +
+                   i;
+        out_N1_idx = loop_idx % N1_loop;
+        batch_N2_idx = loop_idx / N1_loop;
+        batch_len_idx = batch_N2_idx % batch_loop;
+        N2_idx = batch_N2_idx / batch_loop;
 
         int32_t N1_actual = tile_M0;
         if (out_N1_idx == N1_loop - 1 && N1_remain > 0) {
@@ -400,7 +388,6 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void common_c
             int32_t tile_N1_idx = (aiv_id_per_group == 0 ? 0 : N1_actual / 4);
 
             int32_t half_M0 = aiv_id_per_group == 0 ? N1_actual / 4 : N1_actual / 2 - N1_actual / 4;
-            int32_t N1_per_aiv = half_M0 * 2;
 
             WAIT_FLAG(MTE3, MTE2, event_id);
 
