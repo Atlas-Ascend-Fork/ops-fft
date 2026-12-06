@@ -413,5 +413,5 @@ aclfftDestroy(plan);
 ---
 
 **文档版本**：9.0.0
-**最后更新**：2026-03-16
+**最后更新**：2026-11-02（统计基线 cann/ops-fft@08ccf8a）
 **维护者**：CANN FFT Team
