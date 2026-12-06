@@ -54,6 +54,8 @@ static std::vector<float> GenerateDftMatrix(int32_t radix, int32_t isInverse)
 
     for (int64_t u = 0; u < rows; u++) {
         for (int64_t v = 0; v < cols; v++) {
+            // radix 由 SetTilingData 的 InitRadixList 校验保证非 0（issue #579），
+            // 但保留 radix ? radix : 1 兜底以通过 codecheck 除零静态检查（同族文件同口径）
             double angle = sign * K_2PI * u * v / (radix ? radix : 1);
             dft[(2 * u) * radix + v] = static_cast<float>(cos(angle));
             dft[(2 * u + 1) * radix + v] = static_cast<float>(sin(angle));
@@ -127,7 +129,6 @@ static aclError SetTilingData(
     }
 
     int64_t singleBufferSize = batches * fftN * 2 * sizeof(float);
-    int64_t workspaceSize = 2 * singleBufferSize;
 
     tiling.workspaceOffsets[0] = 0;
     tiling.workspaceOffsets[1] = singleBufferSize;
