@@ -16,6 +16,7 @@
  */
 
 #include <exception>
+#include <limits>
 #include <new>
 
 #include "../../fft1_d.h"
@@ -172,6 +173,10 @@ static aclError ValidateFft1DC2CParams(
     // batches=0 时输入尺寸为 0，0 字节拷贝与空内核启动返回"成功"但输出缓冲未写入
     if (batches == 0) {
         std::cerr << "[ops-fft] aclfftFft1DC2C: batches=0 is not supported" << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    if (batches > static_cast<uint32_t>(std::numeric_limits<int32_t>::max())) {
+        std::cerr << "[ops-fft] aclfftFft1DC2C: batches=" << batches << " exceeds INT32_MAX" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     return ACL_SUCCESS;
