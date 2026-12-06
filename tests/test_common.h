@@ -164,7 +164,11 @@ extern std::vector<std::string> g_failed_cases;
     do { \
         bool all_match = true; \
         size_t first_mismatch = 0; \
-        if ((actual).size() != (expected).size()) { \
+        const double _tol = static_cast<double>(tol); \
+        if (std::isnan(_tol)) { \
+            all_match = false; \
+            std::cerr << "  [ERROR] " << (error_msg) << ": tolerance is NaN" << std::endl; \
+        } else if ((actual).size() != (expected).size()) { \
             all_match = false; \
             std::cerr << "  [ERROR] " << (error_msg) << ": actual.size() (" << (actual).size() \
                       << ") != expected.size() (" << (expected).size() << ")" << std::endl; \
@@ -176,7 +180,7 @@ extern std::vector<std::string> g_failed_cases;
             } \
             for (size_t _i = 0; _i < std::min(static_cast<size_t>(length), (actual).size()); ++_i) { \
                 if (!std::isfinite((actual)[_i]) || !std::isfinite((expected)[_i]) || \
-                    std::abs((actual)[_i] - (expected)[_i]) > (tol)) { \
+                    !(std::abs((actual)[_i] - (expected)[_i]) <= _tol)) { \
                     all_match = false; \
                     first_mismatch = _i; \
                     break; \
