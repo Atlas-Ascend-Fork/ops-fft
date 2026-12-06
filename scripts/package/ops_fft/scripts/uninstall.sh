@@ -47,7 +47,9 @@ if [ -f "${INSTALL_SHELL}" ]; then
   logandprint "[INFO]: Using install script for uninstallation..."
   PARENT_INSTALLED_PATH="$(cd "${INSTALLED_PATH}/.." || exit 1; pwd)"
 
-  sh "${INSTALL_SHELL}" "--aa" "--aa" "--uninstall" "--install-path=${INSTALLED_PATH}" "${QUIET_PARAMETER}"
+  # install.sh 使用 [[ ... =~ ... ]] 等 bash 语法识别版本目录，须经 bash 调用；
+  # 经 sh 调用在 /bin/sh 为 dash 的系统上版本目录识别失效，卸载静默无效却报告成功
+  bash "${INSTALL_SHELL}" "--aa" "--aa" "--uninstall" "--install-path=${INSTALLED_PATH}" "${QUIET_PARAMETER}"
   RET_STATUS="$?"
 
   if [ "${RET_STATUS}" != "0" ]; then
