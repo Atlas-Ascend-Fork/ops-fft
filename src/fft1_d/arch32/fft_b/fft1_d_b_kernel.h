@@ -1745,8 +1745,7 @@ __aicore__ __inline__ void step_complex_mul_0_1(__gm__ float *__restrict__ input
 
     int32_t aic_id = (AscendC::GetBlockIdx() - AscendC::GetSubBlockIdx()) / AscendC::GetTaskRation();
     int32_t aiv_id = AscendC::GetSubBlockIdx();
-    int32_t trans_a = 0;
-    int32_t trans_b = 0;
+    // trans_a/trans_b 在本函数中未使用，删除死声明（issue #575）
     int32_t M0 = 128;
     int32_t N0 = 128;
     if (row <= 64 && fftN < FFT_B_MERGE_N_BASE) {  // 多Batch合并,小radix时扩大矩阵
