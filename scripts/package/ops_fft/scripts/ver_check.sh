@@ -136,7 +136,10 @@ show_relation() {
 do you want to continue.  [y/n] "
     local yn
     while true; do
-      read yn
+      if ! read yn; then
+        echo "[ERROR]: stdin is closed; use non-interactive options or --quiet"
+        exit 1
+      fi
       if [ "$yn" = "n" ]; then
         echo "stop check!"
         exit 1
