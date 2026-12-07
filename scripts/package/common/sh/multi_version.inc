@@ -274,12 +274,18 @@ multi_version_uninstall() {
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
 
     get_tmp_root "tmp_root"
-    tmp_filelist_path=$(mktemp "$tmp_root/filelist_XXXXXX" || exit 1)
+    # issue #630：库函数失败路径统一 return，不用 exit 1 杀死整个安装器
+    tmp_filelist_path=$(mktemp "$tmp_root/filelist_XXXXXX")
+    if [ $? -ne 0 ]; then
+        log "ERROR" "mktemp filelist under ${tmp_root} failed!"
+        return 1
+    fi
     cp -f "${filelist_path}" "${tmp_filelist_path}"
 
     if [ $? -ne 0 ]; then
         log "ERROR" "cp -f ${filelist_path} ${tmp_filelist_path} failed!"
-        exit 1
+        rm -f "${tmp_filelist_path}"
+        return 1
     fi
 
     del_tmp_filelist="rm -f \"${tmp_filelist_path}\""
