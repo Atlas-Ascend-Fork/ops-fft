@@ -8,7 +8,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <exception>
 #include <limits>
+#include <new>
 
 #include "../../fft1_d.h"
 #include "fft_common_core.h"
@@ -206,8 +208,9 @@ static void FillFft1BTiling(Fft1DBTilingData &tilingData, uint32_t n, uint32_t b
     }
 }
 
-extern "C" aclError aclfftFft1DB(float *x, float *y, uint32_t n, int32_t norm,
-                                  uint32_t batches, int isForward, void *stream) {
+static aclError AclfftFft1DBInner(float *x, float *y, uint32_t n, int32_t norm,
+                                     uint32_t batches, int isForward, void *stream)
+{
     CHECK_ACL(ValidateFft1BParams(x, y, norm, isForward, batches));
     // 平台管理器实例判空（issue #468）：GetInstance() 在平台信息初始化失败时返回
     // nullptr（platform_ascendc.h PlatformAscendCManagerInit 失败路径），未判空即
@@ -267,4 +270,18 @@ extern "C" aclError aclfftFft1DB(float *x, float *y, uint32_t n, int32_t norm,
     CHECK_ACL(aclrtSynchronizeStream(stream));
     CHECK_ACL(aclrtMemcpy(y, outputSize, dev.output.get(), outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
     return ACL_SUCCESS;
+}
+
+extern "C" aclError aclfftFft1DB(float *x, float *y, uint32_t n, int32_t norm,
+                                  uint32_t batches, int isForward, void *stream)
+{
+    try {
+        return AclfftFft1DBInner(x, y, n, norm, batches, isForward, stream);
+    } catch (const std::bad_alloc& e) {
+        std::cerr << "[ops-fft] aclfftFft1DB: host memory allocation failed: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (const std::exception& e) {
+        std::cerr << "[ops-fft] aclfftFft1DB: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 }
