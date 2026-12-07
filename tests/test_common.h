@@ -290,26 +290,36 @@ struct TestRegistry {
     }
 
 // Read .bin file into a vector<float>
-inline bool ReadFile(const std::string& filepath, std::vector<float>& buf) {
+inline bool ReadFile(const std::string& filepath, std::vector<float>& buf)
+{
     FILE* fp = fopen(filepath.c_str(), "rb");
     if (!fp) {
         std::cerr << "  [ERROR] Cannot open " << filepath << " for reading" << std::endl;
         return false;
     }
-    fseek(fp, 0, SEEK_END);
-    long fsize = ftell(fp);
-    if (fsize < 0) {
+    if (fseek(fp, 0, SEEK_END) != 0) {
         fclose(fp);
-        std::cerr << "  [ERROR] Failed to get file size for " << filepath << std::endl;
+        std::cerr << "  [ERROR] Failed to seek " << filepath << std::endl;
         return false;
     }
-    fseek(fp, 0, SEEK_SET);
+    long fsize = ftell(fp);
+    if (fsize < 0 || static_cast<size_t>(fsize) % sizeof(float) != 0) {
+        fclose(fp);
+        std::cerr << "  [ERROR] Invalid file size for " << filepath << std::endl;
+        return false;
+    }
+    if (fseek(fp, 0, SEEK_SET) != 0) {
+        fclose(fp);
+        std::cerr << "  [ERROR] Failed to seek " << filepath << std::endl;
+        return false;
+    }
     size_t num_floats = static_cast<size_t>(fsize) / sizeof(float);
     buf.resize(num_floats);
     size_t read_count = fread(buf.data(), sizeof(float), num_floats, fp);
     fclose(fp);
     if (read_count != num_floats) {
-        std::cerr << "  [ERROR] Read " << read_count << " floats, expected " << num_floats << " from " << filepath << std::endl;
+        std::cerr << "  [ERROR] Read " << read_count << " floats, expected " << num_floats << " from " << filepath
+                  << std::endl;
         return false;
     }
     return true;
