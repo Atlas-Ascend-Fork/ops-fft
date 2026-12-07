@@ -514,15 +514,17 @@ compat_create_package_softlink_to_latest() {
     check_file_exists "${installer_path}" "${installer_path} doesn't exist in create package softlink to latest!"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
 
-    set -- --create-latest-softlink \
-        --install-path "${install_path}" --package "${package}" \
-        --version "${version}" --version-dir "${version_dir}" \
-        --latest-dir "${latest_dir}" --username "${username}" --usergroup "${usergroup}"
+    # issue #457：原参数字符串先拼接再二次展开，路径含 shell 元字符时不安全。
+    # 改为一次性构造位置参数列表，逐项原样传给安装脚本，兼容 dash。
+    set -- "--create-latest-softlink" \
+        "--install-path=${install_path}" "--package=${package}" \
+        "--version=${version}" "--version-dir=${version_dir}" \
+        "--latest-dir=${latest_dir}" "--username=${username}" "--usergroup=${usergroup}"
     if [ "${install_for_all}" = "y" ]; then
-        set -- "$@" --install_for_all
+        set -- "$@" "--install_for_all"
     fi
     if [ "${docker_root}" != "" ]; then
-        set -- "$@" --docker-root "${docker_root}"
+        set -- "$@" "--docker-root=${docker_root}"
     fi
 
     sh "${installer_path}" "$@"
@@ -630,12 +632,12 @@ compat_del_package_softlink_in_latest() {
     check_ret_error "$?" "Set ${package} upgrade version ${version} ${version_dir} in create package softlink to latest failed!"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
 
-    set -- --remove-latest-softlink \
-        --install-path "${install_path}" --package "${package}" \
-        --version-dir "${version_dir}" --latest-dir "${latest_dir}" \
-        --username "${username}"
+    # issue #457：同 compat_create_package_softlink_to_latest，一次性构造位置参数列表。
+    set -- "--remove-latest-softlink" \
+        "--install-path=${install_path}" "--package=${package}" \
+        "--version-dir=${version_dir}" "--latest-dir=${latest_dir}" "--username=${username}"
     if [ "${docker_root}" != "" ]; then
-        set -- "$@" --docker-root "${docker_root}"
+        set -- "$@" "--docker-root=${docker_root}"
     fi
 
     sh "${installer_path}" "$@"
