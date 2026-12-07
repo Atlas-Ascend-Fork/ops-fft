@@ -60,12 +60,12 @@ static aclError SetMixTilingData(
         }
     }
     if (tempN != 1) {
-        std::cerr << "fft1_d_c2c_mix: unsupported factor remains: " << tempN << std::endl;
+        std::cerr << "[ops-fft] aclfftFft1DC2CMix: unsupported factor remains: " << tempN << std::endl;
         // 质因子超出支持域属能力不支持，返回参数错误供 exec 层翻译为 NOT_IMPLEMENTED（issue #97）
         return ACL_ERROR_INVALID_PARAM;
     }
     if (radixList.empty()) {
-        std::cerr << "fft1_d_c2c_mix: empty radix list for N=" << fftN << std::endl;
+        std::cerr << "[ops-fft] aclfftFft1DC2CMix: empty radix list for N=" << fftN << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     t.radixListLen = static_cast<int32_t>(radixList.size());

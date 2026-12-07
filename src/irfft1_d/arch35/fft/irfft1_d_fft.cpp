@@ -85,7 +85,7 @@ static aclError SetTilingData(
     while (tempN > 1 && stageCount < MAX_FFT_STAGES_TILING) {
         int32_t radix = FindRadixHost(tempN);
         if (radix == 0) {
-            std::cerr << "irfft1_d_fft: cannot factorize N=" << tempN << std::endl;
+            std::cerr << "[ops-fft] aclfftIrfft1DFft: cannot factorize N=" << tempN << std::endl;
             // 质因子超出 {2,3,5,7} 支持域，返回参数错误供 exec 层翻译为 NOT_IMPLEMENTED（issue #97）
             return ACL_ERROR_INVALID_PARAM;
         }
@@ -106,7 +106,7 @@ static aclError SetTilingData(
     // n=1 时 while 零次迭代、radixListLen=0，空内核启动后回拷未写入的输出缓冲
     // 并按成功返回，调用方拿到未初始化数据且无任何错误指示
     if (tiling.radixListLen == 0) {
-        std::cerr << "irfft1_d_fft: empty radix list for N=" << fftN << std::endl;
+        std::cerr << "[ops-fft] aclfftIrfft1DFft: empty radix list for N=" << fftN << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
 

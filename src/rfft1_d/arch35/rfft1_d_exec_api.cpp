@@ -67,8 +67,9 @@ aclfftResult aclfftExecR2C_1D(aclfftHandle plan, aclfftReal* idata, aclfftComple
             return ACLFFT_NOT_IMPLEMENTED;
         }
     } else {
-        std::cerr << "  [ERROR] Unsupported SoC: " << SocVersionToString(socVersion) << ", expected Ascend950"
-                  << std::endl;
+        // 日志前缀统一（issue #638）：补 [ops-fft] 与入口名，与同文件其余失败日志口径一致
+        std::cerr << "[ops-fft] aclfftExecR2C_1D: Unsupported SoC: " << SocVersionToString(socVersion)
+                  << ", expected Ascend950" << std::endl;
         err = ACLFFT_EXEC_FAILED;
     }
 
