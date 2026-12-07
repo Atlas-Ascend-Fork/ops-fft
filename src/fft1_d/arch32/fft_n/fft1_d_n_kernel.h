@@ -938,7 +938,6 @@ __aicore__ __inline__ void ppmatmul(__gm__ T_INPUT *__restrict__ gm_a, __gm__ T_
     auto l0b_base = reinterpret_cast<__cb__ T_INPUT *>((uintptr_t)(l0b_base_tensor.GetPhyAddr()));
     auto l0c_buf = reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf_tensor.GetPhyAddr()));
 
-    // trans_a/trans_b 在本函数中未使用，删除死声明（issue #575）
     int32_t M0 = 128;
     int32_t N0 = M < 128 ? 256 : 128;
     int32_t K0 = 128;
@@ -1247,7 +1246,6 @@ __aicore__ __inline__ void ppmatmul_stride(__gm__ T_INPUT *__restrict__ gm_a, __
     auto l0b_base = reinterpret_cast<__cb__ T_INPUT *>((uintptr_t)(l0b_base_tensor.GetPhyAddr()));
     auto l0c_buf = reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf_tensor.GetPhyAddr()));
 
-    // trans_a/trans_b 在本函数中未使用，删除死声明（issue #575）
     int32_t M0 = 128;
     int32_t N0 = M < 128 ? 256 : 128;
     int32_t K0 = 128;
@@ -1518,7 +1516,8 @@ __aicore__ __inline__ void ppmatmul_transpose(__gm__ T_INPUT *__restrict__ gm_a,
     auto l0b_base = reinterpret_cast<__cb__ T_INPUT *>((uintptr_t)(l0b_base_tensor.GetPhyAddr()));
     auto l0c_buf = reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf_tensor.GetPhyAddr()));
 
-    int32_t trans_a = 0;
+    // 原 trans_a = 0 / trans_b = 1 从不修改（issue #575），trans_b 恒走真分支，
+    // trans_a 相关分支已删除
     int32_t trans_b = 1;
 
     int32_t M0 = 128;
@@ -1590,8 +1589,6 @@ __aicore__ __inline__ void ppmatmul_transpose(__gm__ T_INPUT *__restrict__ gm_a,
 
         if (trans_b) {
             offset_b = input_batch_idx * inputN * 2 + batch_idx * K + n_idx * N0 * matmulBatchsize * K;
-        } else {
-            offset_b = input_batch_idx * inputN * 2 + batch_idx * N + n_idx * N0;
         }
 
         int32_t k_actual = K;
@@ -1627,8 +1624,6 @@ __aicore__ __inline__ void ppmatmul_transpose(__gm__ T_INPUT *__restrict__ gm_a,
 
         if (trans_b) {
             load_matrix_zZ(l1_buf_b_tensor, gm_b_tensor[offset_b], N0, K0, n_actual, k_actual, matmulBatchsize * K);
-        } else {
-            load_matrix_zZ(l1_buf_b_tensor, gm_b_tensor[offset_b], K0, N0, k_actual, n_actual, matmulBatchsize * N);
         }
 
         SET_FLAG(MTE2, MTE1, l1_event_id_b);
@@ -1673,7 +1668,7 @@ __aicore__ __inline__ void ppmatmul_transpose(__gm__ T_INPUT *__restrict__ gm_a,
                 WAIT_FLAG(MTE2, MTE1, l1_event_id_b);
             }
 
-            if (trans_b) {
+            {
                 auto l1_src_b_tensor = l1_buf_b_tensor[k_part_idx * k_part_len * BLOCK_SIZE];
                 for (int32_t i = 0; i < k0_round / C0_SIZE; i++) {
                     AscendC::LoadData(
@@ -1687,22 +1682,6 @@ __aicore__ __inline__ void ppmatmul_transpose(__gm__ T_INPUT *__restrict__ gm_a,
                             0,                                                      // dstStride
                             false,                                                  // transpose
                             inc                                                     // addr_cal_mode_t
-                        )
-                    );
-                }
-            } else {
-                auto l1_src_b_tensor = l1_buf_b_tensor[k_part_idx * k_part_len * N0];
-                for (int32_t i = 0; i < n_round / BLOCK_SIZE; i++) {
-                    AscendC::LoadDataWithTranspose(
-                        l0b_buf_tensor[i * CUBE_MATRIX_SIZE],
-                        l1_src_b_tensor[i * 2 * CUBE_MATRIX_SIZE],
-                        AscendC::LoadData2dTransposeParams(
-                            0,                             // indexID
-                            k0_round / BLOCK_SIZE,         // repeat
-                            N0 / BLOCK_SIZE,               // srcStride
-                            2 * n_round / BLOCK_SIZE - 1,  // dstGap
-                            n_round / BLOCK_SIZE - 1,      // dstFracStride
-                            inc                           // addrmode
                         )
                     );
                 }
@@ -1721,19 +1700,7 @@ __aicore__ __inline__ void ppmatmul_transpose(__gm__ T_INPUT *__restrict__ gm_a,
                 unit_flag = 0b11;
             }
 
-            if (M != 1 && m_actual == 1 && trans_a) {
-                AscendC::MmadParams mmParam = AscendC::MmadParams(
-                    16, n_actual, k0_actual,
-                    0,
-                    false,
-                    init_c
-                );
-                mmParam.kDirectionAlign = true;
-                mmParam.unitFlag = unit_flag;
-                AscendC::Mmad(
-                    l0c_buf_tensor, l0a_buf_tensor, l0b_buf_tensor, mmParam
-                );
-            } else {
+            {
                 AscendC::MmadParams mmParam = AscendC::MmadParams(
                     m_actual, n_actual, k0_actual,
                     0,

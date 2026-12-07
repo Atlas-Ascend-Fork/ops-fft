@@ -80,9 +80,7 @@ __aicore__ __inline__ void step_ppmatmul_0_1(__gm__ float *__restrict__ gm_a, __
     AscendC::LocalTensor<float> l0b_base_tensor = buf.GetBuffer<BufferType::ASCEND_L0B, float>(0);
     AscendC::LocalTensor<float> l0c_buf_tensor = buf.GetBuffer<BufferType::ASCEND_L0C, float>(0);
 
-    int32_t trans_a = 0;
-    int32_t trans_b = 0;
-
+    // 原 trans_a/trans_b 恒为 0 且从不修改（issue #575），全部转置分支已删除
     int32_t M0 = 128;
     int32_t N0 = 128;
     int32_t K0 = 128;
@@ -139,23 +137,12 @@ __aicore__ __inline__ void step_ppmatmul_0_1(__gm__ float *__restrict__ gm_a, __
                     int32_t mn_max = m_round > n_round ? m_round : n_round;
                     int32_t k_part_len = L0AB_PINGPONG_BUFFER_LEN / mn_max / 16 * 16;
                     for (int32_t k_idx = 0; k_idx < k_loop; k_idx++) {
-                        if (trans_a) {
-                            offset_a = static_cast<int64_t>(k_idx) * K0 * M + static_cast<int64_t>(m_idx) * M0;  // 注意fft的矩阵乘，w矩阵没有batch偏移
-                        } else {
-                            offset_a = static_cast<int64_t>(m_idx) * M0 * K + static_cast<int64_t>(k_idx) * K0;  // 注意fft的矩阵乘，w矩阵没有batch偏移
-                        }
+                        offset_a = static_cast<int64_t>(m_idx) * M0 * K + static_cast<int64_t>(k_idx) * K0;  // 注意fft的矩阵乘，w矩阵没有batch偏移
 
-                        if (trans_b) {
-                            offset_b = static_cast<int64_t>(batch_id) * fft_n * 2 +
-                                       static_cast<int64_t>(fft_batch_id) * 128 * 128 +
-                                       static_cast<int64_t>(n_idx) * N0 * K +
-                                       static_cast<int64_t>(k_idx) * K0;
-                        } else {
-                            offset_b = static_cast<int64_t>(batch_id) * fft_n * 2 +
-                                       static_cast<int64_t>(fft_batch_id) * 128 * 128 +
-                                       static_cast<int64_t>(k_idx) * K0 * N +
-                                       static_cast<int64_t>(n_idx) * N0;
-                        }
+                        offset_b = static_cast<int64_t>(batch_id) * fft_n * 2 +
+                                   static_cast<int64_t>(fft_batch_id) * 128 * 128 +
+                                   static_cast<int64_t>(k_idx) * K0 * N +
+                                   static_cast<int64_t>(n_idx) * N0;
 
                         // fft_n 域由入口 InitRadixB 门禁保证 ∈ {256,...,16384}
                         //（issue #296/#411 收口口径）；原 fft_n > 16384 全局 GM 偏移分支
@@ -181,11 +168,7 @@ __aicore__ __inline__ void step_ppmatmul_0_1(__gm__ float *__restrict__ gm_a, __
 
                         // *** load matrix B to L1
                         WAIT_FLAG(MTE1, MTE2, event_id + 2);
-                        if (trans_b) {
-                            load_matrix_zZ<float>(l1_buf_b_tensor, gm_b_tensor[offset_b], N0, K0, n_actual, k_actual, K);
-                        } else {
-                            load_matrix_zZ<float>(l1_buf_b_tensor, gm_b_tensor[offset_b], K0, N0, k_actual, n_actual, N);
-                        }
+                        load_matrix_zZ<float>(l1_buf_b_tensor, gm_b_tensor[offset_b], K0, N0, k_actual, n_actual, N);
 
                         SET_FLAG(MTE2, MTE1, event_id + 2);
 
@@ -207,55 +190,22 @@ __aicore__ __inline__ void step_ppmatmul_0_1(__gm__ float *__restrict__ gm_a, __
                                 WAIT_FLAG(MTE2, MTE1, event_id);
                             }
                             WAIT_FLAG(M, MTE1, mte1_mad_event_id);
-                            if (M == 1 || m_actual == 1 && !trans_a) {
-                                AscendC::LoadData(
-                                    l0a_buf_tensor,
-                                    l1_buf_a_tensor[k_part_idx * k_part_len],
-                                    AscendC::LoadData2dParams(
-                                        0,                                                      // baseIdx
-                                        (k0_round + CUBE_MATRIX_SIZE - 1) / CUBE_MATRIX_SIZE,   // repeat
-                                        1,                                                      // srcStride
-                                        0,                                                      // sid
-                                        0,                                                      // dstStride
-                                        false,                                                  // transpose
-                                        inc                                                     // addr_cal_mode_t
-                                    )
-                                );
-                            } else {
-                                if (trans_a) {
-                                    auto l1_src_a_tensor = l1_buf_a_tensor[k_part_idx * k_part_len * M0]; // new
-                                    for (int32_t i = 0; i < m_round / BLOCK_SIZE; i++) {
-                                        AscendC::LoadDataWithTranspose(
-                                            l0a_buf_tensor[i * k0_round * BLOCK_SIZE],
-                                            l1_src_a_tensor[i * 2 * CUBE_MATRIX_SIZE],
-                                            AscendC::LoadData2dTransposeParams(
-                                                0,                             // indexID
-                                                k0_round / BLOCK_SIZE,         // repeat
-                                                M0 / BLOCK_SIZE,               // srcStride
-                                                1,                             // dstGap
-                                                0,                             // dstFracStride
-                                                inc                           // addrmode
-                                            )
-                                        );
-                                    }
-
-                                } else {
-                                    auto l1_src_a_tensor = l1_buf_a_tensor[k_part_idx * k_part_len * BLOCK_SIZE];
-                                    for (int32_t i = 0; i < m_round / BLOCK_SIZE; i++) {
-                                        AscendC::LoadData(
-                                            l0a_buf_tensor[i * k0_round * BLOCK_SIZE],
-                                            l1_src_a_tensor[i * BLOCK_SIZE * K0],
-                                            AscendC::LoadData2dParams(
-                                                0,                                                      // baseIdx
-                                                k0_round / C0_SIZE,   // repeat
-                                                1,                                                      // srcStride
-                                                0,                                                      // sid
-                                                0,                                                      // dstStride
-                                                false,                                                  // transpose
-                                                inc                                                     // addr_cal_mode_t
-                                            )
-                                        );
-                                    }
+                            {
+                                auto l1_src_a_tensor = l1_buf_a_tensor[k_part_idx * k_part_len * BLOCK_SIZE];
+                                for (int32_t i = 0; i < m_round / BLOCK_SIZE; i++) {
+                                    AscendC::LoadData(
+                                        l0a_buf_tensor[i * k0_round * BLOCK_SIZE],
+                                        l1_src_a_tensor[i * BLOCK_SIZE * K0],
+                                        AscendC::LoadData2dParams(
+                                            0,                                                      // baseIdx
+                                            k0_round / C0_SIZE,   // repeat
+                                            1,                                                      // srcStride
+                                            0,                                                      // sid
+                                            0,                                                      // dstStride
+                                            false,                                                  // transpose
+                                            inc                                                     // addr_cal_mode_t
+                                        )
+                                    );
                                 }
                             }
                             if (k_part_idx == k_part_loop - 1) {
@@ -266,25 +216,7 @@ __aicore__ __inline__ void step_ppmatmul_0_1(__gm__ float *__restrict__ gm_a, __
                             if (k_part_idx == 0) {
                                 WAIT_FLAG(MTE2, MTE1, event_id + 2);
                             }
-                            if (trans_b) {
-                                auto l1_src_b_tensor = l1_buf_b_tensor[k_part_idx * k_part_len * BLOCK_SIZE];
-
-                                for (int32_t i = 0; i < k0_round / C0_SIZE; i++) {
-                                    AscendC::LoadData(
-                                        l0b_buf_tensor[i * n_round * C0_SIZE],
-                                        l1_src_b_tensor[i * CUBE_MATRIX_SIZE],
-                                        AscendC::LoadData2dParams(
-                                            0,                                                      // baseIdx
-                                            n_round / BLOCK_SIZE,   // repeat
-                                            K0 / C0_SIZE,                                           // srcStride
-                                            0,                                                      // sid
-                                            0,                                                      // dstStride
-                                            false,                                                  // transpose
-                                            inc                                                     // addr_cal_mode_t
-                                        )
-                                    );
-                                }
-                            } else {
+                            {
                                 auto l1_src_b_tensor = l1_buf_b_tensor[k_part_idx * k_part_len * N0];
                                 for (int32_t i = 0; i < n_round / BLOCK_SIZE; i++) {
                                     AscendC::LoadDataWithTranspose(
@@ -313,19 +245,7 @@ __aicore__ __inline__ void step_ppmatmul_0_1(__gm__ float *__restrict__ gm_a, __
                                 unit_flag = 0b11;
                             }
 
-                            if (M != 1 && m_actual == 1 && trans_a) {
-                                AscendC::MmadParams mmParam = AscendC::MmadParams(
-                                    16, n_actual, k0_actual,
-                                    0,
-                                    false,
-                                    init_c
-                                );
-                                mmParam.kDirectionAlign = true;
-                                mmParam.unitFlag = unit_flag;
-                                AscendC::Mmad(
-                                    l0c_buf_tensor, l0a_buf_tensor, l0b_buf_tensor, mmParam
-                                );
-                            } else {
+                            {
                                 AscendC::MmadParams mmParam = AscendC::MmadParams(
                                     m_actual, n_actual, k0_actual,
                                     0,
@@ -421,7 +341,8 @@ __aicore__ __inline__ void step_ppmatmul_2itercount_last_iter(__gm__ float *__re
     auto l0b_base = reinterpret_cast<__cb__ float *>((uintptr_t)(l0b_base_tensor.GetPhyAddr()));
     auto l0c_buf = reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf_tensor.GetPhyAddr()));
 
-    int32_t trans_a = 0;
+    // 原 trans_a = 0 / trans_b = 1 从不修改（issue #575），trans_b 恒走真分支，
+    // trans_a 相关分支已删除
     int32_t trans_b = 1;
     int32_t M0 = 64;
     int32_t N0 = 256;
@@ -475,19 +396,10 @@ __aicore__ __inline__ void step_ppmatmul_2itercount_last_iter(__gm__ float *__re
                     int32_t mn_max = m_round > n_round ? m_round : n_round;
                     int32_t k_part_len = L0AB_PINGPONG_BUFFER_LEN / mn_max / 16 * 16;
                     for (int32_t k_idx = 0; k_idx < k_loop; k_idx++) {
-                        if (trans_a) {
-                            offset_a = static_cast<int64_t>(k_idx) * K0 * M + static_cast<int64_t>(m_idx) * M0;  // 注意fft的矩阵乘，w矩阵没有batch偏移
-                        } else {
-                            offset_a = static_cast<int64_t>(m_idx) * M0 * K + static_cast<int64_t>(k_idx) * K0;  // 注意fft的矩阵乘，w矩阵没有batch偏移
-                        }
+                        offset_a = static_cast<int64_t>(m_idx) * M0 * K + static_cast<int64_t>(k_idx) * K0;  // 注意fft的矩阵乘，w矩阵没有batch偏移
 
-                        if (trans_b) {
-                            offset_b = static_cast<int64_t>(batch_id) * fft_n * 2 + static_cast<int64_t>(fft_batch_id) * K * N +
-                                       static_cast<int64_t>(n_idx) * N0 * K + static_cast<int64_t>(k_idx) * K0;
-                        } else {
-                            offset_b = static_cast<int64_t>(batch_id) * fft_n * 2 + static_cast<int64_t>(fft_batch_id) * K * N +
-                                       static_cast<int64_t>(k_idx) * K0 * N + static_cast<int64_t>(n_idx) * N0;
-                        }
+                        offset_b = static_cast<int64_t>(batch_id) * fft_n * 2 + static_cast<int64_t>(fft_batch_id) * K * N +
+                                   static_cast<int64_t>(n_idx) * N0 * K + static_cast<int64_t>(k_idx) * K0;
 
                         offset_c = ping_flag ? static_cast<int64_t>(aic_id) * 128 * 256 : static_cast<int64_t>(aic_id) * 128 * 256 + 128 * 128;
 
@@ -501,45 +413,24 @@ __aicore__ __inline__ void step_ppmatmul_2itercount_last_iter(__gm__ float *__re
 
                         // *** load matrix A to L1
                         WAIT_FLAG(MTE1, MTE2, event_id);
-                        if (trans_a) {
-                            if (M == 1) {
-                                AscendC::DataCopy(
-                                    l1_buf_a_tensor, gm_a_tensor[offset_a],
-                                    AscendC::DataCopyParams(
-                                        1,                                      // nBurst
-                                        (k_actual + C0_SIZE - 1) / C0_SIZE,     // lenBurst
-                                        0,                                      // srcGap
-                                        0                                       // dstGap
-                                    )
-                                );
-
-                            } else {
-                                load_matrix_zZ<float>(l1_buf_a_tensor, gm_a_tensor[offset_a], K0, M0, k_actual, m_actual, M);
-                            }
+                        if (m_actual == 1) {
+                            AscendC::DataCopy(
+                                l1_buf_a_tensor, gm_a_tensor[offset_a],
+                                AscendC::DataCopyParams(
+                                    1,                                      // nBurst
+                                    (k_actual + C0_SIZE - 1) / C0_SIZE,     // lenBurst
+                                    0,                                      // srcGap
+                                    0                                       // dstGap
+                                )
+                            );
                         } else {
-                            if (m_actual == 1) {
-                                AscendC::DataCopy(
-                                    l1_buf_a_tensor, gm_a_tensor[offset_a],
-                                    AscendC::DataCopyParams(
-                                        1,                                      // nBurst
-                                        (k_actual + C0_SIZE - 1) / C0_SIZE,     // lenBurst
-                                        0,                                      // srcGap
-                                        0                                       // dstGap
-                                    )
-                                );
-                            } else {
-                                load_matrix_zZ<float>(l1_buf_a_tensor, gm_a_tensor[offset_a], M0, K0, m_actual, k_actual, K);
-                            }
+                            load_matrix_zZ<float>(l1_buf_a_tensor, gm_a_tensor[offset_a], M0, K0, m_actual, k_actual, K);
                         }
                         SET_FLAG(MTE2, MTE1, event_id);
 
                         // *** load matrix B to L1
                         WAIT_FLAG(MTE1, MTE2, event_id + 2);
-                        if (trans_b) {
-                            load_matrix_zZ<float>(l1_buf_b_tensor, gm_b_tensor[offset_b], N0, K0, n_actual, k_actual, K);
-                        } else {
-                            load_matrix_zZ<float>(l1_buf_b_tensor, gm_b_tensor[offset_b], K0, N0, k_actual, n_actual, N);
-                        }
+                        load_matrix_zZ<float>(l1_buf_b_tensor, gm_b_tensor[offset_b], N0, K0, n_actual, k_actual, K);
 
                         SET_FLAG(MTE2, MTE1, event_id + 2);
 
@@ -563,55 +454,22 @@ __aicore__ __inline__ void step_ppmatmul_2itercount_last_iter(__gm__ float *__re
                                 WAIT_FLAG(MTE2, MTE1, event_id);
                             }
                             WAIT_FLAG(M, MTE1, mte1_mad_event_id);
-                            if (M == 1 || m_actual == 1 && !trans_a) {
-                                AscendC::LoadData(
-                                    l0a_buf_tensor,
-                                    l1_buf_a_tensor[k_part_idx * k_part_len],
-                                    AscendC::LoadData2dParams(
-                                        0,                                                      // baseIdx
-                                        (k0_round + CUBE_MATRIX_SIZE - 1) / CUBE_MATRIX_SIZE,   // repeat
-                                        1,                                                      // srcStride
-                                        0,                                                      // sid
-                                        0,                                                      // dstStride
-                                        false,                                                  // transpose
-                                        inc                                                     // addr_cal_mode_t
-                                    )
-                                );
-
-                            } else {
-                                if (trans_a) {
-                                    auto l1_src_a_tensor = l1_buf_a_tensor[k_part_idx * k_part_len * M0];
-                                    for (int32_t i = 0; i < m_round / BLOCK_SIZE; i++) {
-                                        AscendC::LoadDataWithTranspose(
-                                            l0a_buf_tensor[i * k0_round * BLOCK_SIZE],
-                                            l1_src_a_tensor[i * 2 * CUBE_MATRIX_SIZE],
-                                            AscendC::LoadData2dTransposeParams(
-                                                0,                             // indexID
-                                                k0_round / BLOCK_SIZE,         // repeat
-                                                M0 / BLOCK_SIZE,               // srcStride
-                                                1,                             // dstGap
-                                                0,                             // dstFracStride
-                                                inc                           // addrmode
-                                            )
-                                        );
-                                    }
-                                } else {
-                                    auto l1_src_a_tensor = l1_buf_a_tensor[k_part_idx * k_part_len * BLOCK_SIZE];
-                                    for (int32_t i = 0; i < m_round / BLOCK_SIZE; i++) {
-                                        AscendC::LoadData(
-                                            l0a_buf_tensor[i * k0_round * BLOCK_SIZE],
-                                            l1_src_a_tensor[i * BLOCK_SIZE * K0],
-                                            AscendC::LoadData2dParams(
-                                                0,                                                      // baseIdx
-                                                k0_round / C0_SIZE,   // repeat
-                                                1,                                                      // srcStride
-                                                0,                                                      // sid
-                                                0,                                                      // dstStride
-                                                false,                                                  // transpose
-                                                inc                                                     // addr_cal_mode_t
-                                            )
-                                        );
-                                    }
+                            {
+                                auto l1_src_a_tensor = l1_buf_a_tensor[k_part_idx * k_part_len * BLOCK_SIZE];
+                                for (int32_t i = 0; i < m_round / BLOCK_SIZE; i++) {
+                                    AscendC::LoadData(
+                                        l0a_buf_tensor[i * k0_round * BLOCK_SIZE],
+                                        l1_src_a_tensor[i * BLOCK_SIZE * K0],
+                                        AscendC::LoadData2dParams(
+                                            0,                                                      // baseIdx
+                                            k0_round / C0_SIZE,   // repeat
+                                            1,                                                      // srcStride
+                                            0,                                                      // sid
+                                            0,                                                      // dstStride
+                                            false,                                                  // transpose
+                                            inc                                                     // addr_cal_mode_t
+                                        )
+                                    );
                                 }
                             }
                             if (k_part_idx == k_part_loop - 1) {
@@ -622,7 +480,7 @@ __aicore__ __inline__ void step_ppmatmul_2itercount_last_iter(__gm__ float *__re
                             if (k_part_idx == 0) {
                                 WAIT_FLAG(MTE2, MTE1, event_id + 2);
                             }
-                            if (trans_b) {
+                            {
                                 auto l1_src_b_tensor = l1_buf_b_tensor[k_part_idx * k_part_len * BLOCK_SIZE];
                                 for (int32_t i = 0; i < k0_round / C0_SIZE; i++) {
                                     AscendC::LoadData(
@@ -639,22 +497,6 @@ __aicore__ __inline__ void step_ppmatmul_2itercount_last_iter(__gm__ float *__re
                                         )
                                     );
                                 }
-                            } else {
-                                auto l1_src_b_tensor = l1_buf_b_tensor[k_part_idx * k_part_len * N0];
-                                for (int32_t i = 0; i < n_round / BLOCK_SIZE; i++) {
-                                    AscendC::LoadDataWithTranspose(
-                                        l0b_buf_tensor[i * CUBE_MATRIX_SIZE],
-                                        l1_src_b_tensor[i * 2 * CUBE_MATRIX_SIZE],
-                                        AscendC::LoadData2dTransposeParams(
-                                            0,                             // indexID
-                                            k0_round / BLOCK_SIZE,         // repeat
-                                            N0 / BLOCK_SIZE,               // srcStride
-                                            2 * n_round / BLOCK_SIZE - 1,  // dstGap
-                                            n_round / BLOCK_SIZE - 1,      // dstFracStride
-                                            inc                           // addrmode
-                                        )
-                                    );
-                                }
                             }
                             if (k_part_idx == k_part_loop - 1) {
                                 SET_FLAG(MTE1, MTE2, event_id + 2);
@@ -668,19 +510,7 @@ __aicore__ __inline__ void step_ppmatmul_2itercount_last_iter(__gm__ float *__re
                                 unit_flag = 0b11;
                             }
 
-                            if (M != 1 && m_actual == 1 && trans_a) {
-                                AscendC::MmadParams mmParam = AscendC::MmadParams(
-                                    16, n_actual, k0_actual,
-                                    0,
-                                    false,
-                                    init_c
-                                );
-                                mmParam.kDirectionAlign = true;
-                                mmParam.unitFlag = unit_flag;
-                                AscendC::Mmad(
-                                    l0c_buf_tensor, l0a_buf_tensor, l0b_buf_tensor, mmParam
-                                );
-                            } else {
+                            {
                                 AscendC::MmadParams mmParam = AscendC::MmadParams(
                                     m_actual, n_actual, k0_actual,
                                     0,
@@ -1745,7 +1575,7 @@ __aicore__ __inline__ void step_complex_mul_0_1(__gm__ float *__restrict__ input
 
     int32_t aic_id = (AscendC::GetBlockIdx() - AscendC::GetSubBlockIdx()) / AscendC::GetTaskRation();
     int32_t aiv_id = AscendC::GetSubBlockIdx();
-    // trans_a/trans_b 在本函数中未使用，删除死声明（issue #575）
+    // 原 trans_a/trans_b 恒为 0 且从不修改（issue #575），全部转置分支已删除
     int32_t M0 = 128;
     int32_t N0 = 128;
     if (row <= 64 && fftN < FFT_B_MERGE_N_BASE) {  // 多Batch合并,小radix时扩大矩阵
