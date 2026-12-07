@@ -226,7 +226,9 @@ __aicore__ inline TCubeTiling PrepareTiling(unsigned int m, unsigned int n, unsi
     if (k % NZ_BLOCK > 0 && k % NZ_BLOCK <= NZ_BORDER) {
         tiling.Kb = k;
     } else {
-        tiling.Kb = k + (BLOCK_LEN_FP32 - k % BLOCK_LEN_FP32);
+        // NZ 分支的 DFT 权重矩阵在 host 侧按 DftMatrPadLen<NZ_BLOCK> 恒补齐（含 k%16==0）；
+        // 若按 BLOCK_LEN_FP32(=8) 计算，k 为 16 的倍数时 Kb 少 8 行导致 matmul 错位。
+        tiling.Kb = k + (NZ_BLOCK - k % NZ_BLOCK);
     }
     tiling.singleCoreM = tiling.M;
     tiling.singleCoreN = tiling.N;
