@@ -349,16 +349,18 @@ def render_semver(package_name: str, version: str) -> Iterator[Tuple[str, str]]:
             # 未知类型权重设为400（优先级低于alpha）
             pre_type_weight = type_weights.get(pre_type, 400)
 
-            # 计算序号值（支持多段和多位数）
-            num_str = ''.join(map(str, pre_nums))
-            # 转换为整数并返回
-            num_value = int(num_str)
-            return pre_type_weight, num_value
+            # 每种预发布类型仅预留 100 个整数槽位（0~99）；多段序号拼接会
+            # 颠倒顺序（alpha.1.11 -> 111 > alpha.2.0 -> 20），必须显式拒绝
+            if len(pre_nums) != 1 or pre_nums[0] >= 100:
+                raise ValueError(f"unrepresentable prerelease sequence: {pre_release}")
+            return pre_type_weight, pre_nums[0]
 
         for pre_type in type_weights:
             if pre_release.startswith(pre_type):
                 pre_type_weight = type_weights[pre_type]
                 num_value = int(pre_release[len(pre_type):])
+                if num_value >= 100:
+                    raise ValueError(f"unrepresentable prerelease sequence: {pre_release}")
                 return pre_type_weight, num_value
 
         return None, None
