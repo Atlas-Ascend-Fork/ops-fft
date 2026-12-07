@@ -41,6 +41,25 @@ chmod +x "$fake_bin/gcc-ubuntu" "$fake_bin/gcc-rhel" "$fake_bin/gcc-short"
 [[ "$(parse_gcc_version "$fake_bin/gcc-short")" == "12.2.0" ]]
 [[ "$(parse_gcc_version "$tmp_dir/definitely-missing-compiler")" == "0.0.0" ]]
 
+# A newer Python should warn and continue without attempting a package install.
+for version in 3.13.0 3.14.0 3.15.0; do
+    if ! (
+        python3() { printf 'Python %s\n' "$version"; }
+        run_command() { echo "unexpected package installation"; return 1; }
+        OS=debian
+        PKG_MANAGER=apt
+        install_python
+    ) > "$tmp_dir/python-$version.log" 2>&1; then
+        echo "install_python failed for Python $version"
+        cat "$tmp_dir/python-$version.log"
+        exit 1
+    fi
+    if grep -q 'unexpected package installation' "$tmp_dir/python-$version.log"; then
+        echo "install_python attempted package installation for Python $version"
+        exit 1
+    fi
+done
+
 echo "install_deps.sh run_command and parse_gcc_version tests passed"
 
 # issue: install_pigz asks [Y/n] when pigz is missing or too old; with a closed stdin (CI,
