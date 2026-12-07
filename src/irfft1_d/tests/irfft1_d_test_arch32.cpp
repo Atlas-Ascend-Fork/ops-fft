@@ -88,6 +88,7 @@ namespace Irfft1DApiIntegrationTest {
         };
         OpsFftTest::RunBatchTests(stream, stats, "irfft1_d", cases, run_c2r_case);
         run_entry_reject_regression_test(stats);
+        run_c2r_vertical_layout_reject_test(stream, stats);
         run_twlen_zero_direct_exec_test(stream, stats);
     }
 }

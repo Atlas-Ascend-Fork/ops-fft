@@ -19,6 +19,38 @@ struct C2RTestCase {
     uint32_t batch;
 };
 
+inline void run_c2r_vertical_layout_reject_test(aclrtStream stream, OpsFftTest::TestStats& stats) {
+    TEST_CASE_BEGIN("vertical_layout_reject_c2r");
+    constexpr uint32_t n = 256;
+    constexpr uint32_t batch = 2;
+    aclfftHandle plan = nullptr;
+    bool all_ok = aclfftPlan1d(&plan, n, ACLFFT_C2R, batch, ACLFFT_VERTICAL) == ACLFFT_SUCCESS;
+    if (all_ok && plan != nullptr) {
+        all_ok = aclfftSetStream(plan, stream) == ACLFFT_SUCCESS;
+        if (all_ok) {
+            std::vector<aclfftComplex> input((n / 2 + 1) * batch, {1.0f, 0.0f});
+            std::vector<float> output(n * batch, 7.0f);
+            aclfftResult result = aclfftExecC2R(plan, input.data(), output.data());
+            all_ok = result == ACLFFT_NOT_IMPLEMENTED;
+            for (float value : output) {
+                all_ok = all_ok && value == 7.0f;
+            }
+        }
+    } else {
+        all_ok = false;
+    }
+    if (plan != nullptr) {
+        all_ok = aclfftDestroy(plan) == ACLFFT_SUCCESS && all_ok;
+    }
+    if (all_ok) {
+        TEST_CASE_PASS_DETAIL(stats, "vertical_layout_reject_c2r",
+                              "C2R VERTICAL batch>1 returns NOT_IMPLEMENTED without modifying output");
+    } else {
+        TEST_CASE_FAIL_DETAIL(stats, "vertical_layout_reject_c2r",
+                              "C2R VERTICAL batch>1 was not rejected before writing output");
+    }
+}
+
 inline bool run_c2r_case(aclrtStream stream, const C2RTestCase& tc) {
     std::string data_dir = OpsFftTest::GetDataRoot("irfft1_d");
     std::string input_file = data_dir + "/" + tc.name + "_input.bin";

@@ -17,6 +17,10 @@ aclfftResult aclfftExecC2R_1D(aclfftHandle plan, aclfftComplex* idata, aclfftRea
     aclfftHandle_t* impl = plan;
     ACLFFT_EXEC_1D_ENTRY_CHECKS(impl, idata, odata, "C2R arch32");
     ACLFFT_EXEC_EXPECT_TYPE(impl, aclfftType::ACLFFT_C2R, "C2R arch32");
+    if (impl->stride[0] > 1) {
+        std::cerr << "[ops-fft] C2R arch32: VERTICAL layout is not supported" << std::endl;
+        return ACLFFT_NOT_IMPLEMENTED;
+    }
 
     const int64_t n = static_cast<int64_t>(impl->lengths[0]);
     const uint32_t batch = impl->batch;

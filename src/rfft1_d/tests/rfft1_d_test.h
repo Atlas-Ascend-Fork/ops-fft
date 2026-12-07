@@ -26,6 +26,42 @@ struct R2CTestCase {
     int direct_entry = 0;
 };
 
+inline void run_r2c_vertical_layout_reject_test(aclrtStream stream, OpsFftTest::TestStats& stats) {
+    TEST_CASE_BEGIN("vertical_layout_reject_r2c");
+    constexpr uint32_t n = 256;
+    constexpr uint32_t batch = 2;
+    aclfftHandle plan = nullptr;
+    bool all_ok = aclfftPlan1d(&plan, n, ACLFFT_R2C, batch, ACLFFT_VERTICAL) == ACLFFT_SUCCESS;
+    if (all_ok && plan != nullptr) {
+        all_ok = aclfftSetStream(plan, stream) == ACLFFT_SUCCESS;
+        if (all_ok) {
+            std::vector<float> input(n * batch, 1.0f);
+            std::vector<aclfftComplex> output((n / 2 + 1) * batch);
+            for (auto& value : output) {
+                value.x = 7.0f;
+                value.y = 9.0f;
+            }
+            aclfftResult result = aclfftExecR2C(plan, input.data(), output.data());
+            all_ok = result == ACLFFT_NOT_IMPLEMENTED;
+            for (const auto& value : output) {
+                all_ok = all_ok && value.x == 7.0f && value.y == 9.0f;
+            }
+        }
+    } else {
+        all_ok = false;
+    }
+    if (plan != nullptr) {
+        all_ok = aclfftDestroy(plan) == ACLFFT_SUCCESS && all_ok;
+    }
+    if (all_ok) {
+        TEST_CASE_PASS_DETAIL(stats, "vertical_layout_reject_r2c",
+                              "R2C VERTICAL batch>1 returns NOT_IMPLEMENTED without modifying output");
+    } else {
+        TEST_CASE_FAIL_DETAIL(stats, "vertical_layout_reject_r2c",
+                              "R2C VERTICAL batch>1 was not rejected before writing output");
+    }
+}
+
 inline bool run_r2c_case(aclrtStream stream, const R2CTestCase& tc) {
     std::string data_dir = OpsFftTest::GetDataRoot("rfft1_d");
     std::string input_file = data_dir + "/" + tc.name + "_input.bin";

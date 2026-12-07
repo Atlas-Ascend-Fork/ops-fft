@@ -18,6 +18,7 @@ namespace Irfft1DApiIntegrationTest {
             {"c2r_n5040", 5040, 1},
         };
         OpsFftTest::RunBatchTests(stream, stats, "irfft1_d", cases, run_c2r_case);
+        run_c2r_vertical_layout_reject_test(stream, stats);
     }
 }
 

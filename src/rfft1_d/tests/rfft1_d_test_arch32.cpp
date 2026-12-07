@@ -221,6 +221,7 @@ namespace Rfft1DApiIntegrationTest {
         }
         OpsFftTest::RunBatchTests(stream, stats, "rfft1_d", cases, run_r2c_case);
         run_entry_reject_regression_test(stats);
+        run_r2c_vertical_layout_reject_test(stream, stats);
         run_twlen_zero_direct_exec_test(stream, stats);
         run_nyquist_imag_zero_test(stream, stats);
     }

@@ -17,6 +17,10 @@ aclfftResult aclfftExecR2C_1D(aclfftHandle plan, aclfftReal* idata, aclfftComple
     aclfftHandle_t* impl = plan;
     ACLFFT_EXEC_1D_ENTRY_CHECKS(impl, idata, odata, "R2C arch35");
     ACLFFT_EXEC_EXPECT_TYPE(impl, aclfftType::ACLFFT_R2C, "R2C arch35");
+    if (impl->stride[0] > 1) {
+        std::cerr << "[ops-fft] R2C arch35: VERTICAL layout is not supported" << std::endl;
+        return ACLFFT_NOT_IMPLEMENTED;
+    }
 
     const uint32_t n = impl->lengths[0];
     const uint32_t batch = impl->batch;
