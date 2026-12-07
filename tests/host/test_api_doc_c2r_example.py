@@ -20,8 +20,12 @@ C2R_FFT_MIN_NX_950 = 1024
 def c2r_example_nfft(text):
     """Return the Nfft declared in the C2R_1D example block of the API page."""
     start = text.index("### C2R_1D")
-    opening = text.index("```Cpp", start)
-    end = text.index("```", opening + len("```Cpp"))
+    # The example fence drifted from ```Cpp to ```cpp (commit d2f31d9 normalized
+    # doc fences); match either casing so the check follows the doc content.
+    fence = re.search(r"```[Cc]pp", text[start:])
+    assert fence, "C2R_1D section has no C++ example block"
+    opening = start + fence.start()
+    end = text.index("```", opening + len(fence.group(0)))
     block = text[start:end]
     match = re.search(r"int\s+batch\s*=\s*\d+\s*,\s*Nfft\s*=\s*(\d+)", block)
     assert match, "C2R_1D example does not declare Nfft"

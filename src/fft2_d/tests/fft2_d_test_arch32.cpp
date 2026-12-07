@@ -159,9 +159,13 @@ namespace Fft2DApiIntegrationTest {
         // 4) batches 超 INT32_MAX 拒绝（issue #324，对齐 irfft1_d_dft #163 口径）：
         //    校验链先于任何 malloc，dummy 指针不会被解引用，直传安全
         if (aclfftFft2DDd(&dummy, &dummy, 64, 64, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        // 5) fftX/fftY==0 拒绝（issue #422 落地的零维显式门禁，#639 补回归覆盖，
+        //    对齐 fft1_d entry_reject 口径）：校验链先于任何 malloc，直传安全
+        if (aclfftFft2DDd(&dummy, &dummy, 0, 64, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftFft2DDd(&dummy, &dummy, 64, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (all_ok) {
             TEST_CASE_PASS_DETAIL(stats, "fft2dd_entry_reject",
-                                   "aclfftFft2DDd rejects null/isForward=2/batches=0/batches>INT32_MAX with ACL_ERROR_INVALID_PARAM");
+                                   "aclfftFft2DDd rejects null/isForward=2/batches=0/batches>INT32_MAX/fftX=0/fftY=0 with ACL_ERROR_INVALID_PARAM");
         } else {
             TEST_CASE_FAIL_DETAIL(stats, "fft2dd_entry_reject",
                                    "some aclfftFft2DDd reject path missing or wrong error code (see build log)");
