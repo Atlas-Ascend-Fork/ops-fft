@@ -28,10 +28,13 @@ def gen_version_info_content(version: str, deps: Iterable[str]) -> Iterator[str]
     for dep_pkg in deps_iter:
         dep_info = next(deps_iter)
         yield f'required_package_{dep_pkg}_version="{dep_info}"'
-    if os.environ.get("tagInfo"):
-        tag_info = os.environ.get("tagInfo")
-        timestamp = "_".join(tag_info.split("_")[-3:-1])
-    else:
+    tag_info = os.environ.get("tagInfo")
+    timestamp = ""
+    if tag_info:
+        tag_parts = tag_info.split("_")
+        if len(tag_parts) >= 3:
+            timestamp = "_".join(tag_parts[-3:-1])
+    if not timestamp:
         timestamp = datetime.now(timezone(timedelta(hours=8))).strftime(
             "%Y%m%d_%H%M%S%f"
         )[:-3]
