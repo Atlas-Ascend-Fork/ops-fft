@@ -54,7 +54,8 @@ check_version_install() {
 install_latest_manager() {
     local var_path="$1"
     shift 1
-    sh latest_manager/install.sh --install-path="$var_path" "$@"
+    # issue #635：改用绝对路径，不再依赖调用方 cwd 恰为包解包目录
+    sh "$(pwd -P)/latest_manager/install.sh" --install-path="$var_path" "$@"
 }
 
 # 卸载latest管理器
