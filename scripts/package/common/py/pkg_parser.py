@@ -1036,8 +1036,8 @@ def load_block_element(package_attr: PackageAttr,
                     for name in BLOCK_ELEMENT_PASS_THROUGH_ARGS
                 }
             )
-        except Exception:
-            raise BlockConfigError(f"dependent block configuration {block_xml} parse failed!")
+        except Exception as ex:
+            raise BlockConfigError(f"dependent block configuration {block_xml} parse failed!") from ex
 
     return with_filepath(get_block_filepath(block_element))
 
