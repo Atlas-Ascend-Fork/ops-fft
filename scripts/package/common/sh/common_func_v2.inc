@@ -1360,7 +1360,7 @@ EOF
         exit 1
     fi
 
-    while read line; do
+    while read line || [ -n "$line" ]; do
         array=${line}
         __length_list "${array}" "len_array"
         if [ ${len_array} -eq 0 ]; then
@@ -1470,7 +1470,7 @@ foreach_stashmod() {
         exit 1
     fi
 
-    while read line; do
+    while read line || [ -n "$line" ]; do
         array=${line}
         __length_list "${array}" "len_array"
         if [ ${len_array} -eq 0 ]; then
