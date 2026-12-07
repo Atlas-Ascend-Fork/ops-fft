@@ -14,7 +14,26 @@ function strip(input) {
     return input
 }
 
-function check_compatible_le(version_arr, len_version_arr, require_arr, len_require_arr,  i) {
+function cmp_version_seg(a, b) {
+    if (a ~ /^[0-9]+$/ && b ~ /^[0-9]+$/) {
+        if ((a + 0) < (b + 0)) {
+            return -1
+        }
+        if ((a + 0) > (b + 0)) {
+            return 1
+        }
+        return 0
+    }
+    if (a < b) {
+        return -1
+    }
+    if (a > b) {
+        return 1
+    }
+    return 0
+}
+
+function check_compatible_le(version_arr, len_version_arr, require_arr, len_require_arr,  i, cmp) {
     for (i = 1; i <= len_require_arr; i++) {
         if (require_arr[i] == "") {
             continue
@@ -23,10 +42,11 @@ function check_compatible_le(version_arr, len_version_arr, require_arr, len_requ
         if (i > len_version_arr) {
             return 1
         }
-        if (version_arr[i] < require_arr[i]) {
+        cmp = cmp_version_seg(version_arr[i], require_arr[i])
+        if (cmp < 0) {
             return 1
         }
-        if (version_arr[i] > require_arr[i]) {
+        if (cmp > 0) {
             return 0
         }
     }
@@ -37,7 +57,7 @@ function check_compatible_le(version_arr, len_version_arr, require_arr, len_requ
     return 1
 }
 
-function check_compatible_lt(version_arr, len_version_arr, require_arr, len_require_arr,  i) {
+function check_compatible_lt(version_arr, len_version_arr, require_arr, len_require_arr,  i, cmp) {
     for (i = 1; i <= len_require_arr; i++) {
         if (require_arr[i] == "") {
             continue
@@ -46,10 +66,11 @@ function check_compatible_lt(version_arr, len_version_arr, require_arr, len_requ
         if (i > len_version_arr) {
             return 1
         }
-        if (version_arr[i] < require_arr[i]) {
+        cmp = cmp_version_seg(version_arr[i], require_arr[i])
+        if (cmp < 0) {
             return 1
         }
-        if (version_arr[i] > require_arr[i]) {
+        if (cmp > 0) {
             return 0
         }
     }
@@ -60,7 +81,7 @@ function check_compatible_lt(version_arr, len_version_arr, require_arr, len_requ
     return 0
 }
 
-function check_compatible_ge(version_arr, len_version_arr, require_arr, len_require_arr,  i) {
+function check_compatible_ge(version_arr, len_version_arr, require_arr, len_require_arr,  i, cmp) {
     for (i = 1; i <= len_require_arr; i++) {
         if (require_arr[i] == "") {
             continue
@@ -69,10 +90,11 @@ function check_compatible_ge(version_arr, len_version_arr, require_arr, len_requ
         if (i > len_version_arr) {
             return 0
         }
-        if (version_arr[i] < require_arr[i]) {
+        cmp = cmp_version_seg(version_arr[i], require_arr[i])
+        if (cmp < 0) {
             return 0
         }
-        if (version_arr[i] > require_arr[i]) {
+        if (cmp > 0) {
             return 1
         }
     }
@@ -83,7 +105,7 @@ function check_compatible_ge(version_arr, len_version_arr, require_arr, len_requ
     return 1
 }
 
-function check_compatible_gt(version_arr, len_version_arr, require_arr, len_require_arr,  i) {
+function check_compatible_gt(version_arr, len_version_arr, require_arr, len_require_arr,  i, cmp) {
     for (i = 1; i <= len_require_arr; i++) {
         if (require_arr[i] == "") {
             continue
@@ -92,10 +114,11 @@ function check_compatible_gt(version_arr, len_version_arr, require_arr, len_requ
         if (i > len_version_arr) {
             return 0
         }
-        if (version_arr[i] < require_arr[i]) {
+        cmp = cmp_version_seg(version_arr[i], require_arr[i])
+        if (cmp < 0) {
             return 0
         }
-        if (version_arr[i] > require_arr[i]) {
+        if (cmp > 0) {
             return 1
         }
     }
@@ -106,7 +129,7 @@ function check_compatible_gt(version_arr, len_version_arr, require_arr, len_requ
     return 0
 }
 
-function check_compatible_eq(version_arr, len_version_arr, require_arr, len_require_arr,  i) {
+function check_compatible_eq(version_arr, len_version_arr, require_arr, len_require_arr,  i, cmp) {
     for (i = 1; i <= len_require_arr; i++) {
         if (require_arr[i] == "") {
             continue
@@ -115,7 +138,8 @@ function check_compatible_eq(version_arr, len_version_arr, require_arr, len_requ
         if (i > len_version_arr) {
             return 0
         }
-        if (version_arr[i] != require_arr[i]) {
+        cmp = cmp_version_seg(version_arr[i], require_arr[i])
+        if (cmp != 0) {
             return 0
         }
     }
