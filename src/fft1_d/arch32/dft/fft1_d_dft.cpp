@@ -16,14 +16,27 @@
 #include <exception>
 #include <iostream>
 #include <limits>
+#include <map>
+#include <memory>
+#include <mutex>
 #include <new>
+#include <vector>
 
 #include "../../fft1_d.h"
 #include "fft_common_core.h"
 #include "fft1_d_dft_tilingdata.h"
 #include "fft1_d_dft_kernel.h"
 
-static std::vector<float> InitRotationMatrix(int64_t nDoing)
+// 宿主旋转矩阵仅依赖 n（与 isForward/batches 无关），构建开销 O((2n)^2)：
+// n=1024 时约 16.7MB float 且逐元素含三角函数与取模，训练/推理固定 shape
+// 批循环下每次 exec 调用全部重复构建（issue #616）。按 n 缓存命中后仅首次
+// 构建；条目以 shared_ptr 存活，替换/清空时在途持有者（aclrtMemcpy 期间不
+// 持缓存锁）仍安全读取
+constexpr size_t DFT_HOST_MATRIX_CACHE_MAX_ENTRIES = 8;
+static std::mutex g_dftHostMatrixCacheMutex;
+static std::map<uint32_t, std::shared_ptr<const std::vector<float>>> g_dftHostMatrixCache;
+
+static std::vector<float> BuildRotationMatrix(uint32_t nDoing)
 {
     int64_t fftN = static_cast<int64_t>(nDoing);
     int64_t inSize = 2 * fftN;
@@ -44,6 +57,28 @@ static std::vector<float> InitRotationMatrix(int64_t nDoing)
         }
     }
     return rotationMatrixHost;
+}
+
+static std::shared_ptr<const std::vector<float>> GetOrBuildRotationMatrix(uint32_t n)
+{
+    {
+        std::lock_guard<std::mutex> lock(g_dftHostMatrixCacheMutex);
+        auto it = g_dftHostMatrixCache.find(n);
+        if (it != g_dftHostMatrixCache.end()) {
+            return it->second;
+        }
+    }
+    // 锁外构建（O((2n)^2) 数秒级最坏开销不阻塞并发调用），构建完成后再加锁登记
+    std::shared_ptr<const std::vector<float>> matrix =
+        std::make_shared<const std::vector<float>>(BuildRotationMatrix(n));
+    std::lock_guard<std::mutex> lock(g_dftHostMatrixCacheMutex);
+    // 条目数上界兜底：超限时清空重建；在途持有者经 shared_ptr 安全存活，
+    // 交替多 shape 场景退化为逐次重建（与缓存前行为一致）
+    if (g_dftHostMatrixCache.size() >= DFT_HOST_MATRIX_CACHE_MAX_ENTRIES) {
+        g_dftHostMatrixCache.clear();
+    }
+    g_dftHostMatrixCache[n] = matrix;
+    return matrix;
 }
 
 static aclError SetTilingData(
@@ -154,10 +189,10 @@ static aclError AclfftFft1DDftInner(
     {
         coreNum = 1;
     }
-    auto matrix = InitRotationMatrix(n);
+    auto matrix = GetOrBuildRotationMatrix(n);
     uint32_t sysWorkspaceSize = ascendcPlatform->GetLibApiWorkSpaceSize();
 
-    return RunFft1DDftDevice(x, y, stream, coreNum, n, batches, isForward, matrix, sysWorkspaceSize);
+    return RunFft1DDftDevice(x, y, stream, coreNum, n, batches, isForward, *matrix, sysWorkspaceSize);
 }
 
 // 设备阶段：分配、H2D 拷贝、tiling 下发、内核启动、同步与 D2H 拷回；
@@ -180,6 +215,9 @@ static aclError RunFft1DDftDevice(float* x, float* y, void* stream, uint32_t cor
     // Allocate device memory for inputs and output
     // 守卫与 malloc 交错（issue #120）：任一分配失败时前序已分配内存自动释放
     // 智能指针指定删除器，在unique_ptr析构时自动调用指定的函数释放资源
+    // 设备侧旋转矩阵维持每次调用现分配与上传（issue #616，检视意见采纳）：
+    // context 生命周期无可靠校验入口，aclrtDestroyContext/aclrtResetDevice 后
+    // 地址复用会使命中常驻缓存返回已释放设备指针，故仅保留宿主侧按 n 缓存
     CHECK_ACL(aclrtMalloc(&dev_a, inputSize, ACL_MEM_MALLOC_HUGE_FIRST));
     std::unique_ptr<void, AclrtFreeDeleter> d_a_guard(dev_a);
     CHECK_ACL(aclrtMalloc(&dev_b, matrixSize, ACL_MEM_MALLOC_HUGE_FIRST));
