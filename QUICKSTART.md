@@ -73,7 +73,7 @@ ops-fft算子包版本号（`9.0.0`）与CANN Toolkit版本号相互独立，包
 ### 拉取ops-fft仓库代码
 
 ```bash
-git clone https://gitcode.com/cann/ops-fft.git
+git clone https://atomgit.com/cann/ops-fft.git
 cd ops-fft
 ```
 
