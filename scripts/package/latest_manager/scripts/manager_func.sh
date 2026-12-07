@@ -630,14 +630,15 @@ compat_del_package_softlink_in_latest() {
     check_ret_error "$?" "Set ${package} upgrade version ${version} ${version_dir} in create package softlink to latest failed!"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
 
-    install_options="--remove-latest-softlink"
-    install_options="${install_options} --install-path=\"${install_path}\" --package=\"${package}\" --version-dir=\"${version_dir}\""
-    install_options="${install_options} --latest-dir=\"${latest_dir}\" --username=\"${username}\""
+    set -- --remove-latest-softlink \
+        --install-path "${install_path}" --package "${package}" \
+        --version-dir "${version_dir}" --latest-dir "${latest_dir}" \
+        --username "${username}"
     if [ "${docker_root}" != "" ]; then
-        install_options="${install_options} --docker-root=\"${docker_root}\""
+        set -- "$@" --docker-root "${docker_root}"
     fi
 
-    eval sh "${installer_path}" "${install_options}"
+    sh "${installer_path}" "$@"
     check_ret_error "$?" "Remove ${version_dir} ${package} softlink in latest failed!"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
 
