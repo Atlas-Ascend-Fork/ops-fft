@@ -514,17 +514,18 @@ compat_create_package_softlink_to_latest() {
     check_file_exists "${installer_path}" "${installer_path} doesn't exist in create package softlink to latest!"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
 
-    install_options="--create-latest-softlink"
-    install_options="${install_options} --install-path=\"${install_path}\" --package=\"${package}\" --version=\"${version}\" --version-dir=\"${version_dir}\""
-    install_options="${install_options} --latest-dir=\"${latest_dir}\" --username=\"${username}\" --usergroup=\"${usergroup}\""
+    set -- --create-latest-softlink \
+        --install-path "${install_path}" --package "${package}" \
+        --version "${version}" --version-dir "${version_dir}" \
+        --latest-dir "${latest_dir}" --username "${username}" --usergroup "${usergroup}"
     if [ "${install_for_all}" = "y" ]; then
-        install_options="${install_options} --install_for_all"
+        set -- "$@" --install_for_all
     fi
     if [ "${docker_root}" != "" ]; then
-        install_options="${install_options} --docker-root=\"${docker_root}\""
+        set -- "$@" --docker-root "${docker_root}"
     fi
 
-    eval sh "${installer_path}" "${install_options}"
+    sh "${installer_path}" "$@"
     check_ret_error "$?" "Create ${version_dir} ${package} softlink to latest failed!"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
 
