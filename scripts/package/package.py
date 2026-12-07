@@ -580,6 +580,10 @@ def main(pkg_name='', xml_file='', main_args=None):
     参数: pkg_name, os_arch, type
     返回值: SUCCESS/FAIL
     """
+    if getattr(main_args, 'pkg_version', ''):
+        CommLog.cilog_error('--pkg_version is not supported; update version.info instead')
+        return FAIL
+
     delivery_dir = os.path.join(TOP_DIR, DELIVERY_PATH)
     if not os.path.exists(delivery_dir):
         return FAIL
