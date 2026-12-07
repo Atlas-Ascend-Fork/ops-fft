@@ -191,16 +191,15 @@ def main():
     recv = Receiver([], [])
     check_build_deps(recv, args.ascend_install_path, args.deps)
 
-    if recv.warn_msgs:
-        for warn_msg in recv.warn_msgs:
-            logging.warning(warn_msg)
-        # 版本不满足构建依赖时返回失败，使 CMake 的错误分支生效，
-        # 避免把低于最低版本的依赖误判为可用（issue #157）
-        return False
+    for warn_msg in recv.warn_msgs:
+        logging.warning(warn_msg)
+    for err_msg in recv.err_msgs:
+        logging.error(err_msg)
 
-    if recv.err_msgs:
-        for err_msg in recv.err_msgs:
-            logging.error(err_msg)
+    # 版本不满足构建依赖时返回失败，使 CMake 的错误分支生效，
+    # 避免把低于最低版本的依赖误判为可用（issue #157）
+    # 同时存在 warn/err 时两类诊断都要输出，不能由 warn 提前返回吞掉 err（issue #540）
+    if recv.warn_msgs or recv.err_msgs:
         return False
 
     return True
