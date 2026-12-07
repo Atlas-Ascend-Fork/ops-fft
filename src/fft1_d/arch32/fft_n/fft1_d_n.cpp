@@ -13,7 +13,9 @@
  * \brief
  */
 
+#include <exception>
 #include <limits>
+#include <new>
 
 #include "../../fft1_d.h"
 #include "fft_common_core.h"
@@ -213,8 +215,8 @@ static std::vector<int32_t> InitIndexTable(uint32_t fftN, const std::vector<uint
 }
 
 constexpr int32_t SCRATCH_SIZES = sizeof(float) * 128 * 512 * 20;
-extern "C" aclError aclfftFft1DN(
-    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+static aclError ValidateFft1DNParams(
+    const float* x, const float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward)
 {
     // 防护: 本函数经 ACLFFT_API 导出可被外部直接调用，需校验输入输出指针（issue #76）
     if (x == nullptr || y == nullptr) {
@@ -234,17 +236,6 @@ extern "C" aclError aclfftFft1DN(
         std::cerr << "[ops-fft] aclfftFft1DN: isForward=" << isForward
                   << " invalid (expected 0 or 1)" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
-    }
-    auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
-    // 平台管理器实例判空（issue #496，同 #468-#472 口径）：实例为空返回内部错误码
-    // 而非解引用崩溃；coreNum == 0 的既有兜底保持不变
-    if (ascendcPlatform == nullptr) {
-        std::cerr << "[ops-fft] aclfftFft1DN: platform manager init failed" << std::endl;
-        return ACL_ERROR_INTERNAL_ERROR;
-    }
-    uint32_t coreNum = ascendcPlatform->GetCoreNumAic();
-    if (coreNum == 0) {
-        coreNum = 1;
     }
     // InitRadix 对任意 n 都会生成分解表（radixVec 恒非空），原 empty() 检查为不可达死代码；
     // 非 2 的幂的 n 会得到乘积不等于 n 的错误分解并被静默计算（issue #94），
@@ -275,37 +266,21 @@ extern "C" aclError aclfftFft1DN(
         return ACL_ERROR_INVALID_PARAM;
     }
     // n 上界校验（issue #161，对齐 #130 arch35 aclfftFft1DC2C 口径与 FFT_1D.md
-    // 文档 32768<=n<=2^27 约束）：T 矩阵为 O(n) 宿主分配，n 超界时轻则
-    // bad_alloc 穿透 extern "C" 边界致 std::terminate，重则 size 回绕为 0
-    // 触发 aclrtMalloc(0) + 0 字节拷贝，内核消费未初始化矩阵仍返回成功
+    // 文档 32768<=n<=2^27 约束）：上界控制 O(n) 宿主 T 矩阵内存水位，异常穿透防护由入口 try/catch 兜底
     if (n > (1u << 27)) {
         std::cerr << "[ops-fft] aclfftFft1DN: n=" << n << " out of supported range (0, 2^27]" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
-    std::vector<uint32_t> radixVec;
-    InitRadix(n, radixVec);
-    int32_t repeatBatchSize = 0;
-    ComputeRepeatBatchSize(n, batches, repeatBatchSize);
-    // 分块跨度上界校验（issue #513，对齐 R2C 同族 rfft1_d_r2c_host_common.h:352 的
-    // int32 偏移上界口径）：内核 SeparateRIzZLayout 的 batch 维 GM 偏移
-    // （batch_idx * 2 * inputN，fft1_d_n_kernel.h）以 int32 计算，n > 5242880 时
-    // ComputeRepeatBatchSize 回退整批下发（repeatBatchSize=batch、nRepeats=1），跨度
-    // 即 batch*2*n，超 2^31 时末段 batch 偏移回绕为负，DataCopy 越界读写且返回成功；
-    // 触发形态 n∈[2^23, 2^27] 且 batch > 2^30/n（如 n=2^23、batch≥129）。分块路径
-    // （n ≤ 5242880）单块跨度按 L2 预算恒 ≤ 10M float 不受限，故以实际分块跨度
-    // repeatBatchSize*2*n 判定，避免误拒大 batch 小 n 的合法分块场景
-    if (static_cast<uint64_t>(repeatBatchSize) * 2ULL * static_cast<uint64_t>(n) > (1ULL << 31)) {
-        std::cerr << "[ops-fft] aclfftFft1DN: batch*2*n="
-                  << static_cast<uint64_t>(repeatBatchSize) * 2ULL * static_cast<uint64_t>(n)
-                  << " out of supported range (int32 GM-offset limit)" << std::endl;
-        return ACL_ERROR_INVALID_PARAM;
-    }
-    const size_t inputSize = static_cast<size_t>(n) * batches * sizeof(float) * 2;
-    const size_t outputSize = inputSize;
-    std::vector<float> wMatrixHost;
+    return ACL_SUCCESS;
+}
+
+static void BuildFft1DNHostTables(
+    uint32_t n, int isForward, const std::vector<uint32_t>& radixVec, std::vector<float>& wMatrixHost,
+    std::vector<float>& tMatrixHost, std::vector<int32_t>& indexHost)
+{
     for (size_t i = 0; i < radixVec.size(); i++) {
         uint32_t radix = radixVec[i];
-        size_t stageSize = 4ULL * static_cast<size_t>(radix) * static_cast<size_t>(radix); // size
+        size_t stageSize = 4ULL * static_cast<size_t>(radix) * static_cast<size_t>(radix);
         size_t wBias = wMatrixHost.size();
         wMatrixHost.resize(wBias + stageSize);
         bool isLastIter = (i == radixVec.size() - 1);
@@ -314,17 +289,25 @@ extern "C" aclError aclfftFft1DN(
             wMatrixHost[wBias + j] = stageMatrix[j];
         }
     }
-    const size_t wMatrixSize = wMatrixHost.size() * sizeof(float);
-    std::vector<float> tMatrixHost;
     // T matrix only for iterations 0 to size-1 (exclude last iteration)
     for (size_t i = 0; i < radixVec.size() - 1; i++) {
         std::vector<float> stageT = InitTMatrix(radixVec, static_cast<uint32_t>(i));
         tMatrixHost.insert(tMatrixHost.end(), stageT.begin(), stageT.end());
     }
+    indexHost = InitIndexTable(n, radixVec);
+}
+
+static aclError RunFft1DNDevice(
+    const float* x, float* y, void* stream, uint32_t coreNum, uint32_t n, uint32_t batches,
+    const Fft1DNTilingData& tilingData, const std::vector<float>& wMatrixHost, const std::vector<float>& tMatrixHost,
+    const std::vector<int32_t>& indexHost)
+{
+    const size_t inputSize = static_cast<size_t>(n) * batches * sizeof(float) * 2;
+    const size_t outputSize = inputSize;
+    const size_t wMatrixSize = wMatrixHost.size() * sizeof(float);
     const size_t tMatrixSize = tMatrixHost.size() * sizeof(float);
-    std::vector<int32_t> indexHost = InitIndexTable(n, radixVec);
     const size_t indexSize = indexHost.size() * sizeof(int32_t);
-    size_t totalWorkspaceSize = static_cast<size_t>(SCRATCH_SIZES) * static_cast<size_t>(coreNum);
+    const size_t totalWorkspaceSize = static_cast<size_t>(SCRATCH_SIZES) * static_cast<size_t>(coreNum);
 
     void* dev_input = nullptr;
     void* dev_output = nullptr;
@@ -351,12 +334,6 @@ extern "C" aclError aclfftFft1DN(
     CHECK_ACL(aclrtMemcpy(dev_wMatrix, wMatrixSize, wMatrixHost.data(), wMatrixSize, ACL_MEMCPY_HOST_TO_DEVICE));
     CHECK_ACL(aclrtMemcpy(dev_tMatrix, tMatrixSize, tMatrixHost.data(), tMatrixSize, ACL_MEMCPY_HOST_TO_DEVICE));
     CHECK_ACL(aclrtMemcpy(dev_index, indexSize, indexHost.data(), indexSize, ACL_MEMCPY_HOST_TO_DEVICE));
-
-    // 值初始化：radixVec/aicInputAddr/aivOutputAddr/lessTCopy/syncTilingNum 五个
-    // 定长数组仅填 [0, iterCount) 前缀，整结构 memcpy 下发设备前必须清零，避免
-    // 携带栈上未初始化内存下发设备（issue #338，对齐 #117/#289 已整改口径）
-    Fft1DNTilingData tilingData{};
-    SetFft1DNTilingData(tilingData, n, batches, repeatBatchSize, radixVec, isForward, coreNum);
     CHECK_ACL(aclrtMemcpy(
         dev_tiling, sizeof(Fft1DNTilingData), &tilingData, sizeof(Fft1DNTilingData), ACL_MEMCPY_HOST_TO_DEVICE));
     uint8_t* sync = nullptr;
@@ -368,4 +345,64 @@ extern "C" aclError aclfftFft1DN(
     CHECK_ACL(aclrtSynchronizeStream(stream));
     CHECK_ACL(aclrtMemcpy(y, outputSize, dev_output, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
     return ACL_SUCCESS;
+}
+
+static aclError AclfftFft1DNInner(
+    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+{
+    CHECK_ACL(ValidateFft1DNParams(x, y, n, norm, batches, isForward));
+    auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    // 平台管理器实例判空（issue #496，同 #468-#472 口径）：实例为空返回内部错误码
+    // 而非解引用崩溃；coreNum == 0 的既有兜底保持不变
+    if (ascendcPlatform == nullptr) {
+        std::cerr << "[ops-fft] aclfftFft1DN: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
+    uint32_t coreNum = ascendcPlatform->GetCoreNumAic();
+    if (coreNum == 0) {
+        coreNum = 1;
+    }
+    std::vector<uint32_t> radixVec;
+    InitRadix(n, radixVec);
+    int32_t repeatBatchSize = 0;
+    ComputeRepeatBatchSize(n, batches, repeatBatchSize);
+    // 分块跨度上界校验（issue #513，对齐 R2C 同族 rfft1_d_r2c_host_common.h:352 的
+    // int32 偏移上界口径）：内核 SeparateRIzZLayout 的 batch 维 GM 偏移
+    // （batch_idx * 2 * inputN，fft1_d_n_kernel.h）以 int32 计算，n > 5242880 时
+    // ComputeRepeatBatchSize 回退整批下发（repeatBatchSize=batch、nRepeats=1），跨度
+    // 即 batch*2*n，超 2^31 时末段 batch 偏移回绕为负，DataCopy 越界读写且返回成功；
+    // 触发形态 n∈[2^23, 2^27] 且 batch > 2^30/n（如 n=2^23、batch≥129）。分块路径
+    // （n ≤ 5242880）单块跨度按 L2 预算恒 ≤ 10M float 不受限，故以实际分块跨度
+    // repeatBatchSize*2*n 判定，避免误拒大 batch 小 n 的合法分块场景
+    if (static_cast<uint64_t>(repeatBatchSize) * 2ULL * static_cast<uint64_t>(n) > (1ULL << 31)) {
+        std::cerr << "[ops-fft] aclfftFft1DN: batch*2*n="
+                  << static_cast<uint64_t>(repeatBatchSize) * 2ULL * static_cast<uint64_t>(n)
+                  << " out of supported range (int32 GM-offset limit)" << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    std::vector<float> wMatrixHost;
+    std::vector<float> tMatrixHost;
+    std::vector<int32_t> indexHost;
+    BuildFft1DNHostTables(n, isForward, radixVec, wMatrixHost, tMatrixHost, indexHost);
+
+    // 值初始化：radixVec/aicInputAddr/aivOutputAddr/lessTCopy/syncTilingNum 五个
+    // 定长数组仅填 [0, iterCount) 前缀，整结构 memcpy 下发设备前必须清零，避免
+    // 携带栈上未初始化内存下发设备（issue #338，对齐 #117/#289 已整改口径）
+    Fft1DNTilingData tilingData{};
+    SetFft1DNTilingData(tilingData, n, batches, repeatBatchSize, radixVec, isForward, coreNum);
+    return RunFft1DNDevice(x, y, stream, coreNum, n, batches, tilingData, wMatrixHost, tMatrixHost, indexHost);
+}
+
+extern "C" aclError aclfftFft1DN(
+    float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+{
+    try {
+        return AclfftFft1DNInner(x, y, n, norm, batches, isForward, stream);
+    } catch (const std::bad_alloc& e) {
+        std::cerr << "[ops-fft] aclfftFft1DN: host memory allocation failed: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (const std::exception& e) {
+        std::cerr << "[ops-fft] aclfftFft1DN: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 }
