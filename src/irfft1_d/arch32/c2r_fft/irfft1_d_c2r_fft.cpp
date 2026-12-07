@@ -8,7 +8,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <exception>
 #include <limits>
+#include <new>
 
 #include "../../irfft1_d.h"
 #include "fft_common_core.h"
@@ -202,7 +204,8 @@ static aclError LaunchC2RFftKernel(int64_t fftN, std::vector<int64_t> &radixVec,
     return ACL_SUCCESS;
 }
 
-extern "C" aclError aclfftIrfft1DC2RFft(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+static aclError AclfftIrfft1DC2RFftInner(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward,
+                                         void* stream)
 {
     CHECK_ACL(ValidateIrfft1DC2RFftParams(x, y, n, norm, batches, isForward));
     auto plat = platform_ascendc::PlatformAscendCManager::GetInstance();
@@ -263,4 +266,18 @@ extern "C" aclError aclfftIrfft1DC2RFft(float* x, float* y, uint32_t n, int32_t 
     CHECK_ACL(aclrtSynchronizeStream(stream));
     CHECK_ACL(aclrtMemcpy(y, outputSize, dev.out.get(), outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
     return ACL_SUCCESS;
+}
+
+extern "C" aclError aclfftIrfft1DC2RFft(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward,
+                                        void* stream)
+{
+    try {
+        return AclfftIrfft1DC2RFftInner(x, y, n, norm, batches, isForward, stream);
+    } catch (const std::bad_alloc& e) {
+        std::cerr << "[ops-fft] aclfftIrfft1DC2RFft: host memory allocation failed: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (const std::exception& e) {
+        std::cerr << "[ops-fft] aclfftIrfft1DC2RFft: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 }
