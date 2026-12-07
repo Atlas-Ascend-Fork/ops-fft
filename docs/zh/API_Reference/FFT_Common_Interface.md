@@ -138,7 +138,7 @@ aclfftResult aclfftMakePlan1d(aclfftHandle plan,
     <tr>
       <td>workSize（size_t*）</td>
       <td>输出</td>
-      <td>用于返回所需 workspace 大小。当前版本始终返回 0（算子内部自行管理 device 内存），可不分配 workspace。传空指针则不返回。</td>
+      <td>用于接收所需 workspace 大小。当前版本在调用成功且指针非空时写入 0（算子内部自行管理 device 内存），调用方无需分配 workspace。可传入空指针。调用失败时不写入该输出参数。</td>
     </tr>
   </tbody>
   </table>
@@ -202,7 +202,7 @@ aclfftResult aclfftMakePlan2d(aclfftHandle plan,
     <tr>
       <td>workSize（size_t*）</td>
       <td>输出</td>
-      <td>用于返回所需 workspace 大小。当前版本始终返回 0，可不分配 workspace。传空指针则不返回。</td>
+      <td>用于接收所需 workspace 大小。当前版本在调用成功且指针非空时写入 0，调用方无需分配 workspace。可传入空指针。调用失败时不写入该输出参数。</td>
     </tr>
   </tbody>
   </table>
