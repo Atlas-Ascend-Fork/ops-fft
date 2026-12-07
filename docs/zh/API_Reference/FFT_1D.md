@@ -44,7 +44,7 @@
 
 ## 函数原型
 
-```Cpp
+```cpp
 aclfftResult aclfftPlan1d(aclfftHandle* plan,
                           int           nx,
                           aclfftType    type,
@@ -52,20 +52,20 @@ aclfftResult aclfftPlan1d(aclfftHandle* plan,
                           int           dimType);
 ```
 
-```Cpp
+```cpp
 aclfftResult aclfftExecC2C(aclfftHandle     plan,
                            aclfftComplex*   idata,
                            aclfftComplex*   odata,
                            int              direction);
 ```
 
-```Cpp
+```cpp
 aclfftResult aclfftExecR2C(aclfftHandle   plan,
                            aclfftReal*    idata,
                            aclfftComplex* odata);
 ```
 
-```Cpp
+```cpp
 aclfftResult aclfftExecC2R(aclfftHandle     plan,
                            aclfftComplex*   idata,
                            aclfftReal*      odata);
@@ -333,7 +333,7 @@ batch 不在上述范围或 nx 未命中时按以下规则兜底：`nx ≤ 256 �
 
 ### C2C_1D
 
-```Cpp
+```cpp
 #include <iostream>
 #include <vector>
 #include "cann_ops_fft.h"
@@ -418,7 +418,7 @@ int main()
 
 以下示例复用 C2C_1D 中的 `Init`、`ACLFFT_CHECK`、`CHECK_RET` 等公共代码，仅给出 `main` 部分。
 
-```Cpp
+```cpp
 int main()
 {
     int32_t deviceId = 0;
@@ -462,7 +462,7 @@ int main()
 
 以下示例复用 C2C_1D 中的 `Init`、`ACLFFT_CHECK`、`CHECK_RET` 等公共代码，仅给出 `main` 部分。
 
-```Cpp
+```cpp
 int main()
 {
     int32_t deviceId = 0;

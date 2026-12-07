@@ -39,7 +39,7 @@
 
 ## 函数原型
 
-```Cpp
+```cpp
 aclfftResult aclfftPlan2d(aclfftHandle* plan,
                           int           batch,
                           int           nx,
@@ -47,7 +47,7 @@ aclfftResult aclfftPlan2d(aclfftHandle* plan,
                           aclfftType    type);
 ```
 
-```Cpp
+```cpp
 aclfftResult aclfftExecC2C(aclfftHandle     plan,
                            aclfftComplex*   idata,
                            aclfftComplex*   odata,
@@ -185,7 +185,7 @@ aclfftResult aclfftExecC2C(aclfftHandle     plan,
 
 示例代码旨在提供快速上手、开发和调试算子的最小化实现，其核心目标是使用最精简的代码展示算子的核心功能，而非提供生产级的安全保障。不推荐用户直接将示例代码作为业务代码，若用户将示例代码应用在自身的真实业务场景中且发生了安全问题，则需用户自行承担。
 
-```Cpp
+```cpp
 #include <iostream>
 #include <vector>
 #include "cann_ops_fft.h"

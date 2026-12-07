@@ -18,7 +18,7 @@ ops-fft 基于 Plan（计划）模型组织 FFT 计算：先创建/初始化一�
 
 ### aclfftType（变换类型）
 
-```Cpp
+```cpp
 typedef enum aclfftType_t {
     ACLFFT_R2C = 0x2a,  // 实数到复数
     ACLFFT_C2R = 0x2c,  // 复数到实数
@@ -53,7 +53,7 @@ typedef enum aclfftType_t {
 
 - **函数原型**：
 
-```Cpp
+```cpp
 aclfftResult aclfftCreate(aclfftHandle* plan);
 ```
 
@@ -87,7 +87,7 @@ aclfftResult aclfftCreate(aclfftHandle* plan);
 
 - **函数原型**：
 
-```Cpp
+```cpp
 aclfftResult aclfftMakePlan1d(aclfftHandle plan,
                               int          nx,
                               aclfftType   type,
@@ -151,7 +151,7 @@ aclfftResult aclfftMakePlan1d(aclfftHandle plan,
 
 - **函数原型**：
 
-```Cpp
+```cpp
 aclfftResult aclfftMakePlan2d(aclfftHandle plan,
                               int          batch,
                               int          nx,
@@ -215,7 +215,7 @@ aclfftResult aclfftMakePlan2d(aclfftHandle plan,
 
 - **函数原型**：
 
-```Cpp
+```cpp
 aclfftResult aclfftSetStream(aclfftHandle plan, aclrtStream stream);
 ```
 
@@ -256,7 +256,7 @@ aclfftResult aclfftSetStream(aclfftHandle plan, aclrtStream stream);
 
 - **函数原型**：
 
-```Cpp
+```cpp
 aclfftResult aclfftDestroy(aclfftHandle plan);
 ```
 
@@ -290,7 +290,7 @@ aclfftResult aclfftDestroy(aclfftHandle plan);
 
 - **函数原型**：
 
-```Cpp
+```cpp
 const char* aclfftGetErrorString(aclfftResult result);
 ```
 

@@ -8,7 +8,7 @@
 
 ## 🚀 概述
 
-ops-fft 是 [CANN](https://hiascend.com/software/cann) （Compute Architecture for Neural Networks）算子库中提供 FFT 类计算的基础算子库，采用模块化设计，支持灵活的算子开发和管理。
+ops-fft 是 [CANN](https://www.hiascend.com/software/cann) （Compute Architecture for Neural Networks）算子库中提供 FFT 类计算的基础算子库，采用模块化设计，支持灵活的算子开发和管理。
 
 ### 主要特性
 
@@ -334,12 +334,12 @@ ops-fft 提供了轻量级、自动化的测试框架。详细的测试编写指
 - **许可证**: [CANN Open Software License Agreement Version 2.0](LICENSE)
 - **安全声明**: [SECURITY.md](SECURITY.md)
 - **贡献指南**: [CONTRIBUTING.md](CONTRIBUTING.md)
-- **所属 SIG**: [CANN Community](https://gitcode.com/cann/community)
+- **所属 SIG**: [CANN Community](https://atomgit.com/cann/community)
 
 ## 🤝 联系我们
 
 本项目功能和文档正在持续更新和完善中，欢迎您关注最新版本。
 
-- **问题反馈**: 通过 [Issues](https://gitcode.com/cann/ops-fft/issues) 提交问题
-- **社区互动**: 通过 [Discussions](https://gitcode.com/cann/ops-fft/discussions) 参与交流
-- **技术专栏**: 通过 [Wiki](https://gitcode.com/cann/ops-fft/wiki) 获取技术文章
+- **问题反馈**: 通过 [Issues](https://atomgit.com/cann/ops-fft/issues) 提交问题
+- **社区互动**: 通过 [Discussions](https://atomgit.com/cann/ops-fft/discussions) 参与交流
+- **技术专栏**: 通过 [Wiki](https://atomgit.com/cann/ops-fft/wiki) 获取技术文章

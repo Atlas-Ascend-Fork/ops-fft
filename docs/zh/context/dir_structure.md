@@ -89,10 +89,16 @@
 │   │   ├── fft1_d.h                                    # 算子头文件
 │   │   ├── arch32                                      # Ascend910B 架构实现
 │   │   │   ├── dft                                     # DFT 实现
+│   │   │   │   └── ...
 │   │   │   ├── fft_b                                   # FFT-B 实现
+│   │   │   │   └── ...
 │   │   │   ├── fft_mix                                 # Mix FFT 实现
+│   │   │   │   └── ...
 │   │   │   ├── fft_n                                   # FFT-N 实现
-│   │   │   └── fft_stride                              # Stride FFT 实现
+│   │   │   │   └── ...
+│   │   │   ├── fft_stride                              # Stride FFT 实现
+│   │   │   │   └── ...
+│   │   │   └── fft1_d_exec_api.cpp                     # 算子执行接口入口
 │   │   ├── arch35                                      # Ascend950 架构实现
 │   │   │   ├── fft                                     # C2C 实现
 │   │   │   └── mix                                     # C2C Mix 实现
@@ -105,7 +111,8 @@
 │   │   ├── CMakeLists.txt
 │   │   ├── fft2_d.h
 │   │   ├── arch32                                      # Ascend910B 架构实现
-│   │   │   └── dd                                      # DD 实现
+│   │   │   ├── dd                                      # DD 实现
+│   │   │   └── fft2_d_exec_api.cpp                     # 算子执行接口入口
 │   │   └── tests
 │   │       ├── fft2_d_test.h
 │   │       ├── fft2_d_test_arch32.cpp
@@ -115,9 +122,11 @@
 │   │   ├── irfft1_d.h
 │   │   ├── arch32                                      # Ascend910B 架构实现
 │   │   │   ├── c2r_fft                                 # C2R FFT 实现
-│   │   │   └── dft                                     # DFT 实现
+│   │   │   ├── dft                                     # DFT 实现
+│   │   │   └── irfft1_d_exec_api.cpp                   # 算子执行接口入口
 │   │   ├── arch35                                      # Ascend950 架构实现
-│   │   │   └── fft                                     # FFT 实现
+│   │   │   ├── fft                                     # FFT 实现
+│   │   │   └── irfft1_d_exec_api.cpp                   # 算子执行接口入口
 │   │   └── tests
 │   │       ├── irfft1_d_test.h
 │   │       ├── irfft1_d_test_arch32.cpp
@@ -126,18 +135,29 @@
 │   └── rfft1_d                                         # rfft1_d 算子目录
 │       ├── CMakeLists.txt
 │       ├── rfft1_d.h
+│       ├── rfft1_d_size_utils.h                       # R2C 尺寸计算工具头文件
 │       ├── arch32                                      # Ascend910B 架构实现
 │       │   ├── dft                                     # DFT 实现
+│       │   │   └── ...
 │       │   ├── r2c_fft                                 # R2C FFT 实现
+│       │   │   └── ...
 │       │   ├── r2c_fft1                                # PACO R2C FFT 实现
+│       │   │   └── ...
 │       │   ├── r2c_fft2                                # PACO R2C FFT 实现
+│       │   │   └── ...
 │       │   ├── r2c_fft3_1                              # PACO R2C FFT 实现
+│       │   │   └── ...
 │       │   ├── r2c_fft3_2                              # PACO R2C FFT 实现
+│       │   │   └── ...
 │       │   ├── r2c_fft4                                # PACO R2C FFT 实现
-│       │   └── r2c_fft5                                # PACO R2C FFT 实现
+│       │   │   └── ...
+│       │   ├── r2c_fft5                                # PACO R2C FFT 实现
+│       │   │   └── ...
+│       │   └── rfft1_d_exec_api.cpp                    # 算子执行接口入口
 │       ├── arch35                                      # Ascend950 架构实现
-│       │   ├── fast_dft                               # Fast DFT 实现
-│       │   └── fft                                     # FFT 实现
+│       │   ├── fast_dft                                # Fast DFT 实现
+│       │   ├── fft                                     # FFT 实现
+│       │   └── rfft1_d_exec_api.cpp                    # 算子执行接口入口
 │       └── tests
 │           ├── rfft1_d_test.h
 │           ├── rfft1_d_test_arch32.cpp

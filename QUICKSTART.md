@@ -134,4 +134,4 @@ NPU 测试需按上文完成环境变量配置并保证设备可用，编译后�
 ## 三、更多帮助
 
 - [CANN 开发文档](https://www.hiascend.com/document)
-- [Ascend C API 参考](https://hiascend.com/document/redirect/CannCommunityAscendCApi)
+- [Ascend C API 参考](https://www.hiascend.com/document/redirect/CannCommunityAscendCApi)

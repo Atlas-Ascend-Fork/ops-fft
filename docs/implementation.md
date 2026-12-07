@@ -210,7 +210,6 @@ aclfftDestroy(plan);
 |------|------|--------|
 | `aclfftSetScaleFactor` | 设置输出缩放因子 | P1 |
 | `aclfftGetVersion` | 获取库版本号 | P1 |
-| ~~`aclfftGetErrorString`~~ | ~~获取错误描述字符串~~（已完成，见"已实现的接口"表与 `lib/fft_utils_api.cpp`） | P1 |
 
 ---
 

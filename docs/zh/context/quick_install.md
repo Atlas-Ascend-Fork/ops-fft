@@ -154,5 +154,5 @@ source /usr/local/Ascend/cann/set_env.sh
 
 ```bash
 # 下载项目源码，以master分支为例
-git clone https://gitcode.com/cann/ops-fft.git
+git clone https://atomgit.com/cann/ops-fft.git
 ```
