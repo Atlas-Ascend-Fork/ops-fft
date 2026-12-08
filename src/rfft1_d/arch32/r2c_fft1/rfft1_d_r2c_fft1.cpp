@@ -1,5 +1,6 @@
 /*
- * PACO FFT — An I/O-Efficient Parallel FFT for Heterogeneous Architectures via a Single Global Exchange and Implementation
+ * PACO FFT — An I/O-Efficient Parallel FFT for Heterogeneous Architectures via a Single Global Exchange and
+ * Implementation
  *
  * Copyright (c) 2026 Shina Guo <fs20091003@163.com>, Yuan Tang <yuantang@fudan.edu.cn>
  * All rights reserved.
@@ -21,7 +22,8 @@
  * -------------------------------------------------------------------------
  * 中文版 (Chinese):
  *
- * PACO FFT — An I/O-Efficient Parallel FFT for Heterogeneous Architectures via a Single Global Exchange and Implementation
+ * PACO FFT — An I/O-Efficient Parallel FFT for Heterogeneous Architectures via a Single Global Exchange and
+ * Implementation
  *
  * 本软件采用双重许可（dual licensing）：
  *   1) 社区许可：依据 GNU 通用公共许可证第 3 版或（你选择的）更新版本
@@ -41,25 +43,27 @@
 #include "../rfft1_d_r2c_host_common.h"
 #include <complex>
 #include <cmath>
+#include <exception>
+#include <new>
 
 namespace RfftHost = Rfft1DR2CCommonHost;
 constexpr int TILE_LENGTH = RfftHost::TILE_LENGTH;
 
-void GenerateTiling(int n, uint8_t *twiddleBuf, uint8_t *gatherBuf) {
+void GenerateTiling(int n, uint8_t* twiddleBuf, uint8_t* gatherBuf)
+{
     if (n <= 0) {
         return;
     }
     typedef std::complex<float> C;
     {
-
-        auto buf = reinterpret_cast<float *>(twiddleBuf);
+        auto buf = reinterpret_cast<float*>(twiddleBuf);
         RfftHost::GenerateDft<true>(buf, n);
     }
     {
         // 局部 TILE_LENGTH 遮蔽删除（issue #273）：直接使用文件级
         // TILE_LENGTH（RfftHost::TILE_LENGTH），两处当前同值 4096，双定义在
         // 单侧调参时会静默不同步
-        auto buf = reinterpret_cast<uint32_t *>(gatherBuf);
+        auto buf = reinterpret_cast<uint32_t*>(gatherBuf);
         int m = TILE_LENGTH / n;
         for (int i = 0; i < m; ++i) {
             for (int j = 0; j < n; ++j) {
@@ -79,9 +83,12 @@ void GenerateTiling(int n, uint8_t *twiddleBuf, uint8_t *gatherBuf) {
     }
 }
 
-extern "C" aclError aclfftRfft1DR2CFft1(float *x, float *y, uint32_t n,
-                                     uint32_t batches, int isForward, void *stream)
+static aclError ValidateR2CFft1Entry(const float* x, const float* y, uint32_t n, uint32_t batches, int isForward)
 {
+    if (x == nullptr || y == nullptr) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft1: input/output pointer is null" << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
     // n<2 拒绝（issue #237，n=1 时 GenerateTiling 第二张 gather 表按固定步长写穿
     // host pinned 缓冲约 16KB；exec 分发层已将 n=1 改道 DFT，此处防直连绕过）；
     // 同时覆盖 n==0 与 batches==0 门禁（issue #239，与 exec 层口径一致）
@@ -90,19 +97,15 @@ extern "C" aclError aclfftRfft1DR2CFft1(float *x, float *y, uint32_t n,
         std::cerr << "[ops-fft] aclfftRfft1DR2CFft1: n=" << n << " is not supported (2 <= n <= 128)" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
-    // 平台管理器实例判空（issue #470）：实例为空时 GetCoreNum 返回 0，统一判 0
-    // 返回内部错误码，避免核数哨兵值继续下发 tiling 与核启动
-    uint32_t coreNum = RfftHost::GetCoreNum();
-    if (coreNum == 0) {
-        std::cerr << "[ops-fft] aclfftRfft1DR2CFft1: platform manager init failed" << std::endl;
-        return ACL_ERROR_INTERNAL_ERROR;
-    }
+    return ACL_SUCCESS;
+}
 
-    int64_t fftN = static_cast<int64_t>(n);
-
+static aclError RunRfft1DR2CFft1Device(
+    float* x, float* y, uint32_t coreNum, int64_t fftN, uint32_t batches, void* stream)
+{
     int64_t halfN = fftN / 2;
-    size_t inputSize = batches * fftN * sizeof(float);
-    size_t outputSize = batches * (halfN + 1) * sizeof(float) * 2;
+    size_t inputSize = static_cast<size_t>(batches) * static_cast<size_t>(fftN) * sizeof(float);
+    size_t outputSize = static_cast<size_t>(batches) * static_cast<size_t>(halfN + 1) * sizeof(float) * 2;
     size_t twiddleSize = (fftN * fftN) * 2 * sizeof(float);
     size_t gatherSize = TILE_LENGTH * 4 * sizeof(uint32_t);
     uint32_t tilingSize = sizeof(Rfft1DR2CFftTilingData);
@@ -117,7 +120,7 @@ extern "C" aclError aclfftRfft1DR2CFft1(float *x, float *y, uint32_t n,
     // 不再依赖函数末尾的显式 aclrtFreeHost（原早退路径会跳过释放造成泄漏）
     RfftHost::HostBuffers host;
     CHECK_ACL(host.Allocate(twiddleSize, gatherSize));
-    GenerateTiling(fftN, static_cast<uint8_t *>(host.twiddle.get()), static_cast<uint8_t *>(host.gather.get()));
+    GenerateTiling(fftN, static_cast<uint8_t*>(host.twiddle.get()), static_cast<uint8_t*>(host.gather.get()));
 
     RfftHost::DeviceBuffers dev;
     RfftHost::BufferSizes sizes{inputSize, outputSize, 0, twiddleSize, gatherSize, tilingSize, 0};
@@ -128,14 +131,37 @@ extern "C" aclError aclfftRfft1DR2CFft1(float *x, float *y, uint32_t n,
     CHECK_ACL(aclrtMemset(dev.output.get(), outputSize, 0, outputSize));
 
     Rfft1DR2CFft1Kernel::fft1_r2c<<<coreNum, nullptr, stream>>>(
-        (__gm__ uint8_t *)dev.input.get(),
-        (__gm__ uint8_t *)dev.output.get(),
-        (__gm__ uint8_t *)dev.twiddle.get(),
-        (__gm__ uint8_t *)dev.gather.get(),
-        (__gm__ uint8_t *)dev.tiling.get()
-    );
+        (__gm__ uint8_t*)dev.input.get(), (__gm__ uint8_t*)dev.output.get(), (__gm__ uint8_t*)dev.twiddle.get(),
+        (__gm__ uint8_t*)dev.gather.get(), (__gm__ uint8_t*)dev.tiling.get());
 
     CHECK_ACL(dev.CopyOutput(y, outputSize, stream));
 
     return ACL_SUCCESS;
+}
+
+static aclError AclfftRfft1DR2CFft1Inner(float* x, float* y, uint32_t n, uint32_t batches, int isForward, void* stream)
+{
+    CHECK_ACL(ValidateR2CFft1Entry(x, y, n, batches, isForward));
+    // 平台管理器实例判空（issue #470）：实例为空时 GetCoreNum 返回 0，统一判 0
+    // 返回内部错误码，避免核数哨兵值继续下发 tiling 与核启动
+    uint32_t coreNum = RfftHost::GetCoreNum();
+    if (coreNum == 0) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft1: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
+
+    return RunRfft1DR2CFft1Device(x, y, coreNum, static_cast<int64_t>(n), batches, stream);
+}
+
+extern "C" aclError aclfftRfft1DR2CFft1(float* x, float* y, uint32_t n, uint32_t batches, int isForward, void* stream)
+{
+    try {
+        return AclfftRfft1DR2CFft1Inner(x, y, n, batches, isForward, stream);
+    } catch (const std::bad_alloc& e) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft1: host memory allocation failed: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (const std::exception& e) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft1: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 }
