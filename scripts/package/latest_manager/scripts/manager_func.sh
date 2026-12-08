@@ -1045,19 +1045,21 @@ del_common_dirs_softlink_from_latest() {
     custom_remove_softlink="${install_path}/${version_dir}/${package_dirpath}/script/${package}_custom_remove_softlink.sh"
 
     if [ -f "$db_info_path" ]; then
-        db_info_origin="$(cat "$db_info_path")""\n"
+        db_info_origin="$(cat "$db_info_path")"
     else
         db_info_origin=""
     fi
 
-    db_info="$(printf "$db_info_origin" | del_db_items "$package" "$version_dir")"
+    # db_info_origin 来自 db.info 文件内容，作 printf 首参（格式串）会因内容中
+    # 的 % 等序列输出错乱或缺参报错；改为 %s 数据参数，补回原靠字面 \n 拼的末行换行
+    db_info="$(printf '%s\n' "$db_info_origin" | del_db_items "$package" "$version_dir")"
     ret="$?" && [ $ret -ne 0 ] && return $ret
 
     # 注意换行符和次序
     diff_result="$(
         (
             printf "%s\n" "$db_info" | remove_blank_line | remain_db_last_item
-            printf "$db_info_origin" | remove_blank_line | remain_db_last_item
+            printf '%s\n' "$db_info_origin" | remove_blank_line | remain_db_last_item
         ) | sort_1 | fold_3_keep_2 "" " " | show_diff_3_4
     )"
     blocks_to_remove="$(printf "%s\n" "$diff_result" | select_fields_1 | xargs)"
