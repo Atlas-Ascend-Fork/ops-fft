@@ -195,8 +195,12 @@ check_env() {
 
 get_install_path() {
   local docker_root_tmp="$(echo "${DOCKER_ROOT}" | sed 's#/\+$##g')"
-  local docker_root_regex="$(echo "${docker_root_tmp}" | sed 's#/#\\/#g')"
-  relative_path_val=$(echo "${TARGET_VERSION_DIR}" | sed "s/^${docker_root_regex}//g" | sed 's#/\+$##g')
+  # DOCKER_ROOT 以数据方式按字面前缀剥离，不再拼接进 sed 正则：原实现仅转义
+  # "/"，值中的正则元字符（如 . * + $）会被当作通配过度剥离，$ 被再次展开，
+  # sed 报错时 relative_path_val 保持空值继续安装，写入安装信息的路径错误
+  relative_path_val=$(echo "${TARGET_VERSION_DIR}" | awk -v root="${docker_root_tmp}" \
+    '{ if (root != "" && index($0, root) == 1) $0 = substr($0, length(root) + 1); print }' \
+    | sed 's#/\+$##g')
   return
 }
 
