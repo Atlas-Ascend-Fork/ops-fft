@@ -29,10 +29,9 @@ static aclError DispatchC2CArch35(aclfftHandle_t* impl, aclfftComplex* idata, ac
     return ACL_ERROR_INVALID_PARAM;
 }
 
-extern "C" {
-aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftComplex* odata, int direction)
+static aclfftResult ValidateC2C1DExecParams(aclfftHandle_t* impl, aclfftComplex* idata, aclfftComplex* odata,
+                                            int direction)
 {
-    aclfftHandle_t* impl = plan;
     // 防护: 本函数为 weak 符号可被外部直接调用，plan/idata/odata 可能为 NULL（issue #73）
     ACLFFT_CHECK_PARAM(impl != nullptr && idata != nullptr && odata != nullptr, ACLFFT_INVALID_VALUE);
     // plan 初始化状态与类型校验（issue #191）：须先校验 is_initialized 再校验 rank，
@@ -42,6 +41,19 @@ aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftCom
     ACLFFT_EXEC_EXPECT_TYPE(impl, aclfftType::ACLFFT_C2C, "C2C arch35");
     // direction 域校验（issue #134）：weak 符号可被直接调用，lib 层校验可被绕过
     ACLFFT_CHECK_PARAM(direction == ACLFFT_FORWARD || direction == ACLFFT_BACKWARD, ACLFFT_INVALID_VALUE);
+    // 校验 lengths[0]/batch/stride[0] 为正数，防止绕过 lib 层直调时负值转 uint32_t 回绕或非法 stride<=0 漏检
+    ACLFFT_CHECK_PARAM(impl->lengths[0] > 0 && impl->batch > 0 && impl->stride[0] > 0, ACLFFT_INVALID_VALUE);
+    return ACLFFT_SUCCESS;
+}
+
+extern "C" {
+aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftComplex* odata, int direction)
+{
+    aclfftHandle_t* impl = plan;
+    aclfftResult check = ValidateC2C1DExecParams(impl, idata, odata, direction);
+    if (check != ACLFFT_SUCCESS) {
+        return check;
+    }
 
     const uint32_t n = impl->lengths[0];
     const uint32_t batch = impl->batch;
