@@ -80,6 +80,29 @@ namespace Rfft1DApiIntegrationTest {
         }
     }
 
+    static void run_r2c_fft3_range_reject_test(OpsFftTest::TestStats& stats) {
+        TEST_CASE_BEGIN("r2c_fft3_range_reject");
+        float dummy = 0.0f;
+        bool all_ok = true;
+        const std::vector<uint32_t> fft31Out = {2u, 512u, 131072u, 4194304u};
+        for (uint32_t badN : fft31Out) {
+            if (aclfftRfft1DR2CFft31(&dummy, &dummy, badN, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) {
+                all_ok = false;
+            }
+        }
+        const std::vector<uint32_t> fft32Out = {2u, 512u, 4194304u};
+        for (uint32_t badN : fft32Out) {
+            if (aclfftRfft1DR2CFft32(&dummy, &dummy, badN, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) {
+                all_ok = false;
+            }
+        }
+        if (all_ok) {
+            TEST_CASE_PASS_DETAIL(stats, "r2c_fft3_range_reject", "fft3_1/fft3_2 reject out-of-range n");
+        } else {
+            TEST_CASE_FAIL_DETAIL(stats, "r2c_fft3_range_reject", "fft3_1/fft3_2 accepted out-of-range n");
+        }
+    }
+
     // issue #227: 对照 fft1_d 的 entry_reject_regression（fft1_d_test_arch32.cpp:121），
     // rfft1_d 此前仅有精度用例、无任何入口拒绝断言——入口校验被重构删除时 UT 仍全绿
     // （fft1_d 的 isForward 校验曾有 #147 先例）。逐一断言既有校验链的错误码
@@ -224,6 +247,7 @@ namespace Rfft1DApiIntegrationTest {
         run_r2c_vertical_layout_reject_test(stream, stats);
         run_twlen_zero_direct_exec_test(stream, stats);
         run_nyquist_imag_zero_test(stream, stats);
+        run_r2c_fft3_range_reject_test(stats);
     }
 }
 

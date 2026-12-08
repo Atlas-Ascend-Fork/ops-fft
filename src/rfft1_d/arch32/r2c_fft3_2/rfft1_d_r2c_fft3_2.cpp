@@ -51,6 +51,15 @@ extern "C" aclError aclfftRfft1DR2CFft32(float *x, float *y, uint32_t n,
     // n==0/batches==0 与 batch*(n+2) 上界门禁（issue #239，防直连绕过 exec 层）；
     // isForward 契约校验（issue #284）同入口下沉
     CHECK_ACL(RfftHost::ValidateR2CPowerOfTwoEntry("aclfftRfft1DR2CFft32", n, batches, isForward));
+    // _n2 = n1*n2/128 (n < 1024 时为 0 触发 startIdx/_n2 除零) 且 blockN=2621440/n
+    // (n > 2097152 超 FFT_3_2 档位并在 2^22 起截断为 0 静默返回)，直连入口收口至 [1024, 2097152]
+    constexpr uint32_t kMinFft3N = 1024u;
+    constexpr uint32_t kMaxFft32N = 2097152u;
+    if (n < kMinFft3N || n > kMaxFft32N) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft32: n=" << n
+                  << " is not supported (1024 <= n <= 2097152)" << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
     // isForward 死形参删除（issue #284）：校验已在 ValidateR2CPowerOfTwoEntry 统一完成
     return RfftHost::RunFft3<Rfft1DR2CFftTilingData>(x, y, n, batches, stream,
         [](uint32_t coreNum, void *stream, RfftHost::DeviceBuffers &dev) {
