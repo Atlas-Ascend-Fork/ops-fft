@@ -1922,8 +1922,10 @@ formal_commands_with_lock() {
         formal_commands "$@"
     ) 9> "${lockfile}"
     ret="$?"
-    rm -f "${lockfile}"
 
+    # 锁文件保留不删：完成后立即 rm 会引发竞态——B 进程仍阻塞在旧 inode 的
+    # flock 上，删除后新到的 C 进程在新建的同名 inode 上加锁成功，B 与 C
+    # 随后在同一安装目录并发执行，互斥失效；锁文件留在安装目录内无害
     if [ $ret -ne 0 ]; then
         exit 1
     fi
