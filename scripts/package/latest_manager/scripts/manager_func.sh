@@ -31,7 +31,8 @@ get_manager_refs() {
     else
         _result="0"
     fi
-    eval "${_outvar}=\"${_result}\""
+    # 值经间接赋值展开，避免文件内容中的元字符被 eval 二次求值
+    eval "${_outvar}=\$_result"
 }
 
 # manager引用计数是否存在
@@ -92,7 +93,8 @@ get_install_for_all() {
         return 0
     fi
 
-    eval "${_outvar}=\"${_result}\""
+    # 值经间接赋值展开，避免文件内容中的元字符被 eval 二次求值
+    eval "${_outvar}=\$_result"
 }
 
 # 过滤配置文件参数
@@ -665,7 +667,8 @@ get_package_install_type() {
         return 1
     fi
 
-    eval "${_outvar}=\"${_install_type_gpit}\""
+    # 值经间接赋值展开，避免文件内容中的元字符被 eval 二次求值
+    eval "${_outvar}=\$_install_type_gpit"
 }
 
 # 获取包特性参数
@@ -693,7 +696,8 @@ get_package_feature_type() {
 
     normalize_feature "_feature_type_gpft" "${_feature_type_gpft}" "${_operation}"
 
-    eval "${_outvar}=\"${_feature_type_gpft}\""
+    # 值经间接赋值展开，避免文件内容中的元字符被 eval 二次求值
+    eval "${_outvar}=\$_feature_type_gpft"
 }
 
 # 获取包芯片参数
@@ -721,7 +725,8 @@ get_package_chip_type() {
 
     normalize_feature "_cihp_gpct" "${_cihp_gpct}" "${_operation}"
 
-    eval "${_outvar}=\"${_cihp_gpct}\""
+    # 值经间接赋值展开，避免文件内容中的元字符被 eval 二次求值
+    eval "${_outvar}=\$_cihp_gpct"
 }
 
 # 创建latest软链接
@@ -1420,8 +1425,11 @@ get_aicpu_custom_create_softlink_path() {
     local _install_path="$2"
     local _version_dir="$3"
     local _chip_name="$4"
+    local _aicpu_ccslp
 
-    eval "${_outvar}=\"${_install_path}/${_version_dir}/opp/${_chip_name}/aicpu/script/aicpu_custom_create_softlink.sh\""
+    # 路径先入变量再间接赋值，避免 eval 对路径中的元字符二次求值
+    _aicpu_ccslp="${_install_path}/${_version_dir}/opp/${_chip_name}/aicpu/script/aicpu_custom_create_softlink.sh"
+    eval "${_outvar}=\$_aicpu_ccslp"
 }
 
 # 重建软链时处理aicpu软链
