@@ -782,7 +782,7 @@ __remove_uninstall_file_if_no_content() {
     fi
 
     # 注意uninstall_package后有一个空格，表示函数调用
-    num=$(grep "^uninstall_package " ${file} | wc -l)
+    num=$(grep "^uninstall_package " "${file}" | wc -l)
     if [ ${num} -eq 0 ]; then
         rm -f "${file}" > /dev/null 2>&1
         if [ $? -ne 0 ]; then
