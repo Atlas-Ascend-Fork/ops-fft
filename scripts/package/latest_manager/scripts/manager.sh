@@ -40,7 +40,10 @@ USE_SHARE_INFO="n"
 # without changing the positional parameters and the parse loop spins forever.
 check_option_value()
 {
-    if [ $# -lt 2 ]; then
+    # 只检查当前选项及其紧随值：原先调用点传入全部 "$@"，只要脚本还有其他
+    # 位置参数总数就不小于 2，选项位于末尾（如 manager.sh op --version）时
+    # 校验照样通过，$2 为空、shift 2 失败，解析循环原地自旋
+    if [ $# -lt 2 ] || [ "$2" = "" ]; then
         comm_log "ERROR" "option $1 requires a value"
         exit 1
     fi
@@ -50,46 +53,46 @@ while true
 do
     case "$1" in
     --version)
-        check_option_value "$@"
+        check_option_value "$1" "$2"
         VERSION="$2"
         shift 2
         ;;
     --version-dir)
-        check_option_value "$@"
+        check_option_value "$1" "$2"
         VERSION_DIR="$2"
         shift 2
         ;;
     --package)
-        check_option_value "$@"
+        check_option_value "$1" "$2"
         PACKAGE="$2"
         shift 2
         ;;
     --package-dir)
-        check_option_value "$@"
+        check_option_value "$1" "$2"
         shift 2
         ;;
     --serial)
-        check_option_value "$@"
+        check_option_value "$1" "$2"
         shift 2
         ;;
     --install-type)
-        check_option_value "$@"
+        check_option_value "$1" "$2"
         shift 2
         ;;
     --feature)
-        check_option_value "$@"
+        check_option_value "$1" "$2"
         shift 2
         ;;
     --chip)
-        check_option_value "$@"
+        check_option_value "$1" "$2"
         shift 2
         ;;
     --filelist)
-        check_option_value "$@"
+        check_option_value "$1" "$2"
         shift 2
         ;;
     --docker-root)
-        check_option_value "$@"
+        check_option_value "$1" "$2"
         DOCKER_ROOT="$2"
         shift 2
         ;;
