@@ -1324,6 +1324,13 @@ platform_ini_exists() {
     return 1
 }
 
+# 恢复 platform.ini 所在目录权限的受控入口：cleanup_if_error 会对 cleanup
+# 字符串做 eval 二次展开，路径中的元字符会破坏引号甚至注入命令；
+# 改为固定函数名 + 全局参数传递，路径始终作为数据参与 chmod
+restore_platform_ini_dir_mod() {
+    chmod "${_ini_restore_mod}" "${_ini_restore_dir}"
+}
+
 # 创建platform.ini配置
 create_platform_ini() {
     local install_path="$1"
@@ -1344,7 +1351,9 @@ create_platform_ini() {
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
 
     # 恢复权限
-    cleanup="chmod ${mod} \"${config_dirpath}\""
+    _ini_restore_mod="${mod}"
+    _ini_restore_dir="${config_dirpath}"
+    cleanup="restore_platform_ini_dir_mod"
 
     # 添加目录写权限
     chmod u+w "${config_dirpath}"
@@ -1363,7 +1372,7 @@ create_platform_ini() {
     cleanup_if_error "$?" "${cleanup}"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
 
-    eval "${cleanup}"
+    restore_platform_ini_dir_mod
 
     return 0
 }
@@ -1385,7 +1394,9 @@ del_platform_ini() {
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
 
     # 恢复权限
-    cleanup="chmod ${mod} \"${config_dirpath}\""
+    _ini_restore_mod="${mod}"
+    _ini_restore_dir="${config_dirpath}"
+    cleanup="restore_platform_ini_dir_mod"
 
     # 添加目录写权限
     chmod u+w "${config_dirpath}"
@@ -1396,7 +1407,7 @@ del_platform_ini() {
     cleanup_if_error "$?" "${cleanup}"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
 
-    eval "${cleanup}"
+    restore_platform_ini_dir_mod
 
     return 0
 }
