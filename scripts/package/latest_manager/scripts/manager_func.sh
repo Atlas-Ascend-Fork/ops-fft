@@ -1463,11 +1463,15 @@ recreate_compatiable_softlink_in_multi_version_uninstall() {
     local scope_usergroup="$5"
     local scope_docker_root="$6"
     local ret installed_versions version_pair version_pair_arr scope_version scope_version_dir
-    local scope_install_for_all version_cfg_path sibling_package
+    local scope_install_for_all version_cfg_path sibling_package sibling_list
 
     # 切换目录避免使用uninstall.sh脚本，重建子包软链接时，找到不当前路径问题
     # sh: 0: getcwd() failed: No such file or directory
+    # 目录不存在（如并发卸载已删除、残留失效路径）时确定性失败，
+    # 避免继续在不可预期的工作目录下执行并返回 0 造成卸载成功假象
     cd "${scope_install_path}"
+    check_ret_error "$?" "cd $scope_install_path in recreate compatiable softlink in multi version uninstall failed!"
+    ret="$?" && [ $ret -ne 0 ] && return $ret
 
     # 判断是否有本包的running版本包
     get_running_package_version "version_pair" "${scope_install_path}/${scope_latest_dir}" "${package}"
@@ -1499,10 +1503,15 @@ recreate_compatiable_softlink_in_multi_version_uninstall() {
             ret="$?" && [ $ret -ne 0 ] && return $ret
 
             # 恢复同版本下可兼容的其他子包软链接
+            # 原管道 while 位于子 shell，重建失败的返回值被整体丢弃，残留指向
+            # 已卸载版本的软链；改为先取列表再 for 循环，失败向上传播
             get_version_cfg_path "version_cfg_path" "$scope_latest_dir"
-            grep -F "installed_version=" "$version_cfg_path" | grep -F "[$scope_version:$scope_version_dir]" | cut -d= -f1 | sed 's/_installed_version$//' | while read sibling_package; do
+            sibling_list="$(grep -F "installed_version=" "$version_cfg_path" | grep -F "[$scope_version:$scope_version_dir]" | cut -d= -f1 | sed 's/_installed_version$//')"
+            for sibling_package in ${sibling_list}; do
                 if [ "$sibling_package" != "$package" ]; then
                     recreate_compatiable_softlink_sibling_package "$sibling_package"
+                    check_ret_error "$?" "Recreate compatiable softlink sibling package $sibling_package in recreate compatiable softlink in multi version uninstall failed!"
+                    ret="$?" && [ $ret -ne 0 ] && return $ret
                 fi
             done
 
