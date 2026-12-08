@@ -145,12 +145,12 @@ static aclError ValidateIrfft1DC2RFftParams(const float* x, const float* y, uint
                   << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
-    // n==0 拒绝（issue #166，对齐同族入口口径）：n=0 时 fftN=0，InitMixRadixShort(0)
-    // 短路 push {0}，IsMixRadixValid({0},0) 判 0==0 通过；随后 outputSize=0 触发
-    // 0 字节 aclrtMalloc 与空内核启动，行为未定义。同族 aclfftIrfft1DDft（n 域
-    // 校验）与 arch35 irfft 入口均已覆盖
-    if (n == 0) {
-        std::cerr << "[ops-fft] aclfftIrfft1DC2RFft: n=0 is not supported" << std::endl;
+    // n==0 或 n==1 拒绝（issue #166 口径收口）：n=0 时 outputSize=0 触发空分配；
+    // n=1 进入 C2R_odd 时 copy_len = (1/2)*2 = 0，跳过 DC 搬运并读取未初始化 wsC2c。
+    // 同族 arch35 aclfftIrfft1DFft 入口已统一拒绝 n < 2。
+    if (n < 2) {
+        std::cerr << "[ops-fft] aclfftIrfft1DC2RFft: n=" << n
+                  << " is not supported (expected 2 <= n <= 2^27)" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     // n 上界校验（issue #187，对齐 aclfftFft1DN #161 与 FFT_1D.md 文档口径）：

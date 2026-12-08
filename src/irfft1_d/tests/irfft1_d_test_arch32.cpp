@@ -47,6 +47,9 @@ namespace Irfft1DApiIntegrationTest {
         if (aclfftIrfft1DDft(&dummy, &dummy, 0, 0, 1, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftIrfft1DDft(&dummy, &dummy, 1025, 0, 1, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftIrfft1DC2RFft(&dummy, &dummy, 0, 0, 1, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftIrfft1DC2RFft(&dummy, &dummy, 1, 0, 1, 0, nullptr) != ACL_ERROR_INVALID_PARAM) {
+            all_ok = false;
+        }
         if (aclfftIrfft1DC2RFft(&dummy, &dummy, (1u << 27) + 1, 0, 1, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         // 5) batches==0 / >INT32_MAX 拒绝（issue #188/#163）
         if (aclfftIrfft1DDft(&dummy, &dummy, 256, 0, 0, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
