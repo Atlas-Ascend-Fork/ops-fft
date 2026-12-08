@@ -8,8 +8,32 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <limits>
+
 #include "irfft1_d.h"
 #include "fft_exec_helper.h"
+
+static aclError DispatchC2RArch32(
+    aclfftHandle_t* impl, aclfftComplex* idata, aclfftReal* odata, int64_t n, int32_t irfft_norm, uint32_t batch,
+    int isForward)
+{
+    static constexpr int64_t K_N_FFT_1024 = 1024;
+    if (n <= K_N_FFT_1024) {
+        return aclfftIrfft1DDft(
+            reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), static_cast<uint32_t>(n), irfft_norm,
+            batch, isForward, impl->stream);
+    }
+    std::vector<int64_t> factors = orderedFactorize(n);
+    std::vector<int64_t> uniques = deDuplicates(factors);
+    int radix = ChooseRadix(aclfftType::ACLFFT_C2R, uniques);
+    if (radix == K_RADIX_MIX) {
+        return aclfftIrfft1DC2RFft(
+            reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), static_cast<uint32_t>(n), irfft_norm,
+            batch, isForward, impl->stream);
+    }
+    std::cerr << "[ops-fft] C2R: n=" << n << " not supported" << std::endl;
+    return ACL_ERROR_INVALID_PARAM;
+}
 
 extern "C" {
 aclfftResult aclfftExecC2R_1D(aclfftHandle plan, aclfftComplex* idata, aclfftReal* odata)
@@ -23,12 +47,15 @@ aclfftResult aclfftExecC2R_1D(aclfftHandle plan, aclfftComplex* idata, aclfftRea
     }
 
     const int64_t n = static_cast<int64_t>(impl->lengths[0]);
+    if (n <= 0 || n > static_cast<int64_t>(std::numeric_limits<uint32_t>::max())) {
+        std::cerr << "[ops-fft] C2R arch32: n=" << n << " out of uint32_t range" << std::endl;
+        return ACLFFT_INVALID_VALUE;
+    }
     const uint32_t batch = impl->batch;
     // norm 值域与 irfft1_d.h 文档对齐（0=BACKWARD），normMode 直传（issue #91）
     int32_t irfft_norm = impl->normMode;
     int isForward = 0;
 
-    aclError err;
     auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
     // 平台管理器实例判空（issue #495，同 #468-#472 口径）：平台信息初始化失败时
     // GetInstance() 返回 nullptr，未判空即解引用致进程崩溃；为空返回内部错误码
@@ -37,33 +64,14 @@ aclfftResult aclfftExecC2R_1D(aclfftHandle plan, aclfftComplex* idata, aclfftRea
         return ACLFFT_INTERNAL_ERROR;
     }
     auto socVersion = ascendcPlatform->GetSocVersion();
-
-    static constexpr int64_t K_N_FFT_1024 = 1024;
-
-    if (socVersion == platform_ascendc::SocVersion::ASCEND910B) {
-        if (n <= K_N_FFT_1024) {
-            err = aclfftIrfft1DDft(
-                reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), static_cast<uint32_t>(n), irfft_norm,
-                batch, isForward, impl->stream);
-        } else {
-            std::vector<int64_t> factors = orderedFactorize(n);
-            std::vector<int64_t> uniques = deDuplicates(factors);
-            int radix = ChooseRadix(aclfftType::ACLFFT_C2R, uniques);
-            if (radix == K_RADIX_MIX) {
-                err = aclfftIrfft1DC2RFft(
-                    reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), static_cast<uint32_t>(n),
-                    irfft_norm, batch, isForward, impl->stream);
-            } else {
-                std::cerr << "[ops-fft] C2R: n=" << n << " not supported" << std::endl;
-                return ACLFFT_NOT_IMPLEMENTED;
-            }
-        }
-    } else {
+    if (socVersion != platform_ascendc::SocVersion::ASCEND910B) {
         // 日志前缀统一（issue #638）：补 [ops-fft] 与入口名，与同文件其余失败日志口径一致
         std::cerr << "[ops-fft] aclfftExecC2R_1D: Unsupported SoC: " << SocVersionToString(socVersion)
                   << ", expected Ascend910B" << std::endl;
-        err = ACLFFT_EXEC_FAILED;
+        return ACLFFT_EXEC_FAILED;
     }
+
+    aclError err = DispatchC2RArch32(impl, idata, odata, n, irfft_norm, batch, isForward);
 
     // 质因子不支持（内层返回 ACL_ERROR_INVALID_PARAM）翻译为文档承诺的 NOT_IMPLEMENTED，
     // 其余运行期失败仍为 EXEC_FAILED（issue #97）
