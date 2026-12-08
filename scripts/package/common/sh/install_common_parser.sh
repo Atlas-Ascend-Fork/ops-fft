@@ -374,6 +374,12 @@ prepare_and_check_softlink_path() {
 
     if [ ! -d "${softlink_dir}" ]; then
         mkdir -p "${softlink_dir}"
+        # mkdir 失败（父目录无写权限、磁盘满等）时确定性失败：否则继续往下
+        # 创建软链，报出的是软链本身的错误，掩盖真实原因
+        if [ $? -ne 0 ]; then
+            log "ERROR" "create softlink dir ${softlink_dir} failed!"
+            exit 1
+        fi
     fi
 
     # 如果目标路径是个软链接，则移除
