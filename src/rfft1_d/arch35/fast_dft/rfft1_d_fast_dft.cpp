@@ -212,30 +212,15 @@ static aclError ValidateRfft1DFastDftParams(
     return ACL_SUCCESS;
 }
 
-static aclError AclfftRfft1DInner(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, void* stream)
+static aclError RunRfft1DFastDftDevice(
+    const float* x, float* y, void* stream, uint32_t coreNum, uint32_t n, uint32_t batches,
+    uint32_t sysWorkspaceSize, const std::vector<float>& dft)
 {
-    CHECK_ACL(ValidateRfft1DFastDftParams(x, y, n, norm, batches));
-
-    auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
-    if (ascendcPlatform == nullptr) {
-        std::cerr << "[ops-fft] aclfftRfft1D: platform manager init failed" << std::endl;
-        return ACL_ERROR_INTERNAL_ERROR;
-    }
-    uint32_t coreNum = ascendcPlatform->GetCoreNumAic();
-    // 平台信息查询失败时 GetCoreNumAic 可能返回 0（同仓其余 13 处入口均已兜底），
-    // 以 0 block 启动内核行为未定义，D2H 会把未写入的缓冲当结果返回（issue #112）
-    if (coreNum == 0)
-    {
-        coreNum = 1;
-    }
-
-    auto dft = Rfft1DDftGen(n, norm);
-
-    uint32_t sysWorkspaceSize = ascendcPlatform->GetLibApiWorkSpaceSize();
-
     const size_t inputSize = rfft1_d::InputSize(n, batches);
     const size_t dftSize = dft.size() * sizeof(float);
     const size_t outputSize = rfft1_d::OutputSize(n, batches);
+    // aclrtMalloc 要求 size > 0；GetLibApiWorkSpaceSize() 返回 0 时按 32B 最小块兜底
+    const size_t workspaceAllocSize = sysWorkspaceSize > 0 ? static_cast<size_t>(sysWorkspaceSize) : 32;
 
     void* dev_x = nullptr;
     void* dev_dft = nullptr;
@@ -248,7 +233,7 @@ static aclError AclfftRfft1DInner(float* x, float* y, uint32_t n, int32_t norm, 
     std::unique_ptr<void, AclrtFreeDeleter> d_dft_guard(dev_dft);
     CHECK_ACL(aclrtMalloc(&dev_y, outputSize, ACL_MEM_MALLOC_HUGE_FIRST));
     std::unique_ptr<void, AclrtFreeDeleter> d_y_guard(dev_y);
-    CHECK_ACL(aclrtMalloc(&workspace_ptr, sysWorkspaceSize, ACL_MEM_MALLOC_HUGE_FIRST));
+    CHECK_ACL(aclrtMalloc(&workspace_ptr, workspaceAllocSize, ACL_MEM_MALLOC_HUGE_FIRST));
     std::unique_ptr<void, AclrtFreeDeleter> workspace_ptr_guard(workspace_ptr);
 
     CHECK_ACL(aclrtMemcpy(dev_x, inputSize, x, inputSize, ACL_MEMCPY_HOST_TO_DEVICE));
@@ -266,8 +251,28 @@ static aclError AclfftRfft1DInner(float* x, float* y, uint32_t n, int32_t norm, 
 
     CHECK_ACL(aclrtSynchronizeStream(stream));
     CHECK_ACL(aclrtMemcpy(y, outputSize, dev_y, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
-
     return ACL_SUCCESS;
+}
+
+static aclError AclfftRfft1DInner(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, void* stream)
+{
+    CHECK_ACL(ValidateRfft1DFastDftParams(x, y, n, norm, batches));
+
+    auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
+    if (ascendcPlatform == nullptr) {
+        std::cerr << "[ops-fft] aclfftRfft1D: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
+    uint32_t coreNum = ascendcPlatform->GetCoreNumAic();
+    // 平台信息查询失败时 GetCoreNumAic 可能返回 0（同仓其余 13 处入口均已兜底），
+    // 以 0 block 启动内核行为未定义，D2H 会把未写入的缓冲当结果返回（issue #112）
+    if (coreNum == 0) {
+        coreNum = 1;
+    }
+
+    auto dft = Rfft1DDftGen(n, norm);
+    uint32_t sysWorkspaceSize = ascendcPlatform->GetLibApiWorkSpaceSize();
+    return RunRfft1DFastDftDevice(x, y, stream, coreNum, n, batches, sysWorkspaceSize, dft);
 }
 
 extern "C" aclError aclfftRfft1D(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, void* stream)
