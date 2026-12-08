@@ -135,8 +135,11 @@ get_installed_info() {
   local key="$1"
   local res=""
   if [ -f "${INSTALL_INFO_FILE}" ]; then
-      chmod 644 "${INSTALL_INFO_FILE}" >/dev/null 2>&1
-      res=$(cat "${INSTALL_INFO_FILE}" 2>/dev/null | grep "${key}" | awk -F = '{print $2}')
+      # 与 opp_install.sh update_install_info 同口径（issue #428）：awk 按 $1 精确匹配键
+      # 并取首个 = 之后的完整值，替代 grep 子串匹配（误命中键名互为子串的其他键、
+      # 多匹配返回多行）与 awk -F= '{print $2}'（截断含 = 的值）；
+      # 去掉读取路径上强制 chmod 644 的副作用，非 root 安装写入的 600 权限不再被放宽
+      res=$(awk -F= -v k="${key}" '$1 == k { print substr($0, index($0, "=") + 1); exit }' "${INSTALL_INFO_FILE}" 2>/dev/null)
   fi
   echo "${res}"
 }
