@@ -60,23 +60,28 @@ inline std::vector<float> InitWMatrixRadix2(uint32_t radix, bool forward, bool i
 // 按 fftDirection 处理；K_2PI 复用 fft_common_core.h 公共常量（issue #271）
 inline std::vector<float> InitTMatrix(const std::vector<uint32_t>& radixVec, uint32_t iterIndex)
 {
-    uint32_t tempRow = radixVec[iterIndex] * 2;
-    uint32_t tempCol = 1;
-    for (uint32_t j = iterIndex + 1; j < radixVec.size(); j++) {
-        tempCol *= radixVec[j];
+    if (iterIndex >= radixVec.size() || radixVec[iterIndex] == 0) {
+        return {};
+    }
+    const size_t radix = static_cast<size_t>(radixVec[iterIndex]);
+    size_t tempCol = 1;
+    for (size_t j = static_cast<size_t>(iterIndex) + 1; j < radixVec.size(); j++) {
+        if (radixVec[j] == 0) {
+            return {};
+        }
+        tempCol *= static_cast<size_t>(radixVec[j]);
     }
 
-    size_t size = static_cast<size_t>(tempRow) * static_cast<size_t>(tempCol); // Note: uses tempRow*tempCol not tempRow*tempCol*2
+    const size_t size = radix * 2 * tempCol;
     std::vector<float> matrix(size, 0.f);
 
-    // Formula: angle = -2*pi/(tempRow/2 * tempCol) * i * j
-    // Note: tempRow/2 = radixVec[iterIndex]
-    double angle_base = -1.0 * K_2PI / (tempRow / 2 * tempCol);
+    // Formula: angle = -2*pi/(radix * tempCol) * i * j
+    const double angle_base = -1.0 * K_2PI / (static_cast<double>(radix) * static_cast<double>(tempCol));
 
-    for (uint32_t i = 0; i < tempRow / 2; ++i) {
-        for (uint32_t j = 0; j < tempCol; ++j) {
+    for (size_t i = 0; i < radix; ++i) {
+        for (size_t j = 0; j < tempCol; ++j) {
             // Layout: [2*i*tempCol + j] for real, [(2*i+1)*tempCol + j] for imag
-            double angle = angle_base * i * j;
+            const double angle = angle_base * static_cast<double>(i) * static_cast<double>(j);
             matrix[2 * i * tempCol + j] = static_cast<float>(cos(angle));
             matrix[(2 * i + 1) * tempCol + j] = static_cast<float>(sin(angle));
         }
