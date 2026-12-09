@@ -77,6 +77,27 @@ namespace Fft1DApiIntegrationTest {
         }
     }
 
+    // issue #655: arch35 R2C/C2R Stockham 直连入口 batches > INT32_MAX 拒绝——
+    // 同族五入口（#226/#324/#516）均已补齐该门禁，此前唯独 aclfftRfft1DFft/
+    // aclfftIrfft1DFft 遗漏；超 INT32_MAX 的 batches 按 int32 解读回绕为负，
+    // 入口先于宿主构表快返
+    static void run_batches_int32_max_reject_test(OpsFftTest::TestStats& stats) {
+        TEST_CASE_BEGIN("batches_int32_max_reject");
+        float dummy = 0.0f;
+        bool all_ok = true;
+        if (aclfftRfft1DFft(&dummy, &dummy, 512, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftRfft1DFft(&dummy, &dummy, 512, 0, 0xFFFFFFFFu, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftIrfft1DFft(&dummy, &dummy, 512, 0, 0x80000000u, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftIrfft1DFft(&dummy, &dummy, 512, 0, 0xFFFFFFFFu, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (all_ok) {
+            TEST_CASE_PASS_DETAIL(stats, "batches_int32_max_reject",
+                                   "arch35 aclfftRfft1DFft/aclfftIrfft1DFft reject batches > INT32_MAX with ACL_ERROR_INVALID_PARAM");
+        } else {
+            TEST_CASE_FAIL_DETAIL(stats, "batches_int32_max_reject",
+                                   "some arch35 Fft entry accepted batches > INT32_MAX (see build log)");
+        }
+    }
+
     void run_all_tests(aclrtStream stream, OpsFftTest::TestStats& stats) {
         std::vector<C2CTestCase> cases = {
             // radix-2 (N=2^k) -> arch35/fft/ : fft_c2c_arch35_multi_core
@@ -106,6 +127,7 @@ namespace Fft1DApiIntegrationTest {
         };
         OpsFftTest::RunBatchTests(stream, stats, "fft1_d", cases, run_c2c_case);
         run_batches_zero_reject_test(stats);
+        run_batches_int32_max_reject_test(stats);
         run_direction_contract_reject_test(stats);
         run_empty_decomposition_reject_test(stats);
     }

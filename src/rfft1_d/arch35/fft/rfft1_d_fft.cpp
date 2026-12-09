@@ -9,6 +9,7 @@
  */
 
 #include <exception>
+#include <limits>
 #include <new>
 
 #include "../rfft1_d.h"
@@ -190,6 +191,14 @@ static aclError ValidateRfft1DFftParams(
     // batches=0 时输入尺寸为 0，0 字节拷贝与空内核启动返回"成功"但输出缓冲未写入
     if (batches == 0) {
         std::cerr << "[ops-fft] aclfftRfft1DFft: batches=0 is not supported" << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    // batches 上界拒绝（issue #655，对齐 fft1_d_c2c.cpp #324 同族口径）：超界
+    // batches 会走完宿主 DFT/twiddle 构表与超量 aclrtMalloc 失败路径才失败，
+    // 先拒绝快返；与同族 batches > INT32_MAX 显式拒绝拓扑对齐，防后续 tiling
+    // 字段改动引入真截断
+    if (batches > static_cast<uint32_t>(std::numeric_limits<int32_t>::max())) {
+        std::cerr << "[ops-fft] aclfftRfft1DFft: batches=" << batches << " exceeds INT32_MAX" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     return ACL_SUCCESS;
