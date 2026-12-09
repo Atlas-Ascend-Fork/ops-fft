@@ -14,7 +14,7 @@ mk_custom_path() {
         return 0
     fi
     local _custom_path_file="$1"
-    while read line || [ -n "$line" ]
+    while read -r line || [ -n "$line" ]
     do
         local _custom_path="$(echo "$line" | cut --only-delimited -d= -f2)"
         if [ -z "$_custom_path" ]; then
