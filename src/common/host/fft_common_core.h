@@ -200,81 +200,38 @@ inline bool IsMixRadixValid(const std::vector<int64_t>& radixVec, int64_t fftN)
 
 inline void InitMixRadixLong(int64_t fftN, std::vector<int64_t>& radixVec)
 {
-    std::vector<int64_t> radixArr;
-    for (int64_t i = RADIX_ADDR_START; i >= RADIX_ADDR_END; i--)
-        radixArr.push_back(i);
+    struct SpecialRadixEntry {
+        int64_t len;
+        std::initializer_list<int64_t> radices;
+    };
+    static const SpecialRadixEntry kSpecialRadices[] = {
+        {RADIX_LEN_19683, {27, 9, 81}},
+        {RADIX_LEN_243, {27, 9}},
+        {RADIX_LEN_729, {27, 27}},
+        {RADIX_LEN_59049, {27, 27, 81}},
+        {RADIX_LEN_177147, {27, 81, 81}},
+        {RADIX_LEN_1594323, {27, 27, 27, 81}},
+        {RADIX_LEN_129140163, {27, 27, 27, 81, 81}},
+        {RADIX_LEN_625, {25, 25}},
+        {RADIX_LEN_3125, {25, 125}},
+        {RADIX_LEN_15625, {125, 125}},
+        {RADIX_LEN_78125, {25, 25, 125}},
+        {RADIX_LEN_390625, {25, 125, 125}},
+        {RADIX_LEN_2401, {49, 49}},
+        {RADIX_LEN_16807, {7, 49, 49}},
+        {RADIX_LEN_117649, {49, 49, 49}},
+        {RADIX_LEN_76800, {8, 80, 120}},
+    };
+    for (const auto& entry : kSpecialRadices) {
+        if (fftN == entry.len) {
+            radixVec.assign(entry.radices);
+            return;
+        }
+    }
     std::vector<int64_t> radixList;
     int64_t inputLen = fftN;
-    if (inputLen == RADIX_LEN_19683) {
-        radixVec = {27, 9, 81};
-        return;
-    }
-    if (inputLen == RADIX_LEN_243) {
-        // 243=3^5=27*9；原 {27,9,81} 系自 RADIX_LEN_19683 分支复制的笔误，乘积 19683!=243（issue #228）
-        radixVec = {27, 9};
-        return;
-    }
-    if (inputLen == RADIX_LEN_729) {
-        radixVec = {27, 27};
-        return;
-    }
-    if (inputLen == RADIX_LEN_59049) {
-        radixVec = {27, 27, 81};
-        return;
-    }
-    if (inputLen == RADIX_LEN_177147) {
-        radixVec = {27, 81, 81};
-        return;
-    }
-    if (inputLen == RADIX_LEN_1594323) {
-        radixVec = {27, 27, 27, 81};
-        return;
-    }
-    if (inputLen == RADIX_LEN_129140163) {
-        radixVec = {27, 27, 27, 81, 81};
-        return;
-    }
-    // RADIX_LEN_387420489（3^18）特化分支已删除（issue #595）：本函数唯一调用方为
-    // arch32 mix 族三入口，入口均已拒绝 n > 2^27，3^18 静态不可达，与 #269 不可达
-    // 分支清理先例同类
-    if (inputLen == RADIX_LEN_625) {
-        radixVec = {25, 25};
-        return;
-    }
-    if (inputLen == RADIX_LEN_3125) {
-        radixVec = {25, 125};
-        return;
-    }
-    if (inputLen == RADIX_LEN_15625) {
-        radixVec = {125, 125};
-        return;
-    }
-    if (inputLen == RADIX_LEN_78125) {
-        radixVec = {25, 25, 125};
-        return;
-    }
-    if (inputLen == RADIX_LEN_390625) {
-        radixVec = {25, 125, 125};
-        return;
-    }
-    if (inputLen == RADIX_LEN_2401) {
-        radixVec = {49, 49};
-        return;
-    }
-    if (inputLen == RADIX_LEN_16807) {
-        radixVec = {7, 49, 49};
-        return;
-    }
-    if (inputLen == RADIX_LEN_117649) {
-        radixVec = {49, 49, 49};
-        return;
-    }
-    if (inputLen == RADIX_LEN_76800) {
-        radixVec = {8, 80, 120};
-        return;
-    }
-    for (int64_t r : radixArr) {
-        while (inputLen % r == 0) {
+    for (int64_t r = RADIX_ADDR_START; r >= RADIX_ADDR_END; r--) {
+        while (inputLen > 1 && inputLen % r == 0) {
             radixList.push_back(r);
             inputLen /= r;
         }
@@ -389,8 +346,7 @@ inline void GenWMatrixLastStageForMultiLen(
             host[i * lda + j] = cos(-K_2PI / n1 * i * j);
             host[i * lda + ROUND_UP(n1, ROUND_16) + j] = sinSign * sin(-K_2PI / n1 * i * j);
             host[i * lda + TWO_MUL * ROUND_UP(n1, ROUND_16) + j] = -sinSign * sin(-K_2PI / n1 * i * j);
-            host[i * lda + TWO_MUL * ROUND_UP(n1, ROUND_16) + ROUND_UP(n1, ROUND_16) + j] =
-                cos(-K_2PI / n1 * i * j);
+            host[i * lda + TWO_MUL * ROUND_UP(n1, ROUND_16) + ROUND_UP(n1, ROUND_16) + j] = cos(-K_2PI / n1 * i * j);
         }
     }
 }
@@ -544,6 +500,9 @@ inline void InitMixRadixParam(
 inline int32_t InitAiVSplitWay(int64_t fftN, std::vector<int64_t>& radixVec)
 {
     int64_t stepLen = (int64_t)radixVec.size();
+    if (stepLen <= 0) {
+        return 1;
+    }
     int64_t n = fftN;
     int64_t n1 = radixVec[stepLen - 1];
     if (n1 == 0)
