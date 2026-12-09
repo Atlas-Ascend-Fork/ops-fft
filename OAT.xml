@@ -36,8 +36,6 @@
                 <filteritem type="filename" name="LICENSE-PACO" desc="PACO commercial license terms"/>
                 <filteritem type="filename" name="Third_Party_Open_Source_Software_List.yaml" desc="Third-party software manifest listing external licenses"/>
                 <filteritem type="filename" name="LICENSE" desc="Repository license full text, not source code"/>
-                <filteritem type="filepath" name="src/common/tiling/fft_tile_common.h" desc="Legacy license header non-conformance, remediation handled separately"/>
-                <filteritem type="filepath" name="src/rfft1_d/rfft1_d_size_utils.h" desc="Legacy license header non-conformance, remediation handled separately"/>
                 <filteritem type="filepath" name="tests/scripts/test_install_deps.sh" desc="Legacy license header non-conformance, remediation handled separately"/>
                 <filteritem type="filepath" name="requirements.txt" desc="Legacy license header non-conformance, remediation handled separately"/>
             </filefilter>
@@ -49,8 +47,10 @@
                 <filteritem type="filename" name="*.xml" desc="xml file"/>
                 <filteritem type="filename" name="*.csv" desc="xml csv"/>
                 <filteritem type="filename" name="*.info" desc="info file"/>
-                <!-- PACO FFT source retains its original authors' copyright notices. -->
-                <filteritem type="filepath" name="src/rfft1_d/arch32/.*" desc="PACO FFT original author copyright"/>
+                <!-- PACO FFT files now carry the Huawei CANN header block prepended above the
+                     original authors' copyright notices, which are kept verbatim (GPL-3.0-or-later
+                     requires retaining upstream notices); third-party owners stay filtered out. -->
+                <filteritem type="filepath" name="src/rfft1_d/arch32/.*" desc="PACO FFT original author copyright retained alongside Huawei CANN header"/>
                 <filteritem type="filename" name="COPYING-PACO" desc="PACO GPL-3.0 full text"/>
                 <filteritem type="filename" name="LICENSE-PACO" desc="PACO commercial license terms"/>
             </filefilter>
