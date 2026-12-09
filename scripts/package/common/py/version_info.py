@@ -109,7 +109,13 @@ class Version:
         self_tuple = tuple(self_list)
         other_tuple = tuple(other_list)
 
-        return self_tuple < other_tuple
+        try:
+            return self_tuple < other_tuple
+        except TypeError:
+            # 版本号允许字母段（match 只校验 [.a-zA-Z0-9]），非数字段经
+            # try_convert_to_int_list 后保持 str，与 int 段混合比较会抛
+            # TypeError；回退为整体字符串比较，不中断打包流程
+            return self.version < other.version
 
     def __str__(self):
         return self.version
