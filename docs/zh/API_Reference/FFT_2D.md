@@ -165,14 +165,20 @@ aclfftResult aclfftExecC2C(aclfftHandle     plan,
     其余尺寸在 aclfftMakePlan2d/aclfftPlan2d 创建期即返回 ACLFFT_NOT_SUPPORTED
     （issue #286 将校验自执行时点前移，原执行期报错口径见 issue #95；执行入口
     保留同域防御性二次检查）。
-  - batch在存储允许范围内应无额外约束。
+  - batch 取值 >0 且 ≤ $2^{31}-1$（INT32_MAX），并需在 batch×nx×ny 复数存储容量允许范围内：
+    `aclfftPlan2d`/`aclfftMakePlan2d` 的 batch 形参为 int，batch ≤ 0 在创建期即返回
+    ACLFFT_INVALID_SIZE；直连 `aclfftFft2DDd`（返回 aclError 域错误码）传 batch=0 或
+    batch > INT32_MAX 时执行期返回 ACL_ERROR_INVALID_PARAM（issue #193/#324）；仅当经
+    执行入口 `aclfftExecC2C` 调用时，内层 ACL_ERROR_INVALID_PARAM 才被统一翻译为
+    ACLFFT_NOT_IMPLEMENTED。plan 路径因创建期已拒绝 batch ≤ 0 且 int 形参不会超过
+    INT32_MAX，该门禁对 plan 路径不可达，属直连路径的防御性检查。
   - 输入的元素不支持inf、-inf和nan，如果输入中包含这些值， 那么结果为未定义。
 
 ### Ascend 910B（arch32）
 
 | 算子 | Kernel（接口） | 触发条件 | fftSize(nx) | fftSize(ny) | batch | 横向/纵向 | 前向/后向 | 输入类型 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| C2C | DD（`aclfftFft2DDd`） | 固定 DD 核，仅看尺寸组合（与质因数分解无关，issue #95） | nx ∈ {32,64,128} | ny ∈ {32,64,128} | 任意 | 2D | 前向+后向 | 复数（aclfftComplex） |
+| C2C | DD（`aclfftFft2DDd`） | 固定 DD 核，仅看尺寸组合（与质因数分解无关，issue #95） | nx ∈ {32,64,128} | ny ∈ {32,64,128} | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 2D | 前向+后向 | 复数（aclfftComplex） |
 
 - DD 核支持 9 种 (nx, ny) 组合：{32,64,128}×{32,64,128}。
 
