@@ -76,20 +76,26 @@ function(register_operator)
         endif()
     endif()
 
-    # 记录"至少一个算子以受支持架构注册"（issue #211）：供顶层判定是否需要
-    # 提前失败——仅跳过部分算子（如 fft2_d 无 arch32 目录）时正常继续
-    set_property(GLOBAL PROPERTY OPS_FFT_HAS_SUPPORTED_OPERATOR TRUE)
-
     # 检查 arch 目录是否存在
     set(ARCH_DIR_PATH "${CMAKE_CURRENT_SOURCE_DIR}/${ARG_ARCH_DIR}")
     if(NOT EXISTS "${ARCH_DIR_PATH}")
         message(STATUS "  Operator: ${ARG_NAME} - SKIPPED (no ${ARG_ARCH_DIR} directory for ${ASCEND_NPU_ARCH})")
         set_property(GLOBAL PROPERTY OP_${ARG_NAME}_SKIPPED TRUE)
+        get_property(_ANY_SUPPORTED GLOBAL PROPERTY OPS_FFT_HAS_SUPPORTED_OPERATOR)
+        if(NOT _ANY_SUPPORTED)
+            set_property(GLOBAL PROPERTY OPS_FFT_ALL_OPERATORS_SKIPPED TRUE)
+        endif()
         # 即使跳过，也加入算子主目录的 include path（让 fft_exec_api.cpp 能找到头文件）
         target_include_directories(${OPS_FFT} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
         return()
     endif()
     set_property(GLOBAL PROPERTY OP_${ARG_NAME}_SKIPPED FALSE)
+
+    # 记录"至少一个算子实际成功注册"（issue #211）：必须在 ${ARCH_DIR_PATH} 存在性校验之后设置，
+    # 并清零 OPS_FFT_ALL_OPERATORS_SKIPPED，避免仅跳过部分算子（如 fft2_d 无 arch35 目录）
+    # 时误触发全跳过失败，也避免全部所选算子均无对应 arch 目录时漏检产出空库
+    set_property(GLOBAL PROPERTY OPS_FFT_HAS_SUPPORTED_OPERATOR TRUE)
+    set_property(GLOBAL PROPERTY OPS_FFT_ALL_OPERATORS_SKIPPED FALSE)
 
     message(STATUS "  Operator: ${ARG_NAME}, ARCH_DIR: ${ARG_ARCH_DIR} (NPU: ${ASCEND_NPU_ARCH})")
 
