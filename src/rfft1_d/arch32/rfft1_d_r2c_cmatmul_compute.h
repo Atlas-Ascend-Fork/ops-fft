@@ -219,16 +219,10 @@ __aicore__ inline void CMatmulCustom<T>::ProcessComplex(int offsetA, int offsetB
 }
 
 template<typename T>
-template<DFTType dt>
 __aicore__ inline void CMatmulCustom<T>::Compute(const LocalTensor<T> &a2Local, const LocalTensor<T> &b2Local, const LocalTensor<T> &c1Local, int first, const int unitFlag, int batch) {
     MmadParams mmadParams;
-    if constexpr (dt == DFTType::Col) {
-        mmadParams.m = tailM;
-        mmadParams.n = tailN * batch;
-    } else {
-        mmadParams.m = tailM * batch;
-        mmadParams.n = tailN;
-    }
+    mmadParams.m = tailM;
+    mmadParams.n = tailN * batch;
     mmadParams.k = tailK;
     mmadParams.unitFlag = unitFlag ? 3 : 2;
     if (first) {

@@ -55,7 +55,6 @@ namespace Rfft1DR2CCommonKernel {
 using namespace::AscendC;
 
 enum class ComplexPart { Real, Imag, ImagNeg };
-enum class DFTType { Row, Col };
 
 template<typename T>
 class CMatmulCustom {
@@ -255,69 +254,30 @@ public:
         }
     }
 private:
-    template<ComplexPart cp, DFTType dt = DFTType::Col>
+    template<ComplexPart cp>
     __aicore__ inline void CopyInA(int64_t offsetA_1, int cnt, int batch) {
         LocalTensor<T> a1Local = inQueueA1.AllocTensor<T>();
-        if constexpr (dt == DFTType::Col) {
-            Nd2NzParams intriParamsMatA {
-                static_cast<uint16_t>(batch),
-                static_cast<uint16_t>(tailM),
-                static_cast<uint16_t>(tailK * cnt),
-                static_cast<uint16_t>(strideA * strideA * 3),
-                static_cast<uint16_t>(strideA),
-                static_cast<uint16_t>(tailM),
-                1,
-                static_cast<uint16_t>(tailM * tailK * cnt)
-            };
-            if constexpr (cp == ComplexPart::Real)
-                DataCopy(a1Local, aRealGlobal[offsetA_1], intriParamsMatA);
-            else if constexpr (cp == ComplexPart::Imag)
-                DataCopy(a1Local, aImagGlobal[offsetA_1], intriParamsMatA);
-            else
-                DataCopy(a1Local, aImagNegGlobal[offsetA_1], intriParamsMatA);
-        } else {
-            Nd2NzParams intriParamsMatA {
-                static_cast<uint16_t>(batch),
-                static_cast<uint16_t>(tailM),
-                static_cast<uint16_t>(tailK * cnt),
-                static_cast<uint16_t>(strideBatchB),
-                static_cast<uint16_t>(strideA),
-                static_cast<uint16_t>(tailM),
-                1,
-                static_cast<uint16_t>(tailM * tailK * cnt)
-            };
-            if constexpr (cp == ComplexPart::Real)
-                DataCopy(a1Local, bRealGlobal[offsetA_1], intriParamsMatA);
-            else
-                DataCopy(a1Local, bImagGlobal[offsetA_1], intriParamsMatA);
-        }
+        Nd2NzParams intriParamsMatA {
+            static_cast<uint16_t>(batch),
+            static_cast<uint16_t>(tailM),
+            static_cast<uint16_t>(tailK * cnt),
+            static_cast<uint16_t>(strideA * strideA * 3),
+            static_cast<uint16_t>(strideA),
+            static_cast<uint16_t>(tailM),
+            1,
+            static_cast<uint16_t>(tailM * tailK * cnt)
+        };
+        if constexpr (cp == ComplexPart::Real)
+            DataCopy(a1Local, aRealGlobal[offsetA_1], intriParamsMatA);
+        else if constexpr (cp == ComplexPart::Imag)
+            DataCopy(a1Local, aImagGlobal[offsetA_1], intriParamsMatA);
+        else
+            DataCopy(a1Local, aImagNegGlobal[offsetA_1], intriParamsMatA);
         inQueueA1.EnQue(a1Local);
     }
-    template<ComplexPart cp, DFTType dt = DFTType::Col>
+    template<ComplexPart cp>
     __aicore__ inline void CopyInB(int64_t offsetB_1, int cnt, int batch) {
-        if constexpr (dt == DFTType::Col) {
-            CopyInBLayout<cp, false>(offsetB_1, cnt, batch);
-            return;
-        } else {
-            LocalTensor<T> b1Local = inQueueB1.AllocTensor<T>();
-            Nd2NzParams intriParamsMatB {
-                static_cast<uint16_t>(batch),
-                static_cast<uint16_t>(tailK * cnt),
-                static_cast<uint16_t>(tailN),
-                static_cast<uint16_t>(strideB * strideB * 3),
-                static_cast<uint16_t>(strideB),
-                static_cast<uint16_t>(tailK * cnt),
-                1,
-                static_cast<uint16_t>(tailN * tailK * cnt)
-            };
-            if constexpr (cp == ComplexPart::Real)
-                DataCopy(b1Local, aRealGlobal[offsetB_1], intriParamsMatB);
-            else if constexpr (cp == ComplexPart::Imag)
-                DataCopy(b1Local, aImagGlobal[offsetB_1], intriParamsMatB);
-            else
-                DataCopy(b1Local, aImagNegGlobal[offsetB_1], intriParamsMatB);
-            inQueueB1.EnQue(b1Local);
-        }
+        CopyInBLayout<cp, false>(offsetB_1, cnt, batch);
     }
     template<ComplexPart cp, bool Transposed, bool BatchMerged = false>
     __aicore__ inline void CopyInBLayout(int64_t offsetB, int cnt, int batch) {
@@ -411,7 +371,6 @@ private:
         LoadData<T>(b2Local, b1Local[splitIdx * baseK * tailN * batch], loadDataParams);
         inQueueB2.EnQue(b2Local);
     }
-    template<DFTType dt = DFTType::Col>
     __aicore__ inline void Compute(const LocalTensor<T> &a2Local, const LocalTensor<T> &b2Local, const LocalTensor<T> &c1Local, int first, const int unitFlag, int batch = 1);
     template<bool BatchedA>
     __aicore__ inline void ComputeBatched(const LocalTensor<T> &a2Local, const LocalTensor<T> &b2Local, const LocalTensor<T> &c1Local, int first, const int unitFlag, int batch = 1);
