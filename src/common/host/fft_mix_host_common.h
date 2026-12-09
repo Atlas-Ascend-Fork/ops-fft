@@ -117,6 +117,11 @@ inline aclError AllocMixFftDevBuffers(MixFftDevBuffers &dev, size_t inputSize, s
                                       size_t inIdxAllocSize, size_t aTableAllocSize, size_t bTableAllocSize,
                                       size_t outputIndexAllocSize, int64_t totalWs)
 {
+    if (inputSize == 0 || outputSize == 0 || dftLen == 0 || radixListSize == 0 ||
+        inIdxAllocSize == 0 || aTableAllocSize == 0 || bTableAllocSize == 0 ||
+        outputIndexAllocSize == 0 || totalWs <= 0) {
+        return ACL_ERROR_INVALID_PARAM;
+    }
     void *ptr = nullptr;
     CHECK_ACL(aclrtMalloc(&ptr, inputSize, ACL_MEM_MALLOC_HUGE_FIRST));
     dev.in.reset(ptr);
