@@ -72,7 +72,10 @@ upgrade_latest_manager() {
     latest_version_info="$var_path/manager/version.info"
     if [ -f "$latest_version_info" ]; then
         get_version latest_manager_version "$latest_version_info"
-        get_version local_manager_version "latest_manager/version.info"
+        # issue #627：待安装包内版本号改用绝对路径，原相对路径依赖调用方
+        # 恰好位于 latest_manager 包目录，否则读不到文件被 set_default 兜底
+        # 为 "0"，升级安装被静默跳过或误触发
+        get_version local_manager_version "$(pwd -P)/latest_manager/version.info"
 
         set_default "latest_manager_version" "$latest_manager_version" "0"
         set_default "local_manager_version" "$local_manager_version" "0"
@@ -147,7 +150,8 @@ notify_latest_manager_installed() {
     local local_manager_version
     local ext_params
 
-    get_version local_manager_version "latest_manager/version.info"
+    # issue #627：同款相对路径改绝对路径，避免 cwd 不符时读到空版本
+    get_version local_manager_version "$(pwd -P)/latest_manager/version.info"
     set_default "local_manager_version" "$local_manager_version" "0"
 
     if [ "$INCREMENT" = "y" ]; then
