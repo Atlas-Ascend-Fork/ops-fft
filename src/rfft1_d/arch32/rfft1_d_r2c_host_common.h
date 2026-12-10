@@ -291,9 +291,10 @@ inline bool GetFft3Factors(uint32_t n, int &n1, int &n2, int &n3)
     if (n == 0) return false;
     int64_t fftN = static_cast<int64_t>(n);
     n1 = RootCeil(fftN, 3);
-    if (n1 == 0 || n1 <= 0) return false;
+    // nX <= 0 已覆盖 0，多余的 nX == 0 恒假臂删除（issue #654，#614 同款收敛遗漏点）
+    if (n1 <= 0) return false;
     n2 = RootCeil(fftN / n1, 2);
-    if (n2 == 0 || n2 <= 0) return false;
+    if (n2 <= 0) return false;
     n3 = fftN / n1 / n2;
     // 因子乘积回等校验（issue #292）：非 2 幂 n 的 RootCeil 上取整分解不再整除
     // （如 n=7 得 2*2*1=4 != 7），失真分解仍返回 true，内核按错误结构静默算错
