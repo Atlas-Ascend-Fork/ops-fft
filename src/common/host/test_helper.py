@@ -136,8 +136,8 @@ def parse_case_filter(raw):
     """
     if not raw:
         return None
-    names = [item.strip() for item in raw.split(",") if item.strip()]
-    return names or None
+    names = (item.strip() for item in raw.split(","))
+    return list(dict.fromkeys(filter(None, names))) or None
 
 
 def compare_main(curr_dir, configs):
