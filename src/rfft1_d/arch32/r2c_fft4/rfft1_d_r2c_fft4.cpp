@@ -61,11 +61,12 @@ static bool GetFft4Factors(uint32_t n, int &n1, int &n2, int &n3, int &n4)
     if (n == 0) return false;
     int64_t fftN = static_cast<int64_t>(n);
     n1 = RfftHost::RootCeil(fftN, 4);
-    if (n1 == 0 || n1 <= 0) return false;
+    // nX <= 0 已覆盖 0（issue #614）：恒假子条件 nX == 0 化简，写法对齐 r2c_fft2
+    if (n1 <= 0) return false;
     n2 = RfftHost::RootCeil(fftN / n1, 3);
-    if (n2 == 0 || n2 <= 0) return false;
+    if (n2 <= 0) return false;
     n3 = RfftHost::RootCeil(fftN / n1 / n2, 2);
-    if (n3 == 0 || n3 <= 0) return false;
+    if (n3 <= 0) return false;
     n4 = fftN / n1 / n2 / n3;
     // 因子乘积回等校验（issue #292）：非 2 幂 n 的分解乘积不等于 n，显式拒绝
     if (static_cast<int64_t>(n1) * n2 * n3 * n4 != fftN) return false;

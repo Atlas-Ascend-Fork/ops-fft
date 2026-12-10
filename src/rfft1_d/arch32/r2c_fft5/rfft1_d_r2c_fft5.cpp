@@ -65,17 +65,14 @@ static bool GetFft5Factors(uint32_t n, int& halfN, int& n1, int& n2, int& n3, in
         return false;
     halfN = static_cast<int>(n / 2);
     n1 = RfftHost::RootCeil(halfN, 5);
-    if (n1 == 0 || n1 <= 0)
-        return false;
+    // nX <= 0 已覆盖 0（issue #614）：恒假子条件 nX == 0 化简，写法对齐 r2c_fft2
+    if (n1 <= 0) return false;
     n2 = RfftHost::RootCeil(halfN / n1, 4);
-    if (n2 == 0 || n2 <= 0)
-        return false;
+    if (n2 <= 0) return false;
     n3 = RfftHost::RootCeil(halfN / n1 / n2, 3);
-    if (n3 == 0 || n3 <= 0)
-        return false;
+    if (n3 <= 0) return false;
     n4 = RfftHost::RootCeil(halfN / n1 / n2 / n3, 2);
-    if (n4 == 0 || n4 <= 0)
-        return false;
+    if (n4 <= 0) return false;
     n5 = halfN / n1 / n2 / n3 / n4;
     // 因子乘积回等校验（issue #292）：非 2 幂 n 的分解乘积不等于 halfN，显式拒绝
     if (static_cast<int64_t>(n1) * n2 * n3 * n4 * n5 != halfN)
