@@ -463,7 +463,8 @@ inline void InitMixRadixParam(
         batchPartLen = batchRemain;
     if (n > maxFloat * RADIX_LEN_FIVE_NUM)
         batchPartLen = batchSize;
-    int64_t tmpWsMax = (stepLen == 1) ? 0 : batchPartLen * 2 * fftN * sizeof(float);
+    constexpr int64_t kFloatBytes = static_cast<int64_t>(sizeof(float));
+    int64_t tmpWsMax = (stepLen == 1) ? 0 : batchPartLen * 2 * fftN * kFloatBytes;
     int64_t n0 = 1, tmpWsSync = 0;
     for (int64_t s = 0; s < stepLen; s++) {
         int64_t n1 = radixVec[s];
@@ -473,19 +474,19 @@ inline void InitMixRadixParam(
         int32_t tM0, tN0, tK0;
         getTile(n1, (n2 > 1) ? n2 : n0, s, stepLen, tM0, tN0, tK0);
         int64_t N2p = ROUND_UP(n2, tN0);
-        int64_t bLen = L0AB_BUF * 2 / (tK0 * tN0);
+        int64_t bLen = L0AB_BUF * 2 / (static_cast<int64_t>(tK0) * tN0);
         bLen += (bLen == 0);
         int64_t tmpNow = 32;
         // s != 0 冗余判断删除（issue #269）：|| 短路后右操作数仅在 s != 0 时求值，
         // 其中 s != 0 恒真
         if (s == 0 || (stepLen >= RADIX_LEN_FOUR_NUM && s < stepLen - RADIX_LEN_EVEN_NUM))
-            tmpNow = batchPartLen * n0 * TWO_MUL * n1 * N2p * sizeof(float);
+            tmpNow = batchPartLen * n0 * TWO_MUL * n1 * N2p * kFloatBytes;
         if (stepLen >= RADIX_LEN_THREE_NUM && s == stepLen - RADIX_LEN_EVEN_NUM)
-            tmpNow = batchPartLen * n0 * TWO_MUL * n1 * tN0 * sizeof(float);
+            tmpNow = batchPartLen * n0 * TWO_MUL * n1 * tN0 * kFloatBytes;
         if (s == stepLen - 1)
-            tmpNow = batchPartLen * TWO_MUL * ROUND_UP(n1, ROUND_16) * ROUND_UP(n0, tN0) * sizeof(float);
+            tmpNow = batchPartLen * TWO_MUL * ROUND_UP(n1, ROUND_16) * ROUND_UP(n0, tN0) * kFloatBytes;
         tmpNow = ROUND_UP(tmpNow, RADIX_ADDR_START);
-        int64_t tmpNowSync = 20 * 2 * bLen * tM0 * tN0 * sizeof(float);
+        int64_t tmpNowSync = static_cast<int64_t>(20) * 2 * bLen * tM0 * tN0 * kFloatBytes;
         tmpWsMax = std::max(tmpNow, tmpWsMax);
         tmpWsSync = std::max(tmpNowSync, tmpWsSync);
         n0 *= n1;
@@ -493,7 +494,7 @@ inline void InitMixRadixParam(
     wsIn = ROUND_UP(TWO_MUL * tmpWsMax, ROUND_32);
     wsOut = ROUND_UP(TWO_MUL * tmpWsMax, ROUND_32);
     wsSync = ROUND_UP(tmpWsSync, ROUND_32);
-    wsC2c = ROUND_UP((int64_t)sizeof(float) * 2 * fftN * batchSize, ROUND_32);
+    wsC2c = ROUND_UP(kFloatBytes * 2 * fftN * batchSize, ROUND_32);
     wsAux = AUXILSIZE;
 }
 
@@ -514,12 +515,12 @@ inline int32_t InitAiVSplitWay(int64_t fftN, std::vector<int64_t>& radixVec)
         tN0 = 1;
     if (tK0 == 0)
         tK0 = 1;
-    int64_t bLen = L0AB_BUF * 2 / (tN0 * tK0);
+    int64_t bLen = L0AB_BUF * 2 / (static_cast<int64_t>(tN0) * tK0);
     bLen += (bLen == 0);
     int32_t aivSplitWay =
         (bLen > 1 && (n1 <= AIV_SPLIT_LAST_RADIX_THRESHOLD || (n1 <= AUXILSIZE && n0 <= (int64_t)8))) ?
             1 :
-            ((L0AB_BUF / (tK0 * tN0) >= 1) ? AIVSPLITWAY_TWO : AIVSPLITWAY_THREE);
+            ((L0AB_BUF / (static_cast<int64_t>(tK0) * tN0) >= 1) ? AIVSPLITWAY_TWO : AIVSPLITWAY_THREE);
     return aivSplitWay;
 }
 
