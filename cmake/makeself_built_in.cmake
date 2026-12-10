@@ -21,8 +21,12 @@ file(REMOVE_RECURSE "${STAGING_DIR}")
 file(MAKE_DIRECTORY "${STAGING_DIR}")
 
 # 执行安装到临时目录
+set(install_config_args)
+if(NOT "${CPACK_BUILD_CONFIG}" STREQUAL "")
+    list(APPEND install_config_args --config "${CPACK_BUILD_CONFIG}")
+endif()
 execute_process(
-    COMMAND "${CMAKE_COMMAND}" --install "${CPACK_CMAKE_BINARY_DIR}" --prefix "${STAGING_DIR}"
+    COMMAND "${CMAKE_COMMAND}" --install "${CPACK_CMAKE_BINARY_DIR}" --prefix "${STAGING_DIR}" ${install_config_args}
     RESULT_VARIABLE INSTALL_RESULT
 )
 
