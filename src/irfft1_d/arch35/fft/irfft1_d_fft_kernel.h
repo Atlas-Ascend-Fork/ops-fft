@@ -28,15 +28,6 @@ __simt_callee__ inline void ComplexMul(
     ci = ar * bi + ai * br;
 }
 
-__simt_callee__ inline int32_t FindRadix(int64_t n)
-{
-    if (n % 2 == 0) return 2;
-    if (n % 3 == 0) return 3;
-    if (n % 5 == 0) return 5;
-    if (n % 7 == 0) return 7;
-    return 0;
-}
-
 __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftC2RHermitianExpand(
     __gm__ float * __restrict__ gm_input,
     __gm__ float * __restrict__ gm_workspace,
