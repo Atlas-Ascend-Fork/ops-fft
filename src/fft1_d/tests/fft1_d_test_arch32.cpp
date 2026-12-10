@@ -274,6 +274,29 @@ namespace Fft1DApiIntegrationTest {
         }
     }
 
+    // aclfftFft1DN 对 64..4096 仅能拆出 2 阶段因子，8192/16384 由 FftB 承接；
+    // 结合文档 32768<=nx<=2^27 下限应显式拒绝 n < 32768
+    static void run_fft_n_min_size_reject_test(OpsFftTest::TestStats& stats) {
+        TEST_CASE_BEGIN("fft_n_min_size_reject");
+        float dummy = 0.0f;
+        bool all_ok = true;
+        const uint32_t bad_sizes[] = {
+            32u, 64u, 128u, 1024u, 4096u, 8192u, 16384u
+        };
+        for (uint32_t n : bad_sizes) {
+            if (aclfftFft1DN(&dummy, &dummy, n, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) {
+                all_ok = false;
+            }
+        }
+        if (all_ok) {
+            TEST_CASE_PASS_DETAIL(stats, "fft_n_min_size_reject",
+                                  "aclfftFft1DN rejects n < 32768 with ACL_ERROR_INVALID_PARAM");
+        } else {
+            TEST_CASE_FAIL_DETAIL(stats, "fft_n_min_size_reject",
+                                  "aclfftFft1DN accepted n < 32768 or returned wrong error code");
+        }
+    }
+
     void run_all_tests(aclrtStream stream, OpsFftTest::TestStats& stats) {
         OpsFftTest::RunBatchTests(stream, stats, "fft1_d", build_precision_cases(), run_c2c_case);
         run_vertical_unsupported_test(stats);
@@ -284,6 +307,7 @@ namespace Fft1DApiIntegrationTest {
         run_isforward_domain_reject_test(stats);
         run_array_near_macro_test(stats);
         run_mix_twlen_zero_direct_exec_test(stream, stats);
+        run_fft_n_min_size_reject_test(stats);
     }
 
 }

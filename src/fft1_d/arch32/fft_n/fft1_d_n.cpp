@@ -24,11 +24,10 @@
 #include "fft1_d_n_kernel.h"
 
 /* ========================================================================== */
-/* fft_n: radix-2 large FFT (power of 2, 64 <= n <= 2^27) implementation      */
+/* fft_n: radix-2 large FFT (power of 2, 32768 <= n <= 2^27) implementation   */
 /* ========================================================================== */
-// 支持域与入口校验对齐（issue #278）：原 "n >= 32768" 为过时描述，入口实际校验
-// n 为 2 的幂且 ∈ [64, 2^27]（:306 日志、InitRadix 首分支 64..4096），小 n 已归入
-// 本入口；口径与 docs/zh/API_Reference/FFT_1D.md 约束表一致
+// 支持域与 docs/zh/API_Reference/FFT_1D.md（32768 <= n <= 2^27）及内核三阶段分解一致：
+// n <= 4096 时 InitRadix 仅拆出 2 阶段因子，末轮 N 退化为 1 导致 combine_RI 零字节写回
 // FFT1_D_N_MAX_ITERATION 统一引用 fft1_d_n_tilingdata.h 的 constexpr（issue #275）：
 // 原 cpp 侧 #define 与 tilingdata 同名常量双定义，单侧调参（如迭代上限改 6）时
 // 宏影响本文件循环边界、常量影响 tilingdata 数组容量，失配将导致越界或截断
@@ -244,11 +243,12 @@ static aclError ValidateFft1DNParams(
         std::cerr << "[ops-fft] aclfftFft1DN: n must be power of 2, got " << n << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
-    // n < 64 校验（issue #116）：InitRadix 对 n<64 落入 else 分支固定生成
-    // {8,8,8,8,8}（乘积 32768 != n），内核按 32768 点流水处理造成设备越界
-    // 读写；n>=64 下限与首个 {8,8} 分支衔接
-    if (n < 64) {
-        std::cerr << "[ops-fft] aclfftFft1DN: n=" << n << " below minimum supported 64 (InitRadix domain)" << std::endl;
+    // n < 32768（N_DOING_15）校验：64..4096 在 InitRadix 仅拆出 2 阶段因子，末轮
+    // N = inputN/radix/pre_radix 退化为 1，combine_RI DataCopy blockLen=2*N0/8==0
+    // 静默零字节写回；8192/16384 由 FftB 路径承接，未接入本内核；
+    // 整体下界对齐 FFT_1D.md（32768<=nx<=2^27）及 exec 分发门限
+    if (n < static_cast<uint32_t>(N_DOING_15)) {
+        std::cerr << "[ops-fft] aclfftFft1DN: n=" << n << " below minimum supported 32768" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     // batch 上界校验（issue #119）：API 签名为 uint32_t，batch > INT32_MAX 时
