@@ -5,7 +5,7 @@
 # THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
-"""Host unit tests: aclfftRfft1DR2CFft31 and Fft32 enforce valid n ranges."""
+"""Host unit tests: aclfftRfft1DR2CFft31/Fft32/Fft4/Fft5 enforce valid n ranges."""
 
 import re
 import shutil
@@ -21,6 +21,12 @@ FFT31_SRC = (
 FFT32_SRC = (
     ROOT / "src" / "rfft1_d" / "arch32" / "r2c_fft3_2" / "rfft1_d_r2c_fft3_2.cpp"
 )
+FFT4_SRC = (
+    ROOT / "src" / "rfft1_d" / "arch32" / "r2c_fft4" / "rfft1_d_r2c_fft4.cpp"
+)
+FFT5_SRC = (
+    ROOT / "src" / "rfft1_d" / "arch32" / "r2c_fft5" / "rfft1_d_r2c_fft5.cpp"
+)
 
 TILING_HDR = (
     "#pragma once\n"
@@ -31,6 +37,8 @@ TILING_HDR = (
     "    uint32_t n1{0};\n"
     "    uint32_t n2{0};\n"
     "    uint32_t n3{0};\n"
+    "    uint32_t n4{0};\n"
+    "    uint32_t n5{0};\n"
     "};\n"
 )
 
@@ -43,8 +51,12 @@ STUB_HEADERS = {
     "lib/matmul_intf.h": "#pragma once\n",
     "rfft1_d_r2c_fft3_1_kernel.h": "#pragma once\n",
     "rfft1_d_r2c_fft3_2_kernel.h": "#pragma once\n",
+    "rfft1_d_r2c_fft4_kernel.h": "#pragma once\n",
+    "rfft1_d_r2c_fft5_kernel.h": "#pragma once\n",
     "rfft1_d_r2c_fft3_1_tilingdata.h": TILING_HDR,
     "rfft1_d_r2c_fft3_2_tilingdata.h": TILING_HDR,
+    "rfft1_d_r2c_fft4_tilingdata.h": TILING_HDR,
+    "rfft1_d_r2c_fft5_tilingdata.h": TILING_HDR,
     "tiling/platform/platform_ascendc.h": (
         "#pragma once\n"
         "#include <cstdint>\n"
@@ -143,6 +155,52 @@ int main() {
 }
 """
 
+TEST_DRIVER45 = r"""
+#include <cassert>
+#include <cstdint>
+#include "rfft1_d.h"
+
+int g_kernel_launches = 0;
+
+int main() {
+    float dummy_in[4] = {};
+    float dummy_out[4] = {};
+
+    const uint32_t fft4_bad[] = {2u, 1024u, 2097152u, 67108864u};
+    for (uint32_t n : fft4_bad) {
+        g_kernel_launches = 0;
+        assert(aclfftRfft1DR2CFft4(dummy_in, dummy_out, n, 1u, 1, nullptr) ==
+               100000);
+        assert(g_kernel_launches == 0);
+    }
+
+    const uint32_t fft4_ok[] = {4194304u, 33554432u};
+    for (uint32_t n : fft4_ok) {
+        g_kernel_launches = 0;
+        assert(aclfftRfft1DR2CFft4(dummy_in, dummy_out, n, 1u, 1, nullptr) ==
+               0);
+        assert(g_kernel_launches == 1);
+    }
+
+    const uint32_t fft5_bad[] = {2u, 33554432u, 1073741824u};
+    for (uint32_t n : fft5_bad) {
+        g_kernel_launches = 0;
+        assert(aclfftRfft1DR2CFft5(dummy_in, dummy_out, n, 1u, 1, nullptr) ==
+               100000);
+        assert(g_kernel_launches == 0);
+    }
+
+    const uint32_t fft5_ok[] = {67108864u};
+    for (uint32_t n : fft5_ok) {
+        g_kernel_launches = 0;
+        assert(aclfftRfft1DR2CFft5(dummy_in, dummy_out, n, 1u, 1, nullptr) ==
+               0);
+        assert(g_kernel_launches == 1);
+    }
+    return 0;
+}
+"""
+
 
 def _prepare_host_tu(src_text: str) -> str:
     """Normalize local includes and stub Ascend kernel launch."""
@@ -155,20 +213,30 @@ def _prepare_host_tu(src_text: str) -> str:
         "namespace RfftHost = Rfft1DR2CCommonHost;",
         "extern int g_kernel_launches;\nnamespace RfftHost = Rfft1DR2CCommonHost;",
     )
-    pattern = re.compile(
+    # fft3_1/fft3_2: kernel launch inside the RunFft3 launch lambda
+    pattern3 = re.compile(
         r"Rfft1DR2CFft\w+Kernel::fft3_[12]_r2c<<<.*?>>>\(.*?\);\s*\}",
         re.DOTALL,
     )
-    stub = (
+    stub3 = (
         "(void)coreNum;\n"
         "            (void)stream;\n"
         "            (void)dev;\n"
         "            ++g_kernel_launches;\n"
         "        }"
     )
-    patched, count = pattern.subn(stub, text, count=1)
-    assert count == 1, "kernel launch pattern did not match"
-    return patched
+    # fft4/fft5: kernel launch inside the static launch helper
+    pattern45 = re.compile(
+        r"Rfft1DR2CFft[45]Kernel::fft[45]_r2c<<<.*?>>>\(.*?\);",
+        re.DOTALL,
+    )
+    stub45 = "(void)coreNum; ++g_kernel_launches;"
+    matches3 = pattern3.findall(text)
+    matches45 = pattern45.findall(text)
+    assert len(matches3) + len(matches45) == 1, "kernel launch pattern did not match"
+    if matches3:
+        return pattern3.sub(stub3, text, count=1)
+    return pattern45.sub(stub45, text, count=1)
 
 
 def test_r2c_fft3_entry_guards():
@@ -179,6 +247,16 @@ def test_r2c_fft3_entry_guards():
     assert "if (n < kMinFft3N || n > kMaxFft31N)" in s1
     assert "kMinFft3N = 1024u" in s2 and "kMaxFft32N = 2097152u" in s2
     assert "if (n < kMinFft3N || n > kMaxFft32N)" in s2
+
+
+def test_r2c_fft45_entry_guards():
+    """Verify Fft4 and Fft5 enforce documented n ranges at entry (issue #652)."""
+    s4 = FFT4_SRC.read_text(encoding="utf-8")
+    s5 = FFT5_SRC.read_text(encoding="utf-8")
+    assert "kMinFft4N = 2097152u" in s4 and "kMaxFft4N = 33554432u" in s4
+    assert "if (n <= kMinFft4N || n > kMaxFft4N)" in s4
+    assert "kMinFft5N = 33554432u" in s5 and "kMaxFft5N = 536870912u" in s5
+    assert "if (n <= kMinFft5N || n > kMaxFft5N)" in s5
 
 
 def test_aclfft_rfft1d_r2c_fft3_n_ranges(tmp_path):
@@ -217,6 +295,55 @@ def test_aclfft_rfft1d_r2c_fft3_n_ranges(tmp_path):
         str(tu1),
         str(tu2),
         str(driver),
+        "-o",
+        str(exe),
+    ]
+    subprocess.run(cmd, check=True)
+    subprocess.run([str(exe)], check=True)
+
+
+def test_aclfft_rfft1d_r2c_fft45_n_ranges(tmp_path):
+    """Host compile Fft4 and Fft5 to verify out-of-range n is rejected.
+
+    In-range full-path cases stop at the smallest in-domain power of two
+    (fft4: 2^22, fft5: 2^26) to bound host memory usage; the 2^25/2^29 top
+    edges are pinned by the source-level guard assertions above, and n > 2^29
+    rejection is exercised through ValidateR2CPowerOfTwoEntry (issue #464).
+    """
+    compiler = shutil.which("g++")
+    if compiler is None:
+        pytest.skip("g++ required for r2c fft4/fft5 entry range test")
+
+    inc = tmp_path / "stubs"
+    for rel, content in STUB_HEADERS.items():
+        path = inc / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    tu4 = tmp_path / "fft4_host.cpp"
+    tu5 = tmp_path / "fft5_host.cpp"
+    tu4.write_text(
+        _prepare_host_tu(FFT4_SRC.read_text(encoding="utf-8")), encoding="utf-8"
+    )
+    tu5.write_text(
+        _prepare_host_tu(FFT5_SRC.read_text(encoding="utf-8")), encoding="utf-8"
+    )
+    driver45 = tmp_path / "driver45.cpp"
+    driver45.write_text(TEST_DRIVER45, encoding="utf-8")
+    exe = tmp_path / "test_fft45_ranges"
+
+    cmd = [
+        compiler,
+        "-std=c++17",
+        "-O2",
+        "-I" + str(inc),
+        "-I" + str(ROOT / "src" / "rfft1_d"),
+        "-I" + str(ROOT / "src" / "rfft1_d" / "arch32"),
+        "-I" + str(ROOT / "src" / "common" / "host"),
+        "-I" + str(ROOT / "src" / "common" / "tiling"),
+        str(tu4),
+        str(tu5),
+        str(driver45),
         "-o",
         str(exe),
     ]

@@ -252,6 +252,17 @@ static aclError AclfftRfft1DR2CFft5Inner(float* x, float* y, uint32_t n, uint32_
     }
     // n==0/batches==0 与 batch*(n+2) 上界门禁（issue #239，防直连绕过 exec 层）
     CHECK_ACL(RfftHost::ValidateR2CPowerOfTwoEntry("aclfftRfft1DR2CFft5", n, batches, isForward));
+    // FFT_5 档位域收口（issue #652，对齐 Fft31/Fft32/Fft4 区间门禁口径）：exec 分发层
+    // DispatchPowerOfTwoR2C 仅将 (2^25, 2^29] 路由至本档（n > 2^25 兜底走 Fft5，
+    // 2^29 为文档承诺域上界），跨档 n 直连时内核布局脱离 dispatch 域推导绑定，
+    // 显式拒绝
+    constexpr uint32_t kMinFft5N = 33554432u;  // FFT_4，档位域下界（不含）
+    constexpr uint32_t kMaxFft5N = 536870912u; // 2^29，文档承诺域上界（含）
+    if (n <= kMinFft5N || n > kMaxFft5N) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft5: n=" << n
+                  << " is not supported (33554432 < n <= 536870912)" << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
     int halfN = 0, n1 = 0, n2 = 0, n3 = 0, n4 = 0, n5 = 0;
     if (!GetFft5Factors(n, halfN, n1, n2, n3, n4, n5))
         return ACL_ERROR_INVALID_PARAM;

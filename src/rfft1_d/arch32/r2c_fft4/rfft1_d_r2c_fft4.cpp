@@ -147,6 +147,17 @@ extern "C" aclError aclfftRfft1DR2CFft4(float *x, float *y, uint32_t n,
 {
     // n==0/batches==0 与 batch*(n+2) 上界门禁（issue #239，防直连绕过 exec 层）
     CHECK_ACL(RfftHost::ValidateR2CPowerOfTwoEntry("aclfftRfft1DR2CFft4", n, batches, isForward));
+    // FFT_4 档位域收口（issue #652，对齐 Fft31/Fft32 区间门禁口径）：exec 分发层
+    // DispatchPowerOfTwoR2C 仅将 (2^21, 2^25] 路由至本档（n ≤ 2^21 走 Fft32、
+    // n ≤ 2^25 走 Fft4），跨档 n 直连时 row/col 排布脱离 dispatch 域推导绑定，
+    // 显式拒绝
+    constexpr uint32_t kMinFft4N = 2097152u;   // FFT_3_2，档位域下界（不含）
+    constexpr uint32_t kMaxFft4N = 33554432u;  // FFT_4，档位域上界（含）
+    if (n <= kMinFft4N || n > kMaxFft4N) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft4: n=" << n
+                  << " is not supported (2097152 < n <= 33554432)" << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
     int n1 = 0, n2 = 0, n3 = 0, n4 = 0;
     if (!GetFft4Factors(n, n1, n2, n3, n4)) return ACL_ERROR_INVALID_PARAM;
     // 平台管理器实例判空（issue #470）：实例为空时 GetCoreNum 返回 0，统一判 0
