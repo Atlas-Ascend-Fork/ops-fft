@@ -446,8 +446,9 @@ clean_before_reinstall() {
           logandprint "[INFO]: ops_fft package has been installed at $(get_installed_info "${KEY_INSTALLED_PATH}"), version $(get_installed_info "${KEY_INSTALLED_VERSION}"), this package version is ${RUN_PKG_VERSION}, do you want to continue? [y/n]"
       fi
       while true; do
-          if ! read -r yn; then
-              logandprint "[ERROR]: stdin is closed; use non-interactive options or --quiet"
+          # issue #634：检查 read 返回值，stdin 关闭/EOF 时不再无限循环刷警告
+          if ! read yn; then
+              logandprint "[ERROR]: Failed to read confirmation from stdin (EOF), abort installation."
               exitlog
               exit 1
           fi
