@@ -52,14 +52,14 @@ __index_list_by_cut() {
 get_version_cfg_path() {
     local _outvar="$1"
     local _dirpath="$2"
-    eval "${_outvar}=\"${_dirpath}/version.cfg\""
+    eval "${_outvar}=$_dirpath/version.cfg"
 }
 
 # 获取版本状态配置新路径
 get_version_cfg_new_path() {
     local _outvar="$1"
     local _dirpath="$2"
-    eval "${_outvar}=\"${_dirpath}/version.cfg.new\""
+    eval "${_outvar}=$_dirpath/version.cfg.new"
 }
 
 # 解析配置行
@@ -95,7 +95,7 @@ parse_cfg_line() {
             printf("%s %s %s", package_name, attr_type, value)
         }
     ')
-    eval "${_outvar}=\"${_cfg_items_pcl}\""
+    eval "${_outvar}=$_cfg_items_pcl"
 }
 
 # 解析配置版本号列表
@@ -106,7 +106,7 @@ unpack_versions() {
     local _versions="$(echo "${_value}" | sed 's/\[//g')"
     _versions="$(echo "${_versions}" | sed 's/\]/ /g')"
     _versions="$(echo ${_versions})"  # strip
-    eval "${_outvar}=\"${_versions}\""
+    eval "${_outvar}=$_versions"
 }
 
 # 打包配置版本号列表
@@ -115,7 +115,7 @@ pack_versions() {
     local _versions="$2"
 
     local _value="$(echo "${_versions}" | sed 's/ /\]\[/g')"
-    eval "${_outvar}=\"[${_value}]\""
+    eval "${_outvar}=\$_value"
 }
 
 # 解析版本序对
@@ -123,7 +123,7 @@ unpack_version_pair() {
     local _outvar="$1"
     local _value="$2"
 
-    eval "${_outvar}=\"$(echo "${_value}" | tr ':' ' ')\""
+    eval "${_outvar}=\$_value"
 }
 
 # 打包运行版本配置
@@ -135,7 +135,7 @@ pack_running_version() {
 
     local _version_str
     pack_versions "_version_str" "${_version}:${_version_dir}"
-    eval "${_outvar}=\"${_package}_running_version=${_version_str}\""
+    eval "${_outvar}=${_package}_running_version=${_version_str}"
 }
 
 # 打包升级版本配置
@@ -147,7 +147,7 @@ pack_upgrade_version() {
 
     local _version_str
     pack_versions "_version_str" "${_version}:${_version_dir}"
-    eval "${_outvar}=\"${_package}_upgrade_version=${_version_str}\""
+    eval "${_outvar}=${_package}_upgrade_version=${_version_str}"
 }
 
 # 检查配置版本
@@ -294,7 +294,7 @@ get_package_version_version_cfg() {
         unpack_versions "_version_gpv" "${_version_gpv}"
     fi
 
-    eval "${_outvar}=\"${_version_gpv}\""
+    eval "${_outvar}=$_version_gpv"
     return 0
 }
 
@@ -523,7 +523,7 @@ is_package_version_status() {
         _result_ipvs="false"
     fi
 
-    eval "${_outvar}=\"${_result_ipvs}\""
+    eval "${_outvar}=$_result_ipvs"
 }
 
 # 包版本是否running
@@ -694,7 +694,7 @@ get_installed_package_versions() {
     unpack_versions "_new_versions_gipv" "${_value}"
     __reverse_list "_new_versions_gipv" "${_new_versions_gipv}"
 
-    eval "${_outvar}=\"${_new_versions_gipv}\""
+    eval "${_outvar}=$_new_versions_gipv"
 }
 
 # 获取子包最后一次的安装版本
@@ -713,7 +713,7 @@ get_package_last_installed_version() {
 
     __index_list_by_cut "${_versions_gpliv}" 0 "_version_gpliv"
 
-    eval "${_outvar}=\"${_version_gpliv}\""
+    eval "${_outvar}=$_version_gpliv"
 }
 
 
@@ -733,7 +733,7 @@ get_package_last_installed_version_dir() {
     unpack_version_pair "_version_pair_arr" "${_version_pair}"
     __index_list_by_cut "${_version_pair_arr}" 1 "_version_dir_gplivd"
 
-    eval "${_outvar}=\"${_version_dir_gplivd}\""
+    eval "${_outvar}=$_version_dir_gplivd"
 }
 
 # 获取子包最后一次安装的install.info路径
@@ -753,7 +753,7 @@ get_package_last_install_info() {
 
     get_package_install_info "_install_info" "${_install_path}" "${_version_dir}" "${_package}"
 
-    eval "${_outvar}=\"${_install_info}\""
+    eval "${_outvar}=$_install_info"
 }
 
 get_package_version_dir() {
@@ -778,7 +778,7 @@ get_package_version_dir() {
     unpack_version_pair "_version_pair_arr" "${_version_pair}"
     __index_list_by_cut "${_version_pair_arr}" 1 "_version_dir_gprvd"
 
-    eval "${_outvar}=\"${_version_dir_gprvd}\""
+    eval "${_outvar}=$_version_dir_gprvd"
 }
 
 get_package_install_message() {
@@ -797,7 +797,7 @@ get_package_install_message() {
 
     get_package_install_info "_install_info_gpim" "${_install_path}" "${_version_dir_gpim}" "${_package}"
 
-    eval "${_outvar}=\"${_install_info_gpim}\""
+    eval "${_outvar}=$_install_info_gpim"
 }
 
 # 获取子包的运行版本目录
@@ -876,7 +876,7 @@ get_running_packages() {
         fi
     done < "${_filepath}"
 
-    eval "${_outvar}=\"${_packages}\""
+    eval "${_outvar}=$_packages"
 }
 
 # 根据版本目录获取版本号
@@ -911,7 +911,7 @@ get_version_by_version_dir() {
                 unpack_version_pair "_version_pair_arr" "${_version_pair}"
                 __index_list_by_cut "${_version_pair_arr}" 0 "_version_gvbvd" 1 "_version_dir_gvbvd"
                 if [ "${_version_dir_gvbvd}" = "${_version_dir}" ]; then
-                    eval "${_outvar}=\"${_version_gvbvd}\""
+                    eval "${_outvar}=$_version_gvbvd"
                     return 0
                 fi
             done
@@ -962,7 +962,7 @@ get_installed_packages_by_version_version_dir() {
         fi
     done < "${_filepath}"
 
-    eval "${_outvar}=\"${_packages_gipbvvd}\""
+    eval "${_outvar}=$_packages_gipbvvd"
 }
 
 # 获取所有安装包
@@ -999,7 +999,7 @@ get_installed_packages() {
         fi
     done < "${_filepath}"
 
-    eval "${_outvar}=\"${_packages}\""
+    eval "${_outvar}=$_packages"
 }
 
 # version.cfg文件是否存在
