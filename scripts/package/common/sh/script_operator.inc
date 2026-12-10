@@ -334,7 +334,7 @@ __remove_setenv_file_if_no_content() {
         return 0
     fi
 
-    num=$(grep "setenv.${shell_type}" ${file} | wc -l)
+    num=$(grep "setenv.${shell_type}" "${file}" | wc -l)
     if [ ${num} -eq 0 ]; then
         rm -f "${file}" > /dev/null 2>&1
         if [ $? -ne 0 ]; then
@@ -450,20 +450,20 @@ add_prereq_check() {
         local common_path=${install_path}/bin/prereq_check.${type}
         local path_regex="\/\(.\+\/\)\?${package}\/bin\/prereq_check.${type}"
         if [ -f "${common_path}" ]; then
-            chmod u+w ${common_path}
+            chmod u+w "${common_path}"
 
-            sed -i "/^${path_regex}$/d" ${common_path}
+            sed -i "/^${path_regex}$/d" "${common_path}"
             ret="$?" && [ $ret -ne 0 ] && return $ret
 
-            echo "${shell_path}" >> ${common_path}
+            echo "${shell_path}" >> "${common_path}"
             ret="$?" && [ $ret -ne 0 ] && return $ret
 
-            chmod u-w ${common_path}
+            chmod u-w "${common_path}"
         else
-            echo "#!/usr/bin/env ${type}" > ${common_path}
+            echo "#!/usr/bin/env ${type}" > "${common_path}"
             ret="$?" && [ $ret -ne 0 ] && return $ret
 
-            echo "${shell_path}" >> ${common_path}
+            echo "${shell_path}" >> "${common_path}"
             ret="$?" && [ $ret -ne 0 ] && return $ret
 
             change_mod "${common_path}" "${SETENV_MOD}" "${INSTALL_FOR_ALL}"
