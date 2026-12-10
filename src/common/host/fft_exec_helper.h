@@ -27,23 +27,19 @@ constexpr int K_N_FFT_256 = 256;
 constexpr int K_N_FFT_32768 = 32768;
 
 // R2C/C2R 1D exec 入口公共校验（arch32/arch35 共用，消除跨文件重复）：
-// 空指针、rank=1 校验，并拒绝 VERTICAL（stride>1）布局——R2C/C2R 无 stride 路径，
-// 纵向 plan 显式返回 NOT_IMPLEMENTED 而非按 batch=1 静默计算（issue #75）。
-// 初始化状态与类型校验（issue #191）：weak 符号可被直接调用，lib 层校验可被
-// 绕过，未初始化 plan 的 lengths/stride 为 0 值垃圾语义、R2C 入口收到 C2R plan
-// 会按错误类型语义访问缓冲，故此处统一校验 is_initialized 与 type
-// （调用方通过 ACLFFT_EXEC_EXPECT_TYPE 在 rank 校验后指定期望类型）。
+// 统一校验空指针、is_initialized 与 rank=1（weak 符号可被直接调用，lib 层校验
+// 可被绕过，未初始化 plan 的 lengths/stride 为 0 值垃圾语义，issue #191）。
+// 调用方须紧随其后执行 ACLFFT_EXEC_EXPECT_TYPE 校验 plan 类型（类型不匹配返回
+// ACLFFT_INVALID_TYPE），再检查 stride[0] > 1 拒绝 VERTICAL 布局（issue #75）：
+// 不在此宏提前返回 ACLFFT_NOT_IMPLEMENTED，以免掩盖类型错误并导致调用方的
+// post-type stride 检查成为死代码。
 // 注意：fft1_d C2C 不适用本宏（Ascend910B 的 Stride kernel 支持纵向布局）。
 #define ACLFFT_EXEC_1D_ENTRY_CHECKS(impl, idata, odata, tag) \
     do { \
+        (void)(tag); \
         ACLFFT_CHECK_PARAM((impl) != nullptr && (idata) != nullptr && (odata) != nullptr, ACLFFT_INVALID_VALUE); \
         ACLFFT_CHECK_PARAM((impl)->is_initialized, ACLFFT_INVALID_PLAN); \
         ACLFFT_CHECK_PARAM((impl)->rank == 1, ACLFFT_INVALID_VALUE); \
-        if ((impl)->stride[0] > 1) { \
-            std::cerr << "[ops-fft] " << tag << ": VERTICAL layout (stride=" << (impl)->stride[0] \
-                      << ") is not supported" << std::endl; \
-            return ACLFFT_NOT_IMPLEMENTED; \
-        } \
     } while (0)
 
 // 类型校验（issue #191）：与 ACLFFT_EXEC_1D_ENTRY_CHECKS 配套使用，直连入口
