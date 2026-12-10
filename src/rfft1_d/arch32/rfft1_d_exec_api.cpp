@@ -91,12 +91,17 @@ static aclError DispatchNonPowerOfTwoR2C(aclfftHandle_t *impl, aclfftReal *idata
     return ACL_ERROR_INVALID_PARAM;
 }
 
-extern "C" {
-aclfftResult aclfftExecR2C_1D(aclfftHandle plan, aclfftReal* idata, aclfftComplex* odata)
+// 入口主体（issue #664 拆分）：DispatchNonPowerOfTwoR2C 的 orderedFactorize/
+// deDuplicates 为宿主 std::vector 分配，内存紧张时可抛 std::bad_alloc，异常由
+// extern "C" 薄壳统一捕获，本函数保持原校验与分发逻辑
+static aclfftResult AclfftExecR2C1DInner(aclfftHandle plan, aclfftReal* idata, aclfftComplex* odata)
 {
     aclfftHandle_t* impl = plan;
     ACLFFT_EXEC_1D_ENTRY_CHECKS(impl, idata, odata, "R2C arch32");
     ACLFFT_EXEC_EXPECT_TYPE(impl, aclfftType::ACLFFT_R2C, "R2C arch32");
+    // 校验 lengths[0]/batch/stride[0] 为正数（issue #665，对齐 arch35 C2C b579c76
+    // 口径）：weak 符号可被绕过 lib 层直调，负值 lengths/batch 回绕为超大 uint32
+    ACLFFT_CHECK_PARAM(impl->lengths[0] > 0 && impl->batch > 0 && impl->stride[0] > 0, ACLFFT_INVALID_VALUE);
     if (impl->stride[0] > 1) {
         std::cerr << "[ops-fft] R2C arch32: VERTICAL layout is not supported" << std::endl;
         return ACLFFT_NOT_IMPLEMENTED;
@@ -141,5 +146,12 @@ aclfftResult aclfftExecR2C_1D(aclfftHandle plan, aclfftReal* idata, aclfftComple
     if (err == ACL_ERROR_INVALID_PARAM)
         return ACLFFT_NOT_IMPLEMENTED;
     return ACLFFT_EXEC_FAILED;
+}
+
+extern "C" {
+aclfftResult aclfftExecR2C_1D(aclfftHandle plan, aclfftReal* idata, aclfftComplex* odata)
+{
+    // 宿主异常穿透防护（issue #664）：捕获口径见 fft_exec_helper.h 公共包装
+    return AclfftExecGuardExceptions("aclfftExecR2C_1D", [&] { return AclfftExecR2C1DInner(plan, idata, odata); });
 }
 } // extern "C"

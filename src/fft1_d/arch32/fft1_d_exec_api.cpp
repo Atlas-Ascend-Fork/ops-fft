@@ -101,8 +101,10 @@ static aclError DispatchC2CHorizontal(aclfftHandle_t* impl, aclfftComplex* idata
     return ACL_ERROR_INVALID_PARAM;
 }
 
-extern "C" {
-aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftComplex* odata, int direction)
+// 入口主体（issue #664 拆分）：DispatchC2CHorizontal 的 orderedFactorize/deDuplicates
+// 与 GetFftConfigs 首次构造均为宿主 std::vector 分配，内存紧张时可抛 std::bad_alloc，
+// 异常由 extern "C" 薄壳统一捕获，本函数保持原校验与分发逻辑
+static aclfftResult AclfftExecC2C1DInner(aclfftHandle plan, aclfftComplex* idata, aclfftComplex* odata, int direction)
 {
     aclfftHandle_t* impl = plan;
     // 防护: 本函数为 weak 符号可被外部直接调用，plan/idata/odata 可能为 NULL（issue #50）
@@ -115,6 +117,9 @@ aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftCom
     ACLFFT_EXEC_EXPECT_TYPE(impl, aclfftType::ACLFFT_C2C, "C2C arch32");
     // direction 域校验（issue #134）：weak 符号可被直接调用，lib 层校验可被绕过
     ACLFFT_CHECK_PARAM(direction == ACLFFT_FORWARD || direction == ACLFFT_BACKWARD, ACLFFT_INVALID_VALUE);
+    // 校验 lengths[0]/batch/stride[0] 为正数（issue #665，对齐 arch35 C2C b579c76
+    // 口径）：weak 符号可被绕过 lib 层直调，负值转 uint32_t 回绕为超大值进入分发
+    ACLFFT_CHECK_PARAM(impl->lengths[0] > 0 && impl->batch > 0 && impl->stride[0] > 0, ACLFFT_INVALID_VALUE);
 
     const uint32_t n = impl->lengths[0];
     const uint32_t batch = impl->batch;
@@ -162,5 +167,13 @@ aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftCom
     if (err == ACL_ERROR_INVALID_PARAM)
         return ACLFFT_NOT_IMPLEMENTED;
     return ACLFFT_EXEC_FAILED;
+}
+
+extern "C" {
+aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftComplex* odata, int direction)
+{
+    // 宿主异常穿透防护（issue #664）：捕获口径见 fft_exec_helper.h 公共包装
+    return AclfftExecGuardExceptions(
+        "aclfftExecC2C_1D", [&] { return AclfftExecC2C1DInner(plan, idata, odata, direction); });
 }
 } // extern "C"

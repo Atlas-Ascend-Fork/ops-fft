@@ -12,6 +12,8 @@
 #define FFT_EXEC_HELPER_H
 
 #include <cmath>
+#include <exception>
+#include <new>
 #include <vector>
 #include <algorithm>
 #include <iostream>
@@ -55,6 +57,26 @@ constexpr int K_N_FFT_32768 = 32768;
             return ACLFFT_INVALID_TYPE; \
         } \
     } while (0)
+
+// 1D exec 入口异常边界公共包装（issue #664，对齐 fft1_d_n.cpp !369 捕获口径）：
+// 六个 extern "C" 入口的宿主侧 std::vector 分配（orderedFactorize/deDuplicates、
+// GetFftConfigs 静态表首次构造等）在内存紧张时可抛异常，统一经本包装捕获
+// std::bad_alloc/std::exception 并返回 ACLFFT_INTERNAL_ERROR，避免异常穿透
+// extern "C" 边界导致 std::terminate。收敛为公共 helper 消除六处跨文件重复
+// 代码块（对齐 !102 codecheck 重复代码整改口径）
+template <typename Func>
+inline aclfftResult AclfftExecGuardExceptions(const char* entry, Func&& fn)
+{
+    try {
+        return fn();
+    } catch (const std::bad_alloc& e) {
+        std::cerr << "[ops-fft] " << entry << ": host memory allocation failed: " << e.what() << std::endl;
+        return ACLFFT_INTERNAL_ERROR;
+    } catch (const std::exception& e) {
+        std::cerr << "[ops-fft] " << entry << ": unexpected exception: " << e.what() << std::endl;
+        return ACLFFT_INTERNAL_ERROR;
+    }
+}
 
 inline const char* SocVersionToString(platform_ascendc::SocVersion v) {
     using SV = platform_ascendc::SocVersion;

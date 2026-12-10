@@ -8,8 +8,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include <limits>
-
 #include "irfft1_d.h"
 #include "fft_exec_helper.h"
 
@@ -35,22 +33,26 @@ static aclError DispatchC2RArch32(
     return ACL_ERROR_INVALID_PARAM;
 }
 
-extern "C" {
-aclfftResult aclfftExecC2R_1D(aclfftHandle plan, aclfftComplex* idata, aclfftReal* odata)
+// 入口主体（issue #664 拆分）：DispatchC2RArch32 的 orderedFactorize/deDuplicates
+// 为宿主 std::vector 分配，内存紧张时可抛 std::bad_alloc，异常由 extern "C"
+// 薄壳统一捕获，本函数保持原校验与分发逻辑
+static aclfftResult AclfftExecC2R1DInner(aclfftHandle plan, aclfftComplex* idata, aclfftReal* odata)
 {
     aclfftHandle_t* impl = plan;
     ACLFFT_EXEC_1D_ENTRY_CHECKS(impl, idata, odata, "C2R arch32");
     ACLFFT_EXEC_EXPECT_TYPE(impl, aclfftType::ACLFFT_C2R, "C2R arch32");
+    // 校验 lengths[0]/batch/stride[0] 为正数（issue #665，对齐 arch35 C2C b579c76
+    // 口径）：weak 符号可被绕过 lib 层直调，负值 batch 回绕为超大 uint32
+    ACLFFT_CHECK_PARAM(impl->lengths[0] > 0 && impl->batch > 0 && impl->stride[0] > 0, ACLFFT_INVALID_VALUE);
     if (impl->stride[0] > 1) {
         std::cerr << "[ops-fft] C2R arch32: VERTICAL layout is not supported" << std::endl;
         return ACLFFT_NOT_IMPLEMENTED;
     }
 
+    // n 域正性校验已由统一门禁覆盖；原 n > uint32_t 上界子条件静态不可达
+    // （lengths 元素为 int32_t，int64 上确界 2147483647 恒小于 4294967295），
+    // 属死防御代码连同误导性 "out of uint32_t range" 文案一并删除（issue #666）
     const int64_t n = static_cast<int64_t>(impl->lengths[0]);
-    if (n <= 0 || n > static_cast<int64_t>(std::numeric_limits<uint32_t>::max())) {
-        std::cerr << "[ops-fft] C2R arch32: n=" << n << " out of uint32_t range" << std::endl;
-        return ACLFFT_INVALID_VALUE;
-    }
     const uint32_t batch = impl->batch;
     // norm 值域与 irfft1_d.h 文档对齐（0=BACKWARD），normMode 直传（issue #91）
     int32_t irfft_norm = impl->normMode;
@@ -80,5 +82,12 @@ aclfftResult aclfftExecC2R_1D(aclfftHandle plan, aclfftComplex* idata, aclfftRea
     if (err == ACL_ERROR_INVALID_PARAM)
         return ACLFFT_NOT_IMPLEMENTED;
     return ACLFFT_EXEC_FAILED;
+}
+
+extern "C" {
+aclfftResult aclfftExecC2R_1D(aclfftHandle plan, aclfftComplex* idata, aclfftReal* odata)
+{
+    // 宿主异常穿透防护（issue #664）：捕获口径见 fft_exec_helper.h 公共包装
+    return AclfftExecGuardExceptions("aclfftExecC2R_1D", [&] { return AclfftExecC2R1DInner(plan, idata, odata); });
 }
 } // extern "C"

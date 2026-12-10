@@ -46,8 +46,10 @@ static aclfftResult ValidateC2C1DExecParams(aclfftHandle_t* impl, aclfftComplex*
     return ACLFFT_SUCCESS;
 }
 
-extern "C" {
-aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftComplex* odata, int direction)
+// 入口主体（issue #664 拆分）：DispatchC2CArch35 的 orderedFactorize/deDuplicates
+// 为宿主 std::vector 分配，内存紧张时可抛 std::bad_alloc，异常由 extern "C"
+// 薄壳统一捕获，本函数保持原校验与分发逻辑
+static aclfftResult AclfftExecC2C1DInner(aclfftHandle plan, aclfftComplex* idata, aclfftComplex* odata, int direction)
 {
     aclfftHandle_t* impl = plan;
     aclfftResult check = ValidateC2C1DExecParams(impl, idata, odata, direction);
@@ -93,5 +95,13 @@ aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftCom
     if (err == ACL_ERROR_INVALID_PARAM)
         return ACLFFT_NOT_IMPLEMENTED;
     return ACLFFT_EXEC_FAILED;
+}
+
+extern "C" {
+aclfftResult aclfftExecC2C_1D(aclfftHandle plan, aclfftComplex* idata, aclfftComplex* odata, int direction)
+{
+    // 宿主异常穿透防护（issue #664）：捕获口径见 fft_exec_helper.h 公共包装
+    return AclfftExecGuardExceptions(
+        "aclfftExecC2C_1D", [&] { return AclfftExecC2C1DInner(plan, idata, odata, direction); });
 }
 } // extern "C"
