@@ -58,7 +58,7 @@ _comm_compose_log_msg() {
     else
         _result="[${LOG_PKG_NAME}] [${_cur_date}] [${_log_type}]: ${_msg}"
     fi
-    eval "${_outvar}=\"${_result}\""
+    eval "${_outvar}=$_result"
 }
 
 # 输出格式化后的消息
@@ -149,7 +149,7 @@ comm_set_install_for_all_mod() {
     # ${parameter#word} Remove matching prefix pattern.
     local _new_mod="${_new_mod}${_new_mod#${_new_mod%?}}"
 
-    eval "${_outvar}=\"${_new_mod}\""
+    eval "${_outvar}=$_new_mod"
 }
 
 # 创建文件
@@ -273,7 +273,7 @@ comm_get_install_param() {
         return 1
     fi
     _result="$(grep -i "^${_key}=" "${_file}" | cut -d"=" -f2-)"
-    eval "${_outvar}=\"${_result}\""
+    eval "${_outvar}=$_result"
 }
 
 # 更新安装参数文件
@@ -384,7 +384,7 @@ comm_normalize_install_path() {
     else
         _result="$_install_path"
     fi
-    eval "${_outvar}=\"${_result}\""
+    eval "${_outvar}=$_result"
 }
 
 # 解析安装路径
@@ -779,7 +779,7 @@ get_driver_install_path() {
     local _ldconfig_cnt
 
     if [ -d "${_install_path}/driver" ]; then
-        eval "${_outvar}=\"${_install_path}\""
+        eval "${_outvar}=$_install_path"
         return 0
     fi
 
@@ -788,7 +788,7 @@ get_driver_install_path() {
         . ${_install_info}
         if [ ! -z ${Driver_Install_Path_Param} ]; then
             _driver_install_path="${Driver_Install_Path_Param}"
-            eval "${_outvar}=\"${_driver_install_path}\""
+            eval "${_outvar}=$_driver_install_path"
             return 0
         fi
     fi
@@ -824,7 +824,7 @@ get_package_version() {
     fi
 
     _result="$(grep "^Version=" "${_version_info_path}" | cut -d= -f2-)"
-    eval "${_outvar}=\"${_result}\""
+    eval "${_outvar}=$_result"
 }
 
 # 获取包版本
@@ -848,7 +848,7 @@ get_version_dir() {
     fi
 
     _result="$(grep "^version_dir=" "${_version_info_path}" | cut -d= -f2-)"
-    eval "${_outvar}=\"${_result}\""
+    eval "${_outvar}=$_result"
 }
 
 # 获取包架构
@@ -865,7 +865,7 @@ get_arch() {
     fi
 
     _result="$(grep "^arch=" "${_scene_info_path}" | cut -d= -f2-)"
-    eval "${_outvar}=\"${_result}\""
+    eval "${_outvar}=$_result"
 }
 
 # 获取包目录
@@ -888,7 +888,7 @@ get_install_package_dir() {
     else
         _result="$_install_path/$_pkg_name"
     fi
-    eval "${_outvar}=\"${_result}\""
+    eval "${_outvar}=$_result"
 }
 
 # 包名转换为日志输出的包名（首字母大写）
@@ -902,7 +902,7 @@ _package_to_log_pkg_name() {
         BEGIN {print toupper(substr(pkg_name, 1, 1)) substr(pkg_name, 2)}
     ')"
 
-    eval "${_outvar}=\"${_result}\""
+    eval "${_outvar}=$_result"
 }
 
 # 获取首字母大字的包名
@@ -1034,7 +1034,7 @@ is_multi_version_pkg() {
         grep "^version_dir=" "${_filepath}" > /dev/null
         [ $? -eq 0 ] && _ret="true"
     fi
-    eval "${_outvar}=\"${_ret}\""
+    eval "${_outvar}=$_ret"
 }
 
 # 文件列表的某一列
@@ -1051,7 +1051,7 @@ _remove_comm_feature() {
     local _result
 
     _result="$(echo "$_feature" | sed 's/comm//g' | sed 's/,,/,/g' | sed 's/^,//g' | sed 's/,$//g')"
-    eval "${_outvar}=\"${_result}\""
+    eval "${_outvar}=$_result"
 }
 
 # 特性列表转换为正则表达式
@@ -1060,7 +1060,7 @@ _feature_to_regex() {
     local _feature="$2"
     local _result_ftr
     _result_ftr="\b(($(echo "$_feature" | sed 's/,/)|(/g')))\b"
-    eval "${_outvar}=\"${_result_ftr}\""
+    eval "${_outvar}=$_result_ftr"
 }
 
 # 是否包含指定feature
@@ -1209,7 +1209,7 @@ init_fifo() {
         ret="$?" && [ $ret -ne 0 ] && return $ret
     done
 
-    eval "${_outvar}=\"${_tmppath_if}\""
+    eval "${_outvar}=\$_tmppath_if"
 }
 
 # 根据参数执行
