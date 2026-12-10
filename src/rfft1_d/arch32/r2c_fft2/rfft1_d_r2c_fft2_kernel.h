@@ -67,7 +67,7 @@ using Rfft1DR2CCommonKernel::UnpackCustom;
 __aicore__ inline void UnpackFft2Tail(
     int32_t batch, int i, int blockN, int warmupIter, UnpackCustom<float> &op,
     GlobalTensor<float> &workGlobal, int calcN, int o, int32_t N, GlobalTensor<float> &workGlobal2,
-    GlobalTensor<float> &yGlobal, int halfN, int blockNum, int pairCubeIdx, int calcNum)
+    GlobalTensor<float> &yGlobal, int halfN, int startIdx, int calcNum)
 {
     int j = batch / 2;
     if (batch / 2 - i >= blockN || i / blockN < warmupIter + 2) {
@@ -75,7 +75,8 @@ __aicore__ inline void UnpackFft2Tail(
         op.UnPack2(N, 1, N, N + 2, 1, 0);
         op.SetValueBatch(workGlobal[(calcN + o) * N + halfN], yGlobal[j * (halfN + 1) * 2 + N], 1, N, N + 2);
     } else {
-        auto workGlobalTmp = workGlobal[o * N + (blockN / blockNum * pairCubeIdx) * N];
+        // 尾部回环分块直接对齐调用方传入的各核起始下标 startIdx，消除跨核越界覆写与隐式假设
+        auto workGlobalTmp = workGlobal[o * N + startIdx * N];
         op.SetMatrix(workGlobalTmp[calcNum * N], workGlobal2, yGlobal[j * (halfN + 1) * 2], yGlobal[j * (halfN + 1) * 2]);
         op.UnPack2(N, 1, N, N + 2, 1, 0);
         op.SetValueBatch(workGlobalTmp[calcNum * N + halfN], yGlobal[j * (halfN + 1) * 2 + N], 1, N, N + 2);
@@ -98,24 +99,12 @@ __aicore__ inline void UnpackFft2Output(
     int remainderNum = calcN % blockNum;
     int startIdx = pairCubeIdx * averageNum + min(pairCubeIdx, remainderNum);
     int calcNum = averageNum + (pairCubeIdx < remainderNum);
-    int32_t eventIDMTE3ToS = static_cast<int32_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::MTE3_S));
-    int startIdxVec = 0, calcNumVec = 0;
-    Rfft1DR2CCommonKernel::UnpackScheduledPair(op, i, startIdx, calcNum, blockIdx, batch, blockN,
-        warmupIter, blockNum, pairCubeIdx, workGlobal, o, N, halfBatchCeil, yGlobal, halfN,
-        startIdxVec, calcNumVec);
-    if (calcNumVec > 0) {
-        if (batch / 2 - i >= blockN || i / blockN < warmupIter + 2) {
-            op.SetValueBatch(workGlobal[(startIdxVec - i + o) * N + halfN], yGlobal[startIdxVec * (halfN + 1) * 2 + N], calcNumVec, N, N + 2);
-            op.SetValueBatch(workGlobal[(startIdxVec - i + o) * N + N * halfBatchCeil + halfN], yGlobal[startIdxVec * (halfN + 1) * 2 + (halfN + 1) * 2 * halfBatchCeil + N], calcNumVec, N, N + 2);
-        } else {
-            auto workGlobalTmp = workGlobal[o * N + (blockN / blockNum * pairCubeIdx) * N];
-            op.SetValueBatch(workGlobalTmp[(startIdxVec - i - startIdx) * N + halfN], yGlobal[startIdxVec * (halfN + 1) * 2 + N], calcNumVec, N, N + 2);
-            op.SetValueBatch(workGlobalTmp[(startIdxVec - i - startIdx) * N + N * halfBatchCeil + halfN], yGlobal[startIdxVec * (halfN + 1) * 2 + (halfN + 1) * 2 * halfBatchCeil + N], calcNumVec, N, N + 2);
-        }
-    }
+    Rfft1DR2CCommonKernel::UnpackScheduledWithHalfBins(
+        op, i, startIdx, calcNum, blockIdx, batch, blockN, warmupIter, blockNum,
+        workGlobal, o, N, halfBatchCeil, yGlobal, halfN);
     if (batch &1 &&calcN < blockN &&blockIdx == blockNum * 2 - 1) {
         UnpackFft2Tail(batch, i, blockN, warmupIter, op, workGlobal, calcN, o, N, workGlobal2, yGlobal, halfN,
-            blockNum, pairCubeIdx, calcNum);
+            startIdx, calcNum);
     }
     op.FreeGather();
 }
@@ -164,7 +153,7 @@ __aicore__ inline void WarmupFft2Twiddle(
 __aicore__ inline void AdvanceFft2TwiddleTail(
     int32_t batch, int nextI, int blockN, int warmupIter, MulCustom<float> &opMul,
     GlobalTensor<float> &workGlobal, GlobalTensor<float> &workGlobal2, int32_t N,
-    GlobalTensor<float> &twiddleGlobal, int calcN, int o, int blockNum, int pairCubeIdx, int calcNum)
+    GlobalTensor<float> &twiddleGlobal, int calcN, int o, int startIdx, int calcNum)
 {
     if (batch / 2 - nextI >= blockN || nextI / blockN < warmupIter + 2) {
         opMul.SetMatrix(workGlobal, workGlobal2, workGlobal, workGlobal2);
@@ -175,7 +164,7 @@ __aicore__ inline void AdvanceFft2TwiddleTail(
             if (N > TWIDDLE_TILE) opMul.FreeTwiddle();
         }
     } else {
-        auto workGlobalTmp = workGlobal[o * N + (blockN / blockNum * pairCubeIdx) * N];
+        auto workGlobalTmp = workGlobal[o * N + startIdx * N];
         opMul.SetMatrix(workGlobalTmp, workGlobal2, workGlobalTmp, workGlobal2);
         int j = batch / 2;
         for (int offset = 0; offset < N; offset += TWIDDLE_TILE) {
@@ -206,7 +195,7 @@ __aicore__ inline void AdvanceFft2Twiddle(
     int calcNum = averageNum + (pairCubeIdx < remainderNum);
     if (batch / 2 - nextI >= blockN || nextI / blockN < warmupIter + 2) {
     } else {
-        auto workGlobalTmp = workGlobal[o * N + (blockN / blockNum * pairCubeIdx) * N];
+        auto workGlobalTmp = workGlobal[o * N + startIdx * N];
         opMul.SetMatrix(workGlobalTmp, workGlobalTmp[N * halfBatchCeil], workGlobalTmp, workGlobalTmp[N * halfBatchCeil]);
     }
     for (int offset = 0; offset < N; offset += TWIDDLE_TILE) {
@@ -224,7 +213,7 @@ __aicore__ inline void AdvanceFft2Twiddle(
     }
     if (batch &1 &&calcN < blockN &&blockIdx == blockNum * 2 - 1) {
         AdvanceFft2TwiddleTail(batch, nextI, blockN, warmupIter, opMul, workGlobal, workGlobal2, N, twiddleGlobal,
-            calcN, o, blockNum, pairCubeIdx, calcNum);
+            calcN, o, startIdx, calcNum);
     }
     CrossCoreSetFlag<0x2, PIPE_MTE3>(0x1);
     if (N <= TWIDDLE_TILE) opMul.FreeTwiddle();
@@ -320,7 +309,7 @@ __aicore__ inline void ComputeFft2Dft2(
         if (batch / 2 - i >= blockN || i / blockN < warmupIter + 2) {
             opmm.SetMatrix(workGlobal[(j - i + o) * N], workGlobal[(j - i + o) * N + N * halfBatchCeil], workGlobal[(j - i + o) * N], workGlobal[(j - i + o) * N + N * halfBatchCeil], n2, n2, n1, N, N);
         } else {
-            auto workGlobalTmp = workGlobal[o * N + (blockN / blockNum * blockIdx) * N];
+            auto workGlobalTmp = workGlobal[o * N + startIdx * N];
             int t = j - i - startIdx;
             opmm.SetMatrix(workGlobalTmp[t * N], workGlobalTmp[t * N + N * halfBatchCeil], workGlobalTmp[t * N], workGlobalTmp[t * N + N * halfBatchCeil], n2, n2, n1, N, N);
         }
@@ -331,7 +320,7 @@ __aicore__ inline void ComputeFft2Dft2(
         if (batch / 2 - i >= blockN || i / blockN < warmupIter + 2) {
             opmm.SetMatrix(workGlobal[(calcN + o) * N], workGlobal2, workGlobal[(calcN + o) * N], workGlobal2, n2, n2, n1, N, N);
         } else {
-            auto workGlobalTmp = workGlobal[o * N + (blockN / blockNum * blockIdx) * N];
+            auto workGlobalTmp = workGlobal[o * N + startIdx * N];
             opmm.SetMatrix(workGlobalTmp[calcNum * N], workGlobal2, workGlobalTmp[calcNum * N], workGlobal2, n2, n2, n1, N, N);
         }
         opmm.ProcessWithTransposeBatchMerged(0, 0, 0, n2, n1, n2);
@@ -363,7 +352,7 @@ __aicore__ inline void AdvanceFft2Dft1(
         if (batch / 2 - nextI >= blockN || nextI / blockN < warmupIter + 2) {
             opmm.SetMatrix(xGlobal[j * N], xGlobal[j * N + N * halfBatchCeil], workGlobal[(j - nextI + o) * N], workGlobal[(j - nextI + o) * N + N * halfBatchCeil], n1, n2, n2, N, N);
         } else {
-            auto workGlobalTmp = workGlobal[o * N + (blockN / blockNum * blockIdx) * N];
+            auto workGlobalTmp = workGlobal[o * N + startIdx * N];
             int t = j - nextI - startIdx;
             opmm.SetMatrix(xGlobal[j * N], xGlobal[j * N + N * halfBatchCeil], workGlobalTmp[t * N], workGlobalTmp[t * N + N * halfBatchCeil], n1, n2, n2, N, N);
         }
@@ -375,7 +364,7 @@ __aicore__ inline void AdvanceFft2Dft1(
         if (batch / 2 - nextI >= blockN || nextI / blockN < warmupIter + 2) {
             opmm.SetMatrix(xGlobal[j * N], xGlobal[j * N], workGlobal[(calcN + o) * N], workGlobal2, n1, n2, n2, N, N);
         } else {
-            auto workGlobalTmp = workGlobal[o * N + (blockN / blockNum * blockIdx) * N];
+            auto workGlobalTmp = workGlobal[o * N + startIdx * N];
             opmm.SetMatrix(xGlobal[j * N], xGlobal[j * N], workGlobalTmp[calcNum * N], workGlobal2, n1, n2, n2, N, N);
         }
         opmm.Process(0, 0, 0, n1, n2, n1);

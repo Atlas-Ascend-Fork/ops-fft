@@ -92,7 +92,7 @@ struct VectorQueues {
 
 __aicore__ inline void UnpackScheduledPair(
     UnpackCustom<float> &op, int i, int startIdx, int calcNum, int blockIdx, int batch,
-    int blockN, int warmupIter, int blockNum, int pairCubeIdx, GlobalTensor<float> &workGlobal,
+    int blockN, int warmupIter, int blockNum, GlobalTensor<float> &workGlobal,
     int o, int32_t N, int halfBatchCeil, GlobalTensor<float> &yGlobal, int halfN,
     int &startIdxVec, int &calcNumVec)
 {
@@ -102,7 +102,8 @@ __aicore__ inline void UnpackScheduledPair(
     int64_t unpackOffset = (static_cast<int64_t>(startIdxVec) - i + o) * N;
     auto unpackSrc = workGlobal[unpackOffset];
     if (!(batch / 2 - i >= blockN || i / blockN < warmupIter + 2)) {
-        int64_t tempOffset = static_cast<int64_t>(o) * N + static_cast<int64_t>(blockN / blockNum) * pairCubeIdx * N;
+        // 尾部回环分块需对齐各核真实起始 startIdx（calcN 按核均分），避免误用 blockN/blockNum 踩踏邻核缓冲
+        int64_t tempOffset = static_cast<int64_t>(o) * N + static_cast<int64_t>(startIdx) * N;
         auto workGlobalTmp = workGlobal[tempOffset];
         int64_t tempUnpackOffset = (static_cast<int64_t>(startIdxVec) - i - startIdx) * N;
         unpackSrc = workGlobalTmp[tempUnpackOffset];
@@ -113,6 +114,28 @@ __aicore__ inline void UnpackScheduledPair(
     UnpackPairRange(
         op, unpackSrc, unpackSrc[halfBatchOffset], yGlobal[outputOffset], yGlobal[outputOffset + outputHalfOffset], N,
         calcNumVec);
+}
+
+__aicore__ inline void UnpackScheduledWithHalfBins(
+    UnpackCustom<float> &op, int i, int startIdx, int calcNum, int blockIdx, int batch,
+    int blockN, int warmupIter, int blockNum, GlobalTensor<float> &workGlobal,
+    int o, int32_t N, int halfBatchCeil, GlobalTensor<float> &yGlobal, int halfN)
+{
+    int startIdxVec = 0;
+    int calcNumVec = 0;
+    UnpackScheduledPair(
+        op, i, startIdx, calcNum, blockIdx, batch, blockN, warmupIter, blockNum,
+        workGlobal, o, N, halfBatchCeil, yGlobal, halfN, startIdxVec, calcNumVec);
+    if (calcNumVec <= 0) {
+        return;
+    }
+    const int64_t halfBatchOffset = static_cast<int64_t>(N) * halfBatchCeil;
+    const int64_t outOffset = static_cast<int64_t>(startIdxVec) * (halfN + 1) * 2 + N;
+    const int64_t outHalfOffset = static_cast<int64_t>(halfN + 1) * 2 * halfBatchCeil;
+    const int64_t baseOffset = (static_cast<int64_t>(startIdxVec) - i + o) * N + halfN;
+    op.SetValueBatch(workGlobal[baseOffset], yGlobal[outOffset], calcNumVec, N, N + 2);
+    op.SetValueBatch(
+        workGlobal[baseOffset + halfBatchOffset], yGlobal[outOffset + outHalfOffset], calcNumVec, N, N + 2);
 }
 
 __aicore__ inline Fft3StageContext InitializeFft3Stages(
