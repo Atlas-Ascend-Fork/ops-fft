@@ -61,12 +61,6 @@ get_opts() {
   fi
 }
 
-get_docker_install_path() {
-  local docker_root_tmp="$(echo "${DOCKER_ROOT}" | sed 's#/\+$##g')"
-  local docker_root_regex="$(echo "${docker_root_tmp}" | sed 's#/#\\/#g')"
-  relative_path_val=$(echo "${TARGET_VERSION_DIR}" | sed "s/^${docker_root_regex}//g" | sed 's#/\+$##g')
-}
-
 log_with_errorlevel() {
   local ret_status="$1"
   local level="$2"
@@ -170,8 +164,6 @@ logandprint "[INFO]: Begin uninstall the opp module."
 
 main() {
   get_opts "$@"
-
-  get_docker_install_path
 
   check_installed_files
 
