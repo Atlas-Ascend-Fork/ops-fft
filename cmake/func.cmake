@@ -78,7 +78,7 @@ function(register_operator)
 
     # 检查 arch 目录是否存在
     set(ARCH_DIR_PATH "${CMAKE_CURRENT_SOURCE_DIR}/${ARG_ARCH_DIR}")
-    if(NOT EXISTS "${ARCH_DIR_PATH}")
+    if(NOT IS_DIRECTORY "${ARCH_DIR_PATH}")
         message(STATUS "  Operator: ${ARG_NAME} - SKIPPED (no ${ARG_ARCH_DIR} directory for ${ASCEND_NPU_ARCH})")
         set_property(GLOBAL PROPERTY OP_${ARG_NAME}_SKIPPED TRUE)
         get_property(_ANY_SUPPORTED GLOBAL PROPERTY OPS_FFT_HAS_SUPPORTED_OPERATOR)

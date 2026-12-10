@@ -44,7 +44,7 @@ def _configure_probe(tmp_path, npu_arch, subdirs, op_names):
     project.mkdir(parents=True, exist_ok=True)
     (project / "stub.cpp").write_text("", encoding="utf-8")
     op_checks = "\n".join(
-        f'get_property(_skip_{name} GLOBAL PROPERTY OP_{name}_SKIPPED)\n'
+        f"get_property(_skip_{name} GLOBAL PROPERTY OP_{name}_SKIPPED)\n"
         f'message(STATUS "PROBE_SKIP_{name}=${{_skip_{name}}}")'
         for name in op_names
     )
@@ -149,5 +149,20 @@ def test_unsupported_arch_marks_all_skipped(tmp_path):
     )
 
     assert "PROBE_SKIP_op_a=TRUE" in out
+    assert "PROBE_HAS_SUPPORTED=TRUE" not in out
+    assert "PROBE_ALL_SKIPPED=TRUE" in out
+
+
+def test_architecture_path_that_is_a_file_does_not_register(tmp_path):
+    project = tmp_path / "project"
+    _create_op(project, "op_without_arch", [])
+    (project / "src/op_without_arch/arch35").touch()
+    out = _configure_probe(
+        tmp_path,
+        npu_arch="dav-3510",
+        subdirs=["add_subdirectory(src/op_without_arch)"],
+        op_names=["op_without_arch"],
+    )
+    assert "PROBE_SKIP_op_without_arch=TRUE" in out
     assert "PROBE_HAS_SUPPORTED=TRUE" not in out
     assert "PROBE_ALL_SKIPPED=TRUE" in out
