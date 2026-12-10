@@ -144,8 +144,7 @@ static aclError ValidateIrfft1DFftParams(
         return ACL_ERROR_INVALID_PARAM;
     }
     // n 域校验（issue #140）：与 #130 修复的 aclfftFft1DC2C 口径一致，n ∈ (0, 2^27]。
-    // 上界控制 O(n) 宿主表内存水位，异常穿透防护由入口 try/catch 兜底；
-    // 下界防止 n=0 直通 tiling 推导启动内核。
+    // 上界控制 O(n) 宿主 twiddle 分配规模；分配失败的异常穿透防护由入口 try/catch 兜底
     if (n == 0 || n > (1u << 27)) {
         std::cerr << "[ops-fft] aclfftIrfft1DFft: n=" << n << " out of range (0, " << (1u << 27) << "]" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
@@ -166,9 +165,9 @@ static aclError ValidateIrfft1DFftParams(
     return ACL_SUCCESS;
 }
 
-static void BuildIrfft1DFftHostTables(
-    const Irfft1DfftTilingData& tilingData, int32_t isInverse, std::vector<float>& allfftMatrices,
-    std::vector<float>& allTwiddleFactors)
+static void BuildIrfft1DFftHostTables(const Irfft1DfftTilingData& tilingData, int32_t isInverse,
+                                      std::vector<float>& allfftMatrices,
+                                      std::vector<float>& allTwiddleFactors)
 {
     for (int32_t s = 0; s < tilingData.radixListLen; s++) {
         int32_t radix = tilingData.radix_arr[s];
@@ -182,6 +181,20 @@ static void BuildIrfft1DFftHostTables(
     }
 }
 
+static aclError CopyIrfft1DFftTablesToDevice(
+    void* dev_input, void* dev_fft_matrix, void* dev_tw_matrix, void* dev_tiling, const float* x,
+    size_t inputSize, size_t fftMatrixSize, size_t twSize, const std::vector<float>& allfftMatrices,
+    const std::vector<float>& allTwiddleFactors, const Irfft1DfftTilingData& tilingData)
+{
+    CHECK_ACL(aclrtMemcpy(dev_input, inputSize, x, inputSize, ACL_MEMCPY_HOST_TO_DEVICE));
+    CHECK_ACL(
+        aclrtMemcpy(dev_fft_matrix, fftMatrixSize, allfftMatrices.data(), fftMatrixSize, ACL_MEMCPY_HOST_TO_DEVICE));
+    CHECK_ACL(aclrtMemcpy(dev_tw_matrix, twSize, allTwiddleFactors.data(), twSize, ACL_MEMCPY_HOST_TO_DEVICE));
+    CHECK_ACL(aclrtMemcpy(
+        dev_tiling, sizeof(Irfft1DfftTilingData), &tilingData, sizeof(Irfft1DfftTilingData), ACL_MEMCPY_HOST_TO_DEVICE));
+    return ACL_SUCCESS;
+}
+
 static aclError RunIrfft1DFftDevice(
     const float* x, float* y, void* stream, uint32_t coreNum, uint32_t n, uint32_t batches,
     const Irfft1DfftTilingData& tilingData, const std::vector<float>& allfftMatrices,
@@ -189,11 +202,9 @@ static aclError RunIrfft1DFftDevice(
 {
     const size_t inputSize = static_cast<size_t>(batches) * (n / 2 + 1) * sizeof(float) * 2;
     const size_t outputSize = static_cast<size_t>(batches) * n * sizeof(float);
-    // 尺寸常量统一 size_t 口径（issue #141）：与 rfft1_d_fft.cpp 一致，防大 n 时 uint32 回绕
     const size_t fftMatrixSize = allfftMatrices.size() * sizeof(float);
     const size_t twSize = allTwiddleFactors.size() * sizeof(float);
     const size_t workspaceSize = 2 * static_cast<size_t>(batches) * n * sizeof(float) * 2;
-    const size_t tilingSize = sizeof(Irfft1DfftTilingData);
 
     void* dev_input = nullptr;
     void* dev_output = nullptr;
@@ -212,24 +223,20 @@ static aclError RunIrfft1DFftDevice(
     std::unique_ptr<void, AclrtFreeDeleter> d_tw_guard(dev_tw_matrix);
     CHECK_ACL(aclrtMalloc(&dev_workspace, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST));
     std::unique_ptr<void, AclrtFreeDeleter> d_ws_guard(dev_workspace);
-    CHECK_ACL(aclrtMalloc(&dev_tiling, tilingSize, ACL_MEM_MALLOC_HUGE_FIRST));
+    CHECK_ACL(aclrtMalloc(&dev_tiling, sizeof(Irfft1DfftTilingData), ACL_MEM_MALLOC_HUGE_FIRST));
     std::unique_ptr<void, AclrtFreeDeleter> d_tiling_guard(dev_tiling);
 
-    CHECK_ACL(aclrtMemcpy(dev_input, inputSize, x, inputSize, ACL_MEMCPY_HOST_TO_DEVICE));
-    CHECK_ACL(
-        aclrtMemcpy(dev_fft_matrix, fftMatrixSize, allfftMatrices.data(), fftMatrixSize, ACL_MEMCPY_HOST_TO_DEVICE));
-    CHECK_ACL(aclrtMemcpy(dev_tw_matrix, twSize, allTwiddleFactors.data(), twSize, ACL_MEMCPY_HOST_TO_DEVICE));
-    // radix_list 死代码移除（issue #149）：内核仅从 tiling_buf 读取 radix 信息，
-    // radix_list 参数从未被解引用，不再分配/构表/H2D 拷贝，传 nullptr 占位
-    CHECK_ACL(aclrtMemcpy(dev_tiling, tilingSize, &tilingData, tilingSize, ACL_MEMCPY_HOST_TO_DEVICE));
+    CHECK_ACL(CopyIrfft1DFftTablesToDevice(
+        dev_input, dev_fft_matrix, dev_tw_matrix, dev_tiling, x, inputSize, fftMatrixSize, twSize,
+        allfftMatrices, allTwiddleFactors, tilingData));
 
     fft_c2r_multi_core<<<coreNum, nullptr, stream>>>(
         (__gm__ float*)dev_input, (__gm__ float*)dev_fft_matrix, (__gm__ float*)dev_tw_matrix,
-        nullptr, (__gm__ float*)dev_output, (__gm__ float*)dev_workspace, (__gm__ uint8_t*)dev_tiling);
+        nullptr,  // radix_list：内核不消费（issue #149），传 nullptr 占位
+        (__gm__ float*)dev_output, (__gm__ float*)dev_workspace, (__gm__ uint8_t*)dev_tiling);
 
     CHECK_ACL(aclrtSynchronizeStream(stream));
     CHECK_ACL(aclrtMemcpy(y, outputSize, dev_output, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
-
     return ACL_SUCCESS;
 }
 
@@ -237,6 +244,7 @@ static aclError AclfftIrfft1DFftInner(
     float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
 {
     CHECK_ACL(ValidateIrfft1DFftParams(x, y, n, norm, batches, isForward));
+
     auto ascendcPlatform = platform_ascendc::PlatformAscendCManager::GetInstance();
     // 平台管理器实例判空（issue #497，同 #468-#472 口径）：实例为空返回内部错误码
     // 而非解引用崩溃；coreNum == 0 的既有兜底保持不变
@@ -250,10 +258,8 @@ static aclError AclfftIrfft1DFftInner(
     }
 
     int32_t isInverse = 1 - isForward;
-    int64_t fftN = static_cast<int64_t>(n);
-
     Irfft1DfftTilingData tilingData = {};
-    if (SetTilingData(tilingData, fftN, isInverse, batches) != ACL_SUCCESS) {
+    if (SetTilingData(tilingData, static_cast<int64_t>(n), isInverse, batches) != ACL_SUCCESS) {
         // 质因子不支持：按能力不支持返回参数错误，exec 层翻译为 NOT_IMPLEMENTED（issue #97）
         return ACL_ERROR_INVALID_PARAM;
     }
@@ -262,9 +268,13 @@ static aclError AclfftIrfft1DFftInner(
     std::vector<float> allTwiddleFactors;
     BuildIrfft1DFftHostTables(tilingData, isInverse, allfftMatrices, allTwiddleFactors);
 
-    return RunIrfft1DFftDevice(x, y, stream, coreNum, n, batches, tilingData, allfftMatrices, allTwiddleFactors);
+    return RunIrfft1DFftDevice(
+        x, y, stream, coreNum, n, batches, tilingData, allfftMatrices, allTwiddleFactors);
 }
 
+// 宿主异常边界（对齐 rfft1_d_fft.cpp issue #522）：O(n) 宿主表分配失败会抛
+// std::bad_alloc，若穿透 extern "C" 边界将触发 std::terminate；由 C ABI 包装统一
+// 捕获翻译为 ACL_ERROR_INTERNAL_ERROR
 extern "C" aclError aclfftIrfft1DFft(
     float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
 {
