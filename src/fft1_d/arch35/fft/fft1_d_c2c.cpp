@@ -170,9 +170,12 @@ static aclError ValidateFft1DC2CParams(
         return ACL_ERROR_INVALID_PARAM;
     }
     // batches==0 拒绝（issue #226，补齐 arch35 对 arch32 #188 同款守卫的遗漏）：
-    // batches=0 时输入尺寸为 0，0 字节拷贝与空内核启动返回"成功"但输出缓冲未写入
-    if (batches == 0) {
-        std::cerr << "[ops-fft] aclfftFft1DC2C: batches=0 is not supported" << std::endl;
+    // batches=0 时输入尺寸为 0，0 字节拷贝与空内核启动返回"成功"但输出缓冲未写入；
+    // batches > INT32_MAX 同步拒绝（issue #578，对齐 c2c_mix 同族口径）：
+    // API 签名为 uint32_t，超 INT32_MAX 后在下游 int32/int64 混算处符号语义不一致
+    if (batches == 0 || batches > static_cast<uint32_t>(std::numeric_limits<int32_t>::max())) {
+        std::cerr << "[ops-fft] aclfftFft1DC2C: batches=" << batches
+                  << " is out of supported range [1, INT32_MAX]" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     if (batches > static_cast<uint32_t>(std::numeric_limits<int32_t>::max())) {
