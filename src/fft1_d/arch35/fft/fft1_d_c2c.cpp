@@ -85,6 +85,12 @@ static std::vector<float> GenerateTwiddleFactors(int32_t radix, int64_t M, int32
     return tw;
 }
 
+// n 上界与分解档位上限的耦合显式化（issue #682）：n ∈ (0, 2^27] 全 2 因子分解
+// 最多 27 阶，MAX_FFT_STAGES_TILING 必须不小于该值，否则分解循环对合法 n 提前
+// 截断且无任何报错；static_assert 使两常量被独立调整后关系反转在编译期即失败，
+// 而非运行期静默错算
+static_assert(MAX_FFT_STAGES_TILING >= 27, "MAX_FFT_STAGES_TILING too small for supported n range (issue #682)");
+
 static aclError SetTilingData(
     Fft1DC2CTilingData& tiling, int64_t fftN, int32_t isInverse, uint32_t batches)
 {
@@ -126,6 +132,15 @@ static aclError SetTilingData(
     // 调用方拿到未初始化数据且无任何错误指示
     if (tiling.radixListLen == 0) {
         std::cerr << "[ops-fft] aclfftFft1DC2C: empty radix list for N=" << fftN << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    // 分解完整性校验（issue #682，与 #337 空分解校验并列）：while 以 stageCount <
+    // MAX_FFT_STAGES_TILING 双条件退出，档位上限触顶提前退出时 radixListLen 只含
+    // 前缀阶段，M_arr 链在末级截断，内核按不完整分解静默错算并按成功返回；
+    // tempN != 1 将"分解到 1"的不变式显式化，正常路径（n ≤ 2^27 至多 27 阶 <
+    // MAX_FFT_STAGES_TILING，tempN 恒收敛到 1）零行为变化
+    if (tempN != 1) {
+        std::cerr << "[ops-fft] aclfftFft1DC2C: factorization truncated for N=" << fftN << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
 
@@ -176,10 +191,6 @@ static aclError ValidateFft1DC2CParams(
     if (batches == 0 || batches > static_cast<uint32_t>(std::numeric_limits<int32_t>::max())) {
         std::cerr << "[ops-fft] aclfftFft1DC2C: batches=" << batches
                   << " is out of supported range [1, INT32_MAX]" << std::endl;
-        return ACL_ERROR_INVALID_PARAM;
-    }
-    if (batches > static_cast<uint32_t>(std::numeric_limits<int32_t>::max())) {
-        std::cerr << "[ops-fft] aclfftFft1DC2C: batches=" << batches << " exceeds INT32_MAX" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     return ACL_SUCCESS;

@@ -89,6 +89,12 @@ static std::vector<float> GenerateTwPostProcess(int64_t fftN)
     return twPost;
 }
 
+// n 上界与分解档位上限的耦合显式化（issue #682）：分解对象 tempN（偶 n 取 n/2）
+// 不超过 2^27，全 2 因子分解最多 27 阶，MAX_FFT_STAGES_TILING 必须不小于该值，
+// 否则分解循环对合法 n 提前截断且无任何报错；static_assert 使两常量被独立调整
+// 后关系反转在编译期即失败，而非运行期静默错算
+static_assert(MAX_FFT_STAGES_TILING >= 27, "MAX_FFT_STAGES_TILING too small for supported n range (issue #682)");
+
 // coreNum 死形参删除（issue #287，#277 同族整改的兄弟遗漏点）：函数体从不读取；
 // 返回类型统一 aclError 口径（原 int 成功返回 0 与 ACL 错误码域混杂，成功值显式 ACL_SUCCESS）
 static aclError SetTilingData(
@@ -134,6 +140,15 @@ static aclError SetTilingData(
     // 拿到未初始化数据且无任何错误指示
     if (tiling.radixListLen == 0) {
         std::cerr << "[ops-fft] aclfftRfft1DFft: empty radix list for N=" << fftN << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    // 分解完整性校验（issue #682，与 #337 空分解校验并列）：while 以 stageCount <
+    // MAX_FFT_STAGES_TILING 双条件退出，档位上限触顶提前退出时 radixListLen 只含
+    // 前缀阶段，M_arr 链在末级截断，内核按不完整分解静默错算并按成功返回；
+    // tempN != 1 将"分解到 1"的不变式显式化，正常路径（分解对象 ≤ 2^27 至多
+    // 27 阶 < MAX_FFT_STAGES_TILING，tempN 恒收敛到 1）零行为变化
+    if (tempN != 1) {
+        std::cerr << "[ops-fft] aclfftRfft1DFft: factorization truncated for N=" << fftN << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
 
