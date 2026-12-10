@@ -270,6 +270,22 @@ install_gcc() {
     fi
 }
 
+cmake_meets_minimum() {
+    local version="$1" minimum="$2"
+    if [[ ! "$version" =~ ^([0-9]+(\.[0-9]+)*)(.*)$ ]]; then
+        return 1
+    fi
+    local release="${BASH_REMATCH[1]}" suffix="${BASH_REMATCH[3]}"
+    version_ge "$release" "$minimum" || return 1
+    if [[ -n "$suffix" ]] && version_ge "$minimum" "$release"; then
+        # Treat prerelease suffixes (e.g. -rc1, -alpha, -beta) as earlier than the release.
+        if [[ "$suffix" =~ ^[-.~_]?([Rr][Cc]|[Aa][Ll][Pp][Hh][Aa]|[Bb][Ee][Tt][Aa]|[Pp][Rr][Ee]|[Dd][Ee][Vv])([^A-Za-z]|$) ]]; then
+            return 1
+        fi
+    fi
+    return 0
+}
+
 install_cmake() {
     # CMake version >= 3.16.0
     echo -e "\n==== Checking CMake ===="
@@ -279,7 +295,7 @@ install_cmake() {
     if command -v cmake &> /dev/null; then
         curr_ver=$(cmake --version | awk '/^cmake/ {print $3}')
         echo "Current CMake version: $curr_ver"
-        if version_ge "$curr_ver" "$req_ver"; then
+        if cmake_meets_minimum "$curr_ver" "$req_ver"; then
             echo "CMake meets requirements"
             return
         fi
@@ -323,7 +339,7 @@ install_cmake() {
 
     if command -v cmake &> /dev/null; then
         curr_ver=$(cmake --version | awk '/^cmake/ {print $3}')
-        if version_ge "$curr_ver" "$req_ver"; then
+        if cmake_meets_minimum "$curr_ver" "$req_ver"; then
             echo "CMake installed successfully ($curr_ver)"
         else
             echo "CMake version still doesn't meet requirements, please install manually"
