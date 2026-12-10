@@ -122,6 +122,13 @@ get_installed_param() {
   TARGET_USERNAME=$(get_installed_info "${KEY_INSTALLED_UNAME}")
   TARGET_USERGROUP=$(get_installed_info "${KEY_INSTALLED_UGROUP}")
   get_package_version "RUN_PKG_VERSION" "$VERSION_INFO_FILE"
+  # issue #632：version.info 缺失/损坏时 get_package_version 返回非零且输出为空，
+  # 空版本号透传给 install_common_parser.sh 的卸载流程会按下游默认口径静默执行，
+  # 用户得不到明确失败指示；此处显式报错退出（PARAM_INVALID 口径）
+  if [ $? -ne 0 ] || [ "${RUN_PKG_VERSION}" = "" ]; then
+    logandprint "[ERROR]: ERR_NO:${PARAM_INVALID};ERR_DES:Failed to get package version from (${VERSION_INFO_FILE}), cannot uninstall."
+    exit 1
+  fi
   if [ "${PKG_VERSION_DIR}" = "" ]; then
     TARGET_INSTALL_PATH=${TARGET_VERSION_DIR}
   else
