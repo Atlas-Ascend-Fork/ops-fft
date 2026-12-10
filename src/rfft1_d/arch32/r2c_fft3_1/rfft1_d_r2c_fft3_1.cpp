@@ -9,7 +9,8 @@
  */
 
 /*
- * PACO FFT — An I/O-Efficient Parallel FFT for Heterogeneous Architectures via a Single Global Exchange and Implementation
+ * PACO FFT — An I/O-Efficient Parallel FFT for Heterogeneous Architectures via a Single Global Exchange and
+ * Implementation
  *
  * Copyright (c) 2026 Shina Guo <fs20091003@163.com>, Yuan Tang <yuantang@fudan.edu.cn>
  * All rights reserved.
@@ -31,7 +32,8 @@
  * -------------------------------------------------------------------------
  * 中文版 (Chinese):
  *
- * PACO FFT — An I/O-Efficient Parallel FFT for Heterogeneous Architectures via a Single Global Exchange and Implementation
+ * PACO FFT — An I/O-Efficient Parallel FFT for Heterogeneous Architectures via a Single Global Exchange and
+ * Implementation
  *
  * 本软件采用双重许可（dual licensing）：
  *   1) 社区许可：依据 GNU 通用公共许可证第 3 版或（你选择的）更新版本
@@ -51,13 +53,18 @@
 #include "../rfft1_d_r2c_host_common.h"
 #include <complex>
 #include <cmath>
+#include <exception>
+#include <new>
 
 namespace RfftHost = Rfft1DR2CCommonHost;
 constexpr int TILE_LENGTH = RfftHost::TILE_LENGTH;
 
-extern "C" aclError aclfftRfft1DR2CFft31(float *x, float *y, uint32_t n,
-                                     uint32_t batches, int isForward, void *stream)
+static aclError AclfftRfft1DR2CFft31Inner(float* x, float* y, uint32_t n, uint32_t batches, int isForward, void* stream)
 {
+    if (x == nullptr || y == nullptr) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft31: input/output pointer is null" << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
     // n==0/batches==0 与 batch*(n+2) 上界门禁（issue #239，防直连绕过 exec 层）；
     // isForward 契约校验（issue #284）同入口下沉
     CHECK_ACL(RfftHost::ValidateR2CPowerOfTwoEntry("aclfftRfft1DR2CFft31", n, batches, isForward));
@@ -66,16 +73,28 @@ extern "C" aclError aclfftRfft1DR2CFft31(float *x, float *y, uint32_t n,
     constexpr uint32_t kMinFft3N = 1024u;
     constexpr uint32_t kMaxFft31N = 65536u;
     if (n < kMinFft3N || n > kMaxFft31N) {
-        std::cerr << "[ops-fft] aclfftRfft1DR2CFft31: n=" << n
-                  << " is not supported (1024 <= n <= 65536)" << std::endl;
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft31: n=" << n << " is not supported (1024 <= n <= 65536)" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     // isForward 死形参删除（issue #284）：校验已在 ValidateR2CPowerOfTwoEntry 统一完成
-    return RfftHost::RunFft3<Rfft1DR2CFftTilingData>(x, y, n, batches, stream,
-        [](uint32_t coreNum, void *stream, RfftHost::DeviceBuffers &dev) {
+    return RfftHost::RunFft3<Rfft1DR2CFftTilingData>(
+        x, y, n, batches, stream, [](uint32_t coreNum, void* stream, RfftHost::DeviceBuffers& dev) {
             Rfft1DR2CFft31Kernel::fft3_1_r2c<<<coreNum, nullptr, stream>>>(
-                (__gm__ uint8_t *)dev.input.get(), (__gm__ uint8_t *)dev.output.get(),
-                (__gm__ uint8_t *)dev.workspace.get(), (__gm__ uint8_t *)dev.twiddle.get(),
-                (__gm__ uint8_t *)dev.gather.get(), (__gm__ uint8_t *)dev.tiling.get());
+                (__gm__ uint8_t*)dev.input.get(), (__gm__ uint8_t*)dev.output.get(),
+                (__gm__ uint8_t*)dev.workspace.get(), (__gm__ uint8_t*)dev.twiddle.get(),
+                (__gm__ uint8_t*)dev.gather.get(), (__gm__ uint8_t*)dev.tiling.get());
         });
+}
+
+extern "C" aclError aclfftRfft1DR2CFft31(float* x, float* y, uint32_t n, uint32_t batches, int isForward, void* stream)
+{
+    try {
+        return AclfftRfft1DR2CFft31Inner(x, y, n, batches, isForward, stream);
+    } catch (const std::bad_alloc& e) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft31: host memory allocation failed: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (const std::exception& e) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft31: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 }
