@@ -19,13 +19,16 @@
 #include "stub_fun.h"
 #endif
 
+template <typename T>
+constexpr T T_MAX = std::numeric_limits<T>::max();
+
 template <uint32_t ALIGN, typename T = uint32_t>
 inline __aicore__ T RoundUp(const T val)
 {
     static_assert(ALIGN != 0, "align must not be zero");
     static_assert(std::is_arithmetic<T>::value, "T must be an arithmetic type");
     T align = ALIGN;
-    if (val + align - 1 < val) {
+    if (val > T_MAX<T> - (align - 1)) {
         return val;
     }
     return (val + align - 1) / align * align;
@@ -35,7 +38,7 @@ template <typename T>
 inline __aicore__ T RoundUp(const T val, const T align)
 {
     static_assert(std::is_arithmetic<T>::value, "T must be an arithmetic type");
-    if (align == 0 || val + align - 1 < val) {
+    if (align <= 0 || val > T_MAX<T> - (align - 1)) {
         return val;
     }
     return (val + align - 1) / align * align;
@@ -47,20 +50,17 @@ inline __aicore__ T CeilDiv(const T dividend)
     static_assert(DIVISOR != 0, "align must not be zero");
     static_assert(std::is_arithmetic<T>::value, "T must be an arithmetic type");
     T divisor = DIVISOR;
-    if (dividend + divisor - 1 < dividend) {
+    if (dividend > T_MAX<T> - (divisor - 1)) {
         return dividend;
     }
     return (dividend + divisor - 1) / divisor;
 }
 
 template <typename T>
-constexpr T T_MAX = std::numeric_limits<T>::max();
-
-template <typename T>
 inline __aicore__ T CeilDiv(const T dividend, const T divisor)
 {
     static_assert(std::is_arithmetic<T>::value, "T must be an arithmetic type");
-    if (divisor == 0 || dividend + divisor - 1 < dividend) {
+    if (divisor <= 0 || dividend > T_MAX<T> - (divisor - 1)) {
         return T_MAX<T>;
     }
     return (dividend + divisor - 1) / divisor;
