@@ -59,12 +59,11 @@
 namespace RfftHost = Rfft1DR2CCommonHost;
 constexpr int TILE_LENGTH = RfftHost::TILE_LENGTH;
 
-void GenerateTiling(int n, uint8_t* twiddleBuf, uint8_t* gatherBuf)
+static void GenerateTiling(int n, uint8_t* twiddleBuf, uint8_t* gatherBuf)
 {
-    if (n <= 0) {
+    if (n <= 0 || twiddleBuf == nullptr || gatherBuf == nullptr) {
         return;
     }
-    typedef std::complex<float> C;
     {
         auto buf = reinterpret_cast<float*>(twiddleBuf);
         RfftHost::GenerateDft<true>(buf, n);
@@ -172,6 +171,9 @@ extern "C" aclError aclfftRfft1DR2CFft1(float* x, float* y, uint32_t n, uint32_t
         return ACL_ERROR_INTERNAL_ERROR;
     } catch (const std::exception& e) {
         std::cerr << "[ops-fft] aclfftRfft1DR2CFft1: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (...) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft1: unknown exception" << std::endl;
         return ACL_ERROR_INTERNAL_ERROR;
     }
 }
