@@ -51,7 +51,10 @@ static std::vector<float> GeneratefftMatrixHost(int32_t radix, int32_t isInverse
 
 static std::vector<float> GenerateTwiddleFactorsHost(int32_t radix, int64_t M, int32_t isInverse)
 {
-    int64_t totalElements = 2 * radix * M;
+    if (radix <= 0 || M <= 0) {
+        return {};
+    }
+    int64_t totalElements = 2 * static_cast<int64_t>(radix) * M;
     std::vector<float> tw(totalElements, 0.0f);
     double sign = (isInverse == 0) ? -1.0 : 1.0;
     constexpr double K_2PI = 2.0 * K_PI;
@@ -126,8 +129,7 @@ static aclError SetTilingData(
         return ACL_ERROR_INVALID_PARAM;
     }
 
-    int64_t singleBufferSize = batches * fftN * 2 * sizeof(float);
-    int64_t workspaceSize = 2 * singleBufferSize;
+    int64_t singleBufferSize = static_cast<int64_t>(batches) * fftN * 2 * static_cast<int64_t>(sizeof(float));
 
     tiling.workspaceOffsets[0] = 0;
     tiling.workspaceOffsets[1] = singleBufferSize;
