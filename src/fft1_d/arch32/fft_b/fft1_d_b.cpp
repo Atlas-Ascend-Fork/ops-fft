@@ -226,7 +226,6 @@ static aclError AclfftFft1DBInner(float *x, float *y, uint32_t n, int32_t norm,
         coreNum = 1;
     }
     uint32_t needCoreNum = batches > coreNum ? coreNum : batches;
-    if (needCoreNum == 0) needCoreNum = 1;
 
     std::vector<uint32_t> radixVec;
     if (!InitRadixB(n, radixVec)) {
@@ -282,6 +281,9 @@ extern "C" aclError aclfftFft1DB(float *x, float *y, uint32_t n, int32_t norm,
         return ACL_ERROR_INTERNAL_ERROR;
     } catch (const std::exception& e) {
         std::cerr << "[ops-fft] aclfftFft1DB: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (...) {
+        std::cerr << "[ops-fft] aclfftFft1DB: unknown exception" << std::endl;
         return ACL_ERROR_INTERNAL_ERROR;
     }
 }
