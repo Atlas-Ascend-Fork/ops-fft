@@ -182,11 +182,12 @@ static void GenerateTileRotations(
     }
 }
 
-void GenerateTiling(
+static void GenerateTiling(
     uint32_t n, uint32_t n1, uint32_t n2, uint32_t n3, uint32_t n4, uint32_t n5, int blockNum, uint8_t* twiddleBuf,
     uint8_t* gatherBuf)
 {
-    if (n == 0 || n1 == 0 || n2 == 0 || n3 == 0 || n4 == 0 || n5 == 0 || blockNum <= 0) {
+    if (n == 0 || n1 == 0 || n2 == 0 || n3 == 0 || n4 == 0 || n5 == 0 || blockNum <= 0 || twiddleBuf == nullptr ||
+        gatherBuf == nullptr) {
         return;
     }
     if (static_cast<uint64_t>(n1) * n2 / 128 == 0) {
@@ -291,6 +292,9 @@ extern "C" aclError aclfftRfft1DR2CFft5(float* x, float* y, uint32_t n, uint32_t
         return ACL_ERROR_INTERNAL_ERROR;
     } catch (const std::exception& e) {
         std::cerr << "[ops-fft] aclfftRfft1DR2CFft5: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (...) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft5: unknown exception" << std::endl;
         return ACL_ERROR_INTERNAL_ERROR;
     }
 }

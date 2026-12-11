@@ -73,12 +73,14 @@ static bool GetFft4Factors(uint32_t n, int &n1, int &n2, int &n3, int &n4)
     return n4 > 0;
 }
 
-void GenerateTiling(int n, int n1, int n2, int n3, int n4, int blockNum, uint8_t *twiddleBuf, uint8_t *gatherBuf, uint8_t *eyeBuf) {
-    if (n <= 0 || n1 <= 0 || n2 <= 0 || n3 <= 0 || n4 <= 0 || blockNum <= 0) {
+static void GenerateTiling(
+    int n, int n1, int n2, int n3, int n4, int blockNum, uint8_t *twiddleBuf, uint8_t *gatherBuf, uint8_t *eyeBuf)
+{
+    if (n <= 0 || n1 <= 0 || n2 <= 0 || n3 <= 0 || n4 <= 0 || blockNum <= 0 || twiddleBuf == nullptr ||
+        gatherBuf == nullptr || eyeBuf == nullptr) {
         return;
     }
     static const double pi = acos(-1);
-    typedef std::complex<float> C;
     int row = n1 * n2;
     int64_t colProduct = static_cast<int64_t>(n3) * n4;
     if (colProduct > std::numeric_limits<int>::max()) {

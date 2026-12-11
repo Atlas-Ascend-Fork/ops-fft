@@ -63,7 +63,8 @@ constexpr int K_N_FFT_32768 = 32768;
 // GetFftConfigs 静态表首次构造等）在内存紧张时可抛异常，统一经本包装捕获
 // std::bad_alloc/std::exception 并返回 ACLFFT_INTERNAL_ERROR，避免异常穿透
 // extern "C" 边界导致 std::terminate。收敛为公共 helper 消除六处跨文件重复
-// 代码块（对齐 !102 codecheck 重复代码整改口径）
+// 代码块（对齐 !102 codecheck 重复代码整改口径）；catch (...) 兜底非
+// std::exception 派生异常（issue #689，对齐 #683/#686 已落码口径）
 template <typename Func>
 inline aclfftResult AclfftExecGuardExceptions(const char* entry, Func&& fn)
 {
@@ -74,6 +75,9 @@ inline aclfftResult AclfftExecGuardExceptions(const char* entry, Func&& fn)
         return ACLFFT_INTERNAL_ERROR;
     } catch (const std::exception& e) {
         std::cerr << "[ops-fft] " << entry << ": unexpected exception: " << e.what() << std::endl;
+        return ACLFFT_INTERNAL_ERROR;
+    } catch (...) {
+        std::cerr << "[ops-fft] " << entry << ": unknown exception" << std::endl;
         return ACLFFT_INTERNAL_ERROR;
     }
 }

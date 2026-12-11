@@ -263,5 +263,8 @@ extern "C" aclError aclfftFft1DDft(float* x, float* y, uint32_t n, int32_t norm,
     } catch (const std::exception& e) {
         std::cerr << "[ops-fft] aclfftFft1DDft: unexpected exception: " << e.what() << std::endl;
         return ACL_ERROR_INTERNAL_ERROR;
+    } catch (...) {
+        std::cerr << "[ops-fft] aclfftFft1DDft: unknown exception" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
     }
 }

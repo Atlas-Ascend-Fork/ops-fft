@@ -55,12 +55,11 @@
 namespace RfftHost = Rfft1DR2CCommonHost;
 constexpr int TILE_LENGTH = RfftHost::TILE_LENGTH;
 
-void GenerateTiling(int n, int n1, int n2, int blockNum, uint8_t *twiddleBuf, uint8_t *gatherBuf) {
-    if (n <= 0 || n1 <= 0 || n2 <= 0 || blockNum <= 0) {
+static void GenerateTiling(int n, int n1, int n2, int blockNum, uint8_t *twiddleBuf, uint8_t *gatherBuf) {
+    if (n <= 0 || n1 <= 0 || n2 <= 0 || blockNum <= 0 || twiddleBuf == nullptr || gatherBuf == nullptr) {
         return;
     }
     static const double pi = acos(-1);
-    typedef std::complex<float> C;
     RfftHost::GenerateTwiddle(reinterpret_cast<float *>(twiddleBuf), n, n1, n2);
     {
 

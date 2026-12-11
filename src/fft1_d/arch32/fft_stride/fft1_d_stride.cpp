@@ -275,5 +275,8 @@ aclError aclfftFft1DStride(
     } catch (const std::exception& e) {
         std::cerr << "[ops-fft] aclfftFft1DStride: unexpected exception: " << e.what() << std::endl;
         return ACL_ERROR_INTERNAL_ERROR;
+    } catch (...) {
+        std::cerr << "[ops-fft] aclfftFft1DStride: unknown exception" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
     }
 }

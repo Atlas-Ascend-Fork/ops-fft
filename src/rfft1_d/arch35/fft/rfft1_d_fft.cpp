@@ -52,7 +52,10 @@ static std::vector<float> GenerateDftMatrixHost(int32_t radix)
 
 static std::vector<float> GenerateTwiddleFactorsHost(int32_t radix, int64_t M)
 {
-    int64_t totalElements = 2 * radix * M;
+    if (radix <= 0 || M <= 0) {
+        return {};
+    }
+    int64_t totalElements = 2 * static_cast<int64_t>(radix) * M;
     std::vector<float> tw(totalElements, 0.0f);
     constexpr double K_2PI = 2.0 * K_PI;
     double sign = -1.0;
@@ -369,6 +372,9 @@ extern "C" aclError aclfftRfft1DFft(
         return ACL_ERROR_INTERNAL_ERROR;
     } catch (const std::exception &e) {
         std::cerr << "[ops-fft] aclfftRfft1DFft: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (...) {
+        std::cerr << "[ops-fft] aclfftRfft1DFft: unknown exception" << std::endl;
         return ACL_ERROR_INTERNAL_ERROR;
     }
 }

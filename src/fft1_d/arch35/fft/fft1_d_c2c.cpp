@@ -312,5 +312,8 @@ extern "C" aclError aclfftFft1DC2C(
     } catch (const std::exception& e) {
         std::cerr << "[ops-fft] aclfftFft1DC2C: unexpected exception: " << e.what() << std::endl;
         return ACL_ERROR_INTERNAL_ERROR;
+    } catch (...) {
+        std::cerr << "[ops-fft] aclfftFft1DC2C: unknown exception" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
     }
 }
