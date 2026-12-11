@@ -68,7 +68,10 @@ static std::vector<float> GenerateDftMatrix(int32_t radix, int32_t isInverse)
 
 static std::vector<float> GenerateTwiddleFactors(int32_t radix, int64_t M, int32_t isInverse)
 {
-    int64_t totalElements = 2 * radix * M;
+    if (radix <= 0 || M <= 0) {
+        return {};
+    }
+    int64_t totalElements = 2 * static_cast<int64_t>(radix) * M;
     std::vector<float> tw(totalElements, 0.0f);
     double sign = (isInverse == 0) ? -1.0 : 1.0;
     constexpr double K_2PI = 2.0 * K_PI;
@@ -144,7 +147,7 @@ static aclError SetTilingData(
         return ACL_ERROR_INVALID_PARAM;
     }
 
-    int64_t singleBufferSize = batches * fftN * 2 * sizeof(float);
+    int64_t singleBufferSize = static_cast<int64_t>(batches) * fftN * 2 * static_cast<int64_t>(sizeof(float));
 
     tiling.workspaceOffsets[0] = 0;
     tiling.workspaceOffsets[1] = singleBufferSize;
@@ -223,7 +226,7 @@ static aclError RunFft1DC2CDevice(
     const size_t dftMatrixSize = allDftMatrices.size() * sizeof(float);
     const size_t twSize = allTwiddleFactors.size() * sizeof(float);
     const size_t workspaceSize = 2 * static_cast<size_t>(batches) * n * sizeof(float) * 2;
-    const uint32_t tilingSize = sizeof(Fft1DC2CTilingData);
+    const size_t tilingSize = sizeof(Fft1DC2CTilingData);
 
     void* dev_input = nullptr;
     void* dev_output = nullptr;
