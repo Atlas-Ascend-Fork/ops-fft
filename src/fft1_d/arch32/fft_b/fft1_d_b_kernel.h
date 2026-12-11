@@ -1662,18 +1662,10 @@ __aicore__ __inline__ void step_complex_mul_0_1(__gm__ float *__restrict__ input
 
                     WAIT_FLAG(V, MTE2, event_id);
 
-                    if (fftN > 16384) {
-                        AscendC::DataCopy(
-                            input2_ub_tensor,
-                            t_matrix_tensor[(m_idx * M0 + aiv_id * m_actual / 2) * col + n_idx * N0],
-                            AscendC::DataCopyParams(
-                                m_actual / 2, // blockCount
-                                n_actual / 8, // blockLen
-                                (col - n_actual) / 8, // srcStride
-                                0 // dstStride
-                            )
-                        );
-                    } else if (fftN <= FFT_B_MERGE_N_BASE) {
+                    // fftN 域由入口 InitRadixB 门禁保证 ∈ {256,...,16384}（issue #296/#411 收口口径，
+                    // 三级档位 32768~262144 已随该缺陷关闭）；原 fftN > 16384 读全局 T 矩阵分支
+                    // 静态不可达，已删除（issue #692，!357 删除 step_ppmatmul_0_1 同型分支的遗留跟进项）
+                    if (fftN <= FFT_B_MERGE_N_BASE) {
                         for (int32_t i = 0; i < batch_actual; i++) {
                             AscendC::DataCopy(
                                 input1_ub_tensor[i * fftN / fft_batch_actual],
