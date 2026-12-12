@@ -23,8 +23,6 @@
 #include "acl/acl.h"
 #include "kernel_operator.h"
 #include "kernel_tiling/kernel_tiling.h"
-#include "lib/matrix/matmul/matmul.h"
-#include "lib/matmul_intf.h"
 #include "../../rfft1_d.h"
 #include "../../rfft1_d_size_utils.h"
 

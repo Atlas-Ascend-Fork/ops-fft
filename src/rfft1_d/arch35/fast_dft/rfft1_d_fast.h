@@ -18,8 +18,7 @@
 
 #include "kernel_operator.h"
 #include "kernel_tiling/kernel_tiling.h"
-#include "lib/matrix/matmul/matmul.h"
-#include "lib/matmul_intf.h"
+#include "../../../common/host/fft_matmul_headers.h"
 #include "common_func.h"
 
 using DTYPE_X = float;

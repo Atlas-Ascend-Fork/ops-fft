@@ -22,8 +22,7 @@
 #include "acl/acl.h"
 #include "kernel_operator.h"
 #include "kernel_tiling/kernel_tiling.h"
-#include "lib/matrix/matmul/matmul.h"
-#include "lib/matmul_intf.h"
+#include "fft_matmul_headers.h"
 // W 矩阵分块参数单一实现（issue #318）：与设备侧 get_tile 共用
 #include "fft_tile_common.h"
 

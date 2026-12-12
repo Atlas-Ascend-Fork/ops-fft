@@ -84,6 +84,14 @@ target_include_directories(${OPS_FFT} PUBLIC
     ${ASCEND_HOME_PATH}/include/op_common/
 )
 
+# CANN SDKs with the public Ascend C layout keep advanced APIs under asc/include.
+if(IS_DIRECTORY "${ASCEND_HOME_PATH}/asc/include/adv_api")
+    target_include_directories(${OPS_FFT} PRIVATE
+        "${ASCEND_HOME_PATH}/asc"
+        "${ASCEND_HOME_PATH}/asc/include"
+    )
+endif()
+
 # 设置库链接目录（目标属性，不影响其他目标）
 target_link_directories(${OPS_FFT} PUBLIC ${ASCEND_HOME_PATH}/lib64)
 
