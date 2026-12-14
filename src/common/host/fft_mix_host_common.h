@@ -12,6 +12,7 @@
 #define FFT_MIX_HOST_COMMON_H
 
 #include <algorithm>
+#include <limits>
 #include <memory>
 
 #include "fft_common_core.h"
@@ -122,6 +123,11 @@ inline aclError AllocMixFftDevBuffers(MixFftDevBuffers &dev, size_t inputSize, s
         outputIndexAllocSize == 0 || totalWs <= 0) {
         return ACL_ERROR_INVALID_PARAM;
     }
+    constexpr size_t kMaxFloatCount = std::numeric_limits<size_t>::max() / sizeof(float);
+    constexpr size_t kMaxInt32Count = std::numeric_limits<size_t>::max() / sizeof(int32_t);
+    if (dftLen > kMaxFloatCount || twLen > kMaxFloatCount || radixListSize > kMaxInt32Count) {
+        return ACL_ERROR_INVALID_PARAM;
+    }
     void *ptr = nullptr;
     CHECK_ACL(aclrtMalloc(&ptr, inputSize, ACL_MEM_MALLOC_HUGE_FIRST));
     dev.in.reset(ptr);
@@ -139,7 +145,7 @@ inline aclError AllocMixFftDevBuffers(MixFftDevBuffers &dev, size_t inputSize, s
     }
     CHECK_ACL(aclrtMalloc(&ptr, radixListSize * sizeof(int32_t), ACL_MEM_MALLOC_HUGE_FIRST));
     dev.radix.reset(ptr);
-    CHECK_ACL(aclrtMalloc(&ptr, totalWs, ACL_MEM_MALLOC_HUGE_FIRST));
+    CHECK_ACL(aclrtMalloc(&ptr, static_cast<size_t>(totalWs), ACL_MEM_MALLOC_HUGE_FIRST));
     dev.ws.reset(ptr);
     // tiling 缓冲按 32B 对齐分配（issue #299）：设备侧 InitTilingData 非 220 分支
     // 按 32B 块粒度向上取整搬运，分配与块数成对绑定，避免越过结构体末尾越界读；
@@ -179,6 +185,9 @@ inline aclError CopyMixFftHostToDevice(MixFftDevBuffers &dev, const float* x, si
                                        const std::vector<uint32_t> &outputIndex,
                                        const OpsFft::FftAllMixTilingData &tilingData, bool inIdxZeroFallback)
 {
+    if (x == nullptr || inputSize == 0 || dftHost.empty() || radixListHost.empty()) {
+        return ACL_ERROR_INVALID_PARAM;
+    }
     int64_t dftLen = static_cast<int64_t>(dftHost.size());
     int64_t twLen = static_cast<int64_t>(twHost.size());
     CHECK_ACL(aclrtMemcpy(dev.in.get(), inputSize, x, inputSize, ACL_MEMCPY_HOST_TO_DEVICE));
