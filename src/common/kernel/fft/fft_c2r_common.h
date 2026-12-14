@@ -75,7 +75,7 @@ __aicore__ __inline__ void common_fft_c2r_mix_cube_by_batch(
         batch_remain = tiling_data.batchSize;
     }
 
-    int64_t input_eles_one_loop = n_batch_in_loop * (n_fft_actual / 2 + 1) * 2 * sizeof(float) / sizeof(float);
+    int64_t input_eles_one_loop = n_batch_in_loop * (n_fft_actual / 2 + 1) * 2;
     int64_t output_eles_one_loop = n_batch_in_loop * n_fft_actual;
 
     for (int64_t batch_index = 0; batch_index < batch_loop; batch_index++) {
@@ -181,7 +181,7 @@ __aicore__ __inline__ void common_fft_c2r_mix_vector_by_batch(
         batch_remain = tiling_data.batchSize;
     }
 
-    int64_t input_eles_one_loop = n_batch_in_loop * (n_fft_actual / 2 + 1) * 2 * sizeof(float) / sizeof(float);
+    int64_t input_eles_one_loop = n_batch_in_loop * (n_fft_actual / 2 + 1) * 2;
     int64_t output_eles_one_loop = n_batch_in_loop * n_fft_actual;
 
     for (int64_t batch_index = 0; batch_index < batch_loop; batch_index++) {
@@ -301,7 +301,7 @@ __aicore__ __inline__ void common_fft_c2r_mix_even_vector_by_batch(
         batch_remain = tiling_data.batchSize;
     }
 
-    int64_t input_eles_one_loop = n_batch_in_loop * (n_fft_actual / 2 + 1) * 2 * sizeof(float) / sizeof(float);
+    int64_t input_eles_one_loop = n_batch_in_loop * (n_fft_actual / 2 + 1) * 2;
     int64_t output_eles_one_loop = n_batch_in_loop * n_fft_actual;
 
     for (int64_t batch_index = 0; batch_index < batch_loop; batch_index++) {
