@@ -20,7 +20,7 @@
 #include <new>
 
 #include "../../fft1_d.h"
-#include "fft_common_core.h"
+#include "../fft_c2c_root.h"
 #include "fft1_d_c2c_tilingdata.h"
 #include "fft1_d_c2c_kernel.h"
 
@@ -51,15 +51,10 @@ static std::vector<float> GenerateDftMatrix(int32_t radix, int32_t isInverse)
     int64_t cols = radix;
     std::vector<float> dft(2 * rows * cols, 0.0f);
     double sign = (isInverse == 0) ? -1.0 : 1.0;
-    constexpr double K_2PI = 2.0 * K_PI;
 
     for (int64_t u = 0; u < rows; u++) {
         for (int64_t v = 0; v < cols; v++) {
-            // radix 由 SetTilingData 的 InitRadixList 校验保证非 0（issue #579），
-            // 但保留 radix ? radix : 1 兜底以通过 codecheck 除零静态检查（同族文件同口径）
-            double angle = sign * K_2PI * u * v / (radix ? radix : 1);
-            dft[(2 * u) * radix + v] = static_cast<float>(cos(angle));
-            dft[(2 * u + 1) * radix + v] = static_cast<float>(sin(angle));
+            C2CRoot(u * v, radix, sign, dft[(2 * u) * radix + v], dft[(2 * u + 1) * radix + v]);
         }
     }
 
@@ -74,14 +69,11 @@ static std::vector<float> GenerateTwiddleFactors(int32_t radix, int64_t M, int32
     int64_t totalElements = 2 * static_cast<int64_t>(radix) * M;
     std::vector<float> tw(totalElements, 0.0f);
     double sign = (isInverse == 0) ? -1.0 : 1.0;
-    constexpr double K_2PI = 2.0 * K_PI;
     int64_t tempN = static_cast<int64_t>(radix) * M;
 
     for (int64_t u = 0; u < radix; u++) {
         for (int64_t n2 = 0; n2 < M; n2++) {
-            double angle = sign * K_2PI * u * n2 / tempN;
-            tw[(2 * u) * M + n2] = static_cast<float>(cos(angle));
-            tw[(2 * u + 1) * M + n2] = static_cast<float>(sin(angle));
+            C2CRoot(u * n2, tempN, sign, tw[(2 * u) * M + n2], tw[(2 * u + 1) * M + n2]);
         }
     }
 

@@ -19,7 +19,7 @@
 #include <new>
 
 #include "../../fft1_d.h"
-#include "fft_common_core.h"
+#include "../fft_c2c_root.h"
 // FftAllMixTilingData 统一取自公共定义（issue #254，原 arch35 本地副本已删除）
 #include "fft_all_mix_tiling_data.h"
 #include "fft1_d_c2c_mix_kernel.h"
@@ -85,9 +85,8 @@ static std::vector<float> GenerateMixDft(const std::vector<int32_t>& radixList, 
     for (auto r : radixList) {
         for (int64_t q = 0; q < r; q++) {
             for (int64_t p = 0; p < r; p++) {
-                double angle = sign * K_2PI * p * q / r;
-                dft[(offset + q * r + p) * 2] = static_cast<float>(std::cos(angle));
-                dft[(offset + q * r + p) * 2 + 1] = static_cast<float>(std::sin(angle));
+                const size_t pos = (offset + q * r + p) * 2;
+                C2CRoot(p * q, r, sign, dft[pos], dft[pos + 1]);
             }
         }
         offset += static_cast<size_t>(r) * r;
@@ -115,9 +114,8 @@ static std::vector<float> GenerateMixTwiddle(const std::vector<int32_t>& radixLi
         len *= r;
         for (int64_t p = 0; p < r; p++) {
             for (int64_t j = 0; j < prev; j++) {
-                double angle = sign * K_2PI * p * j / len;
-                tw[(offset + p * prev + j) * 2] = static_cast<float>(std::cos(angle));
-                tw[(offset + p * prev + j) * 2 + 1] = static_cast<float>(std::sin(angle));
+                const size_t pos = (offset + p * prev + j) * 2;
+                C2CRoot(p * j, len, sign, tw[pos], tw[pos + 1]);
             }
         }
         offset += static_cast<size_t>(r) * prev;

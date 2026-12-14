@@ -106,6 +106,43 @@ namespace Fft1DApiIntegrationTest {
         }
     }
 
+    // Check each component separately. Relative error in the complex norm
+    // would hide leakage from the large component into the unit component.
+    static bool check_axis_root(uint32_t n, int direction, bool quarter) {
+        const C2CTestCase tc{"c2c_axis_root", n, 1, direction};
+        constexpr float large = 0x1p80f;
+        std::vector<aclfftComplex> input(n);
+        std::vector<aclfftComplex> output(n);
+        input[0] = quarter ? aclfftComplex{1.0f, 0.0f} : aclfftComplex{0.0f, 1.0f};
+        input[quarter ? n / 4 : n / 2].x = large;
+        if (!exec_c2c_plan_exec(tc, input, output, n)) {
+            return false;
+        }
+        for (uint32_t k = 1; k < n; k += 2) {
+            float expectedReal = quarter ? 1.0f : -large;
+            float expectedImag = quarter ? direction * (k % 4 == 1 ? large : -large) : 1.0f;
+            if (output[k].x != expectedReal || output[k].y != expectedImag) {
+                std::cerr << "C2C n=" << n << " direction=" << direction << " k=" << k
+                          << " got (" << output[k].x << ", " << output[k].y << "), expected ("
+                          << expectedReal << ", " << expectedImag << ")" << std::endl;
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static void run_axis_root_test(OpsFftTest::TestStats& stats) {
+        TEST_CASE_BEGIN("c2c_axis_root");
+        for (int direction : {ACLFFT_FORWARD, ACLFFT_BACKWARD}) {
+            if (!check_axis_root(2, direction, false) || !check_axis_root(4, direction, true) ||
+                !check_axis_root(12, direction, true)) {
+                TEST_CASE_FAIL_DETAIL(stats, "c2c_axis_root", "half or quarter turn corrupted a component");
+                return;
+            }
+        }
+        TEST_CASE_PASS_DETAIL(stats, "c2c_axis_root", "exact half and quarter turns in both directions");
+    }
+
     void run_all_tests(aclrtStream stream, OpsFftTest::TestStats& stats) {
         std::vector<C2CTestCase> cases = {
             // radix-2 (N=2^k) -> arch35/fft/ : fft_c2c_arch35_multi_core
@@ -134,6 +171,7 @@ namespace Fft1DApiIntegrationTest {
             {"mix_roundtrip_n210",  210,   1, 0},
         };
         OpsFftTest::RunBatchTests(stream, stats, "fft1_d", cases, run_c2c_case);
+        run_axis_root_test(stats);
         run_batches_zero_reject_test(stats);
         run_batches_int32_max_reject_test(stats);
         run_direction_contract_reject_test(stats);
