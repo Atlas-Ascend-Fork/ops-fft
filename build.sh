@@ -77,7 +77,7 @@ BUILD_OPERATORS="all"
 RUN_TESTS=false
 ENABLE_PACKAGE=false
 SOC_NAME="Ascend950"  # 默认 SoC 型号
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # 尽早校验仓库完整性，避免在错误目录下构建无关工程（issue #83）
 if [ ! -f "${SCRIPT_DIR}/CMakeLists.txt" ]; then
     echo -e "${RED}错误: ${SCRIPT_DIR} 下未找到 CMakeLists.txt，请确认脚本位于 ops-fft 仓库根目录${NC}" >&2
@@ -588,7 +588,7 @@ resolve_path() {
     dir="$(dirname -- "$raw")"
     base="$(basename -- "$raw")"
     if [ -d "$dir" ]; then
-        printf '%s/%s\n' "$(cd -- "$dir" && pwd -P)" "$base"
+        printf '%s/%s\n' "$(CDPATH= cd -- "$dir" && pwd -P)" "$base"
     else
         case "$raw" in
             /*) printf '%s\n' "$raw" ;;
