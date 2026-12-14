@@ -1,0 +1,83 @@
+name: ops-fft_pre_smoke
+
+# PreSmoke 冒烟门禁：在带 NPU 的 self-hosted runner 容器内，按 PR 变更文件增量
+# 选择受影响算子，现场编译并执行冒烟用例（scripts/ci/run_smoke.sh），失败时打包
+# 上传 NPU 日志。冒烟需要 Ascend C 工具链（find_package(ASC)），因此镜像由主
+# 工作流传入 arm lv6 编译镜像 tag（ci_cann 命名空间），CANN 环境由脚本自行加载。
+#
+# 鉴权使用 huaweicloud-oidc-auth（OIDC 临时凭证），不使用 AK/SK。
+on:
+  workflow_call:
+    inputs:
+      soc_version:
+        required: false
+        type: string
+        default: ascend910b
+      image_version:
+        required: false
+        type: string
+
+jobs:
+  JOB_pre_smoke:
+    name: PreSmoke
+    permissions:
+      repository: read
+      id-token: write
+    needs: []
+    steps:
+      - name: Checkout
+        identifier: process_checkout
+        uses: checkout
+        with:
+          ref: ${{ atomgit.event.pull_request.merge_commit_sha }}
+          allow-unsafe-pr-checkout: true
+      - name: oidc_auth
+        uses: huaweicloud-oidc-auth
+        with:
+          audience: ${{ secrets.audience }}
+          agency_urn: ${{ secrets.agency_urn }}
+          provider_urn: ${{ secrets.provider_urn }}
+          region: cn-north-4
+          duration: 3600
+      - name: Download PR changed-file list
+        uses: obs-download
+        with:
+          endpoint: https://obs.cn-north-4.myhuaweicloud.com
+          bucket: ascend-ci
+          key: ${{ env.obs_path }}/pr_filelist.txt
+          path: ${{ steps.process_checkout.outputs.path }}
+      - name: Select and run smoke tests
+        env:
+          SOC_VERSION: ${{ inputs.soc_version }}
+          SMOKE_TIMEOUT_SECONDS: 2340
+          SMOKE_TEST_TIMEOUT_SECONDS: 240
+        run: |
+          set -e
+          export WORKSPACE="${{ steps.process_checkout.outputs.path }}"
+          cd "${WORKSPACE}"
+          test -f pr_filelist.txt
+          bash scripts/ci/run_smoke.sh pr_filelist.txt
+      - name: Package NPU logs
+        if: always()
+        run: |
+          cd "${{ steps.process_checkout.outputs.path }}"
+          if [ -d /root/ascend/log ]; then
+            tar -zcf slog.tar.gz -C /root/ascend log
+          else
+            tar -zcf slog.tar.gz --files-from /dev/null
+          fi
+      - name: Upload NPU logs
+        if: always()
+        uses: obs-upload
+        with:
+          endpoint: https://obs.cn-north-4.myhuaweicloud.com
+          bucket: ascend-ci
+          artifact-path: "${{ steps.process_checkout.outputs.path }}/slog*.tar.gz"
+          object-prefix: ${{ env.obs_path }}/presmoke/plog/
+    if: env.TARGET_BRANCH == 'master'
+    # 冒烟需要在 NPU 节点上现场 cmake 编译算子（find_package(ASC)），因此必须使用
+    # 含 CANN/Ascend C 工具链的编译镜像（ci_cann 命名空间的 lv6），与 ops-solver 的
+    # PreSmoke 一致；pre_smoke 命名空间的 mindspore 运行时镜像不含工具链。
+    runs-on: ['self-hosted', 'npu=1', 'smoke=204']
+    container:
+      image: swr.cn-north-4.myhuaweicloud.com/ci_cann/${{ inputs.image_version }}

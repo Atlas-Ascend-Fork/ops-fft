@@ -70,7 +70,8 @@ tbetoolkits-*.log
 # version info (generated at build time)
 version.info
 
-.gitcode
+# .gitcode 为 GitCode 流水线配置目录，必须入库才能被 Actions 读取；
+# 旧流水线时代的屏蔽项已移除（.claude 仍为本地 agent 目录）
 .claude
 
 # OAT 合规检查(compliance 远程钩子)将扫描摘要与聚合文件写入 oat_reports/,

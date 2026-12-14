@@ -15,6 +15,7 @@
 
 #include <exception>
 #include <limits>
+#include <memory>
 #include <new>
 
 #include "../../fft1_d.h"

@@ -17,6 +17,11 @@
 #include "fft_all_mix_tiling_data.h"
 #include "fft_mix_host_common.h"
 #include "rfft1_d_r2c_fft_kernel.h"
+// 本文件直接使用 platform_ascendc 命名空间（AclfftRfft1DR2CFftInner 取核数），
+// 显式包含其声明头而不依赖 fft_common_core.h 的传递包含：host 用例
+// （tests/host/test_r2c_fft_bad_alloc.py）以桩头替换 fft_common_core.h 时，
+// 缺失的声明会让编译在 platform_ascendc 处失败。
+#include "tiling/platform/platform_ascendc.h"
 
 /* ======================== R2C-specific: GenInputOutputIndex + GenABTable ======================== */
 

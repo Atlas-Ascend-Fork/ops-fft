@@ -1,0 +1,45 @@
+name: ops-fft_host_ut
+
+# Host UT 门禁：在 cann/.gitcode image-conf 中 ops-fft 的 UT_Test 镜像内，
+# 无 NPU 依赖地执行 tests/host、tests/python 的 pytest 回归与 tests/scripts
+# 的 bash 打包脚本回归。
+#
+# 该镜像（ubuntu24.04_x86:lv6）自带 torch / numpy / pytest，因此不再安装
+# requirements.txt：其中的 torch==2.8.0+cpu 在 PyPI 侧不存在（+cpu 属于
+# PyTorch 官方 local version），pip 只能回退 --extra-index-url 指向的
+# download.pytorch.org 拉取约 184MB 海外包，使门禁耗时膨胀到 40 分钟量级。
+on:
+  workflow_call:
+    inputs:
+      image_version:
+        required: false
+        type: string
+
+jobs:
+  JOB_host_ut:
+    name: HostUT
+    needs: []
+    steps:
+      - name: Checkout
+        identifier: process_checkout
+        uses: checkout
+        with:
+          ref: ${{ atomgit.event.pull_request.merge_commit_sha }}
+          allow-unsafe-pr-checkout: true
+      # CI 只负责选镜像、检出代码、调用测试脚本；三方件准备由 run_host_ut.sh 负责。
+      # 依赖探测需 TORCH_DEVICE_BACKEND_AUTOLOAD=0（脚本内部已处理），否则会因
+      # torch-npu 缺少 CANN 运行库而误判 torch 未安装，触发覆盖安装破坏版本配套。
+      - name: Run all Host UT
+        env:
+          UT_TIMEOUT_SECONDS: 2340
+          PIP_INDEX_URL: https://pypi.tuna.tsinghua.edu.cn/simple
+          PIP_TIMEOUT: 60
+          PIP_RETRIES: 5
+        run: |
+          set -e
+          cd "${{ steps.process_checkout.outputs.path }}"
+          bash scripts/ci/run_host_ut.sh
+    if: "${{ default() }}"
+    runs-on: ['self-hosted', 'arch=x64', 'spec=xlarge']
+    container:
+      image: swr.cn-north-4.myhuaweicloud.com/ci_cann/${{ inputs.image_version }}
