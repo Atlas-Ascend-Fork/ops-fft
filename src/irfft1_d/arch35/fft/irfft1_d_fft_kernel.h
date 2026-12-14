@@ -235,6 +235,17 @@ __aicore__ inline void FftC2RKernelMultiCore::Init(
     gm_fft_offset_arr_ = (__gm__ int64_t *)((__gm__ uint8_t *)tiling_buf + baseOffset + MAX_FFT_STAGES * 4 + MAX_FFT_STAGES * 8);
     gm_tw_offset_arr_ = (__gm__ int64_t *)((__gm__ uint8_t *)tiling_buf + baseOffset + MAX_FFT_STAGES * 4 + MAX_FFT_STAGES * 8 * 2);
 
+    if (batchSize_ <= 0 || fftN_ <= 0 || radixListLen_ <= 0 || radixListLen_ > MAX_FFT_STAGES) {
+        localBatchSize_ = 0;
+        return;
+    }
+    for (int32_t step = 0; step < radixListLen_; step++) {
+        if (gm_radix_arr_[step] <= 0 || gm_M_arr_[step] <= 0) {
+            localBatchSize_ = 0;
+            return;
+        }
+    }
+
     blockIdx_ = static_cast<int64_t>(GetBlockIdx());
     blockNum_ = static_cast<int64_t>(GetBlockNum());
     if (blockNum_ <= 0) {
