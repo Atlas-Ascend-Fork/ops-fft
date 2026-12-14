@@ -115,33 +115,37 @@ __aicore__ inline void ProcessFft3DistributedDft2(
     GlobalTensor<float> &twiddleGlobal, int n2, int nextI, int n3, GlobalTensor<float> &workGlobal, int o,
     int N, int halfBatchCeil, int batch, int blockN, GlobalTensor<float> &workGlobal3)
 {
-    if (blockNum == 0 || calcN == 0 || n2 == 0 || n3 == 0) {
+    if (blockNum == 0 || n2 == 0 || n3 == 0) {
         return;
     }
-    int64_t averageNum = static_cast<int64_t>(calcN) * n1 / blockNum;
-    int64_t remainderNum = static_cast<int64_t>(calcN) * n1 % blockNum;
-    // min 实参类型对齐（!403 int64 加宽遗留）：remainderNum 显式收窄回 int 与
-    // blockIdx 同型（取值 < blockNum，无截断风险），startIdx 保持原 int 口径
-    int startIdx = blockIdx * averageNum + min(blockIdx, static_cast<int>(remainderNum));
-    int calcNum = averageNum + (blockIdx < remainderNum);
-    int idx = 0;
-    for (int i1 = startIdx / calcN; idx < calcNum; ++i1) {
-        opmm.CopyInAReside(twiddleGlobal[n1 * n1 * 3 + i1 * n2 * n2 * 3], n2, n2);
-        for (int j = nextI + (!idx ? startIdx % calcN : 0); j < nextI + calcN; ) {
-            int compBatch = min(nextI + calcN - j, 8192 / n2 / n3);
-            compBatch = min(compBatch, calcNum - idx);
-            compBatch = max(compBatch, 1);
-            opmm.SetMatrix(workGlobal[(static_cast<int64_t>(j) - nextI + o) * N + i1 * n2 * n3],
-                           workGlobal[(static_cast<int64_t>(j) - nextI + o) * N + i1 * n2 * n3 + static_cast<int64_t>(N) * halfBatchCeil],
-                           workGlobal[(static_cast<int64_t>(j) - nextI + o) * N + i1 * n2 * n3],
-                           workGlobal[(static_cast<int64_t>(j) - nextI + o) * N + i1 * n2 * n3 + static_cast<int64_t>(N) * halfBatchCeil],
-                           n2, n3, n3, N, N);
-            opmm.Process(0, 0, 0, n2, n3, n2, compBatch);
-            j += compBatch;
-            idx += compBatch;
-            if (idx == calcNum) break;
+    // 奇数 batch 尾批可能落在 calcN == 0 的调度槽（如 batch == 1 或 (batch/2)%blockN == 0），
+    // 仅跳过配对批循环避免除零，不能提前返回而跳过末尾 Stage 2 奇数尾批分支。
+    if (calcN > 0) {
+        int64_t averageNum = static_cast<int64_t>(calcN) * n1 / blockNum;
+        int64_t remainderNum = static_cast<int64_t>(calcN) * n1 % blockNum;
+        // min 实参类型对齐（!403 int64 加宽遗留）：remainderNum 显式收窄回 int 与
+        // blockIdx 同型（取值 < blockNum，无截断风险），startIdx 保持原 int 口径
+        int startIdx = blockIdx * averageNum + min(blockIdx, static_cast<int>(remainderNum));
+        int calcNum = averageNum + (blockIdx < remainderNum);
+        int idx = 0;
+        for (int i1 = startIdx / calcN; idx < calcNum; ++i1) {
+            opmm.CopyInAReside(twiddleGlobal[n1 * n1 * 3 + i1 * n2 * n2 * 3], n2, n2);
+            for (int j = nextI + (!idx ? startIdx % calcN : 0); j < nextI + calcN; ) {
+                int compBatch = min(nextI + calcN - j, 8192 / n2 / n3);
+                compBatch = min(compBatch, calcNum - idx);
+                compBatch = max(compBatch, 1);
+                int64_t pairBase = (static_cast<int64_t>(j) - nextI + o) * N + i1 * n2 * n3;
+                int64_t imagOffset = static_cast<int64_t>(N) * halfBatchCeil;
+                opmm.SetMatrix(workGlobal[pairBase], workGlobal[pairBase + imagOffset],
+                               workGlobal[pairBase], workGlobal[pairBase + imagOffset],
+                               n2, n3, n3, N, N);
+                opmm.Process(0, 0, 0, n2, n3, n2, compBatch);
+                j += compBatch;
+                idx += compBatch;
+                if (idx == calcNum) break;
+            }
+            opmm.FreeAReside();
         }
-        opmm.FreeAReside();
     }
     if (batch & 1 && calcN < blockN) {
         int j = batch / 2;
