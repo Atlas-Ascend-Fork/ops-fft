@@ -80,21 +80,29 @@ namespace Fft1DApiIntegrationTest {
     // issue #655: arch35 R2C/C2R Stockham 直连入口 batches > INT32_MAX 拒绝——
     // 同族五入口（#226/#324/#516）均已补齐该门禁，此前唯独 aclfftRfft1DFft/
     // aclfftIrfft1DFft 遗漏；超 INT32_MAX 的 batches 按 int32 解读回绕为负，
-    // 入口先于宿主构表快返
+    // 入口先于宿主构表快返。
+    // issue #702: 断言补齐五入口全覆盖（对齐 run_batches_zero_reject_test 的
+    // 全入口口径），防止任一入口的 >INT32_MAX 门禁被重构误删后 UT 仍全通过
     static void run_batches_int32_max_reject_test(OpsFftTest::TestStats& stats) {
         TEST_CASE_BEGIN("batches_int32_max_reject");
         float dummy = 0.0f;
         bool all_ok = true;
+        if (aclfftFft1DC2C(&dummy, &dummy, 512, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftFft1DC2C(&dummy, &dummy, 512, 0, 0xFFFFFFFFu, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftFft1DC2CMix(&dummy, &dummy, 420, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftFft1DC2CMix(&dummy, &dummy, 420, 0, 0xFFFFFFFFu, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftRfft1DFft(&dummy, &dummy, 512, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftRfft1DFft(&dummy, &dummy, 512, 0, 0xFFFFFFFFu, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftIrfft1DFft(&dummy, &dummy, 512, 0, 0x80000000u, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftIrfft1DFft(&dummy, &dummy, 512, 0, 0xFFFFFFFFu, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftRfft1D(&dummy, &dummy, 512, 0, 0x80000000u, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftRfft1D(&dummy, &dummy, 512, 0, 0xFFFFFFFFu, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (all_ok) {
             TEST_CASE_PASS_DETAIL(stats, "batches_int32_max_reject",
-                                   "arch35 aclfftRfft1DFft/aclfftIrfft1DFft reject batches > INT32_MAX with ACL_ERROR_INVALID_PARAM");
+                                   "all 5 arch35 1D entries reject batches > INT32_MAX with ACL_ERROR_INVALID_PARAM");
         } else {
             TEST_CASE_FAIL_DETAIL(stats, "batches_int32_max_reject",
-                                   "some arch35 Fft entry accepted batches > INT32_MAX (see build log)");
+                                   "some arch35 entry accepted batches > INT32_MAX (see build log)");
         }
     }
 
