@@ -132,7 +132,7 @@ function(register_operator)
     # ARCH_INCLUDE_DIRS 先初始化（issue #521）：arch 目录无 .h 时 GLOB 为空、
     # APPEND 不执行，对未定义变量直接 REMOVE_DUPLICATES 会使 configure 报错
     set(ARCH_INCLUDE_DIRS "")
-    file(GLOB_RECURSE ARCH_INC_DIRS "${OP_SOURCE_DIR}/${ARG_ARCH_DIR}/*.h")
+    file(GLOB_RECURSE ARCH_INC_DIRS CONFIGURE_DEPENDS "${OP_SOURCE_DIR}/${ARG_ARCH_DIR}/*.h")
     foreach(inc_file ${ARCH_INC_DIRS})
         get_filename_component(inc_dir ${inc_file} DIRECTORY)
         list(APPEND ARCH_INCLUDE_DIRS ${inc_dir})
