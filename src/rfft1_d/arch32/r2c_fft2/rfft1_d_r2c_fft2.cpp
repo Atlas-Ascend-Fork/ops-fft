@@ -63,10 +63,10 @@ static void GenerateTiling(int n, int n1, int n2, int blockNum, uint8_t *twiddle
     RfftHost::GenerateTwiddle(reinterpret_cast<float *>(twiddleBuf), n, n1, n2);
     {
 
-        auto buf = reinterpret_cast<float *>(twiddleBuf + n * sizeof(float) * 2);
+        auto buf = reinterpret_cast<float *>(twiddleBuf + static_cast<size_t>(n) * sizeof(float) * 2);
         RfftHost::GenerateDft<>(buf, n1);
 
-        buf += n1 * n1 * 3;
+        buf += static_cast<size_t>(n1) * static_cast<size_t>(n1) * 3;
         RfftHost::GenerateDft<>(buf, n2);
 
     }
@@ -132,10 +132,12 @@ extern "C" aclError aclfftRfft1DR2CFft2(float *x, float *y, uint32_t n,
     RfftHost::InitializeTiling<2>(tilingData, fftN, batches, n1, n2);
 
     int64_t halfN = fftN / 2;
-    size_t inputSize = batches * fftN * sizeof(float);
-    size_t outputSize = batches * (halfN + 1) * sizeof(float) * 2;
-    size_t twiddleSize = fftN * 2 * sizeof(float) + n1 * n1 * 3 * sizeof(float) + n2 * n2 * 3 * sizeof(float);
-    size_t workSize = fftN * sizeof(float);
+    size_t inputSize = static_cast<size_t>(batches) * static_cast<size_t>(fftN) * sizeof(float);
+    size_t outputSize = static_cast<size_t>(batches) * static_cast<size_t>(halfN + 1) * sizeof(float) * 2;
+    size_t twiddleSize =
+        static_cast<size_t>(fftN) * 2 * sizeof(float) +
+        (static_cast<size_t>(n1) * n1 + static_cast<size_t>(n2) * n2) * 3 * sizeof(float);
+    size_t workSize = static_cast<size_t>(fftN) * sizeof(float);
     size_t gatherSize = TILE_LENGTH * 2 * sizeof(uint32_t);
     uint32_t tilingSize = sizeof(Rfft1DR2CFftTilingData);
 
