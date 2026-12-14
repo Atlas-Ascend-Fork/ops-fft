@@ -11,6 +11,9 @@
 #include <exception>
 #include <iostream>
 #include <limits>
+#include <map>
+#include <memory>
+#include <mutex>
 #include <new>
 
 #include "../rfft1_d.h"
@@ -21,6 +24,15 @@
 static constexpr int MUL_DIV_TWO = 2;
 static constexpr int64_t DFT_R2C_WORKSPACE_SIZE = 32;
 static constexpr int CUBE_DATA_COUNT_PER_LOOP_SMALL = 128;
+
+// 宿主 DFT 矩阵仅依赖 fftN（isForward 恒 1 由入口校验保证、batches 不参与矩阵
+// 内容），构建逐元素含三角函数且每次调用整块 H2D 上行：n=1024 时约 4MB float，
+// 固定 shape 批循环下每次 exec 全额重复（issue #701，对照 fft1_d_dft.cpp #616
+// 已落地的同款缓存）。按 fftN 缓存命中后仅首次构建；条目上限与在途持有者安全
+// 语义照抄现实现
+constexpr size_t R2C_DFT_HOST_MATRIX_CACHE_MAX_ENTRIES = 8;
+static std::mutex g_r2cDftHostMatrixCacheMutex;
+static std::map<uint64_t, std::shared_ptr<const std::vector<float>>> g_r2cDftHostMatrixCache;
 
 static std::vector<float> GenerateDftMatrixR2C(int64_t fftN)
 {
@@ -127,10 +139,12 @@ static aclError AclfftRfft1DDftInner(
     // 原 K > THRESHOLD_K 大分块档位已删除：入口 n <= 1024 时 K = n <= 1024，
     // 恒小于原 THRESHOLD_K=32768，分支静态不可达；日后放开 n 范围时需重新评估分块档位
 
-    std::vector<float> dftMatrix = GenerateDftMatrixR2C(fftN);
+    auto dftMatrix = GetOrBuildHostMatrixCached(g_r2cDftHostMatrixCacheMutex, g_r2cDftHostMatrixCache,
+        R2C_DFT_HOST_MATRIX_CACHE_MAX_ENTRIES, static_cast<uint64_t>(fftN),
+        [fftN]() { return GenerateDftMatrixR2C(fftN); });
     size_t sysWorkspaceSize = static_cast<size_t>(ascendcPlatform->GetLibApiWorkSpaceSize());
 
-    return RunRfft1DDftDevice(x, y, stream, coreNum, n, batches, fftN, dftMatrix, tilingData, sysWorkspaceSize);
+    return RunRfft1DDftDevice(x, y, stream, coreNum, n, batches, fftN, *dftMatrix, tilingData, sysWorkspaceSize);
 }
 
 // 设备阶段：分配、H2D 拷贝、tiling 下发、内核启动、同步与 D2H 拷回；

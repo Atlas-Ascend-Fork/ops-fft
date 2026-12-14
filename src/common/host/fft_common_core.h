@@ -15,6 +15,9 @@
 #include <vector>
 #include <iostream>
 #include <algorithm>
+#include <map>
+#include <memory>
+#include <mutex>
 
 #include "platform/platform_info.h"
 #include "tiling/platform/platform_ascendc.h"
@@ -61,6 +64,35 @@ struct AclrtFreeHostDeleter {
         }
     }
 };
+
+/* ======================== 宿主矩阵缓存（issue #701，模式照抄 fft1_d_dft.cpp #616 实现） ======================== */
+
+// 缓存状态由调用方自持（各入口文件内 static mutex + map，互不共享），本函数
+// 只收敛"查找-构建-登记"流程：命中直接返回；未命中锁外构建（O(n^2) 级数秒最坏
+// 开销不阻塞并发调用），构建完成后再加锁登记。条目以 shared_ptr 存活，替换/
+// 清空时在途持有者（aclrtMemcpy 期间不持缓存锁）仍安全读取；条目数超限时清空
+// 重建，交替多 shape 场景退化为逐次构建（与无缓存行为一致）
+template <typename Build>
+inline std::shared_ptr<const std::vector<float>> GetOrBuildHostMatrixCached(
+    std::mutex& cacheMutex, std::map<uint64_t, std::shared_ptr<const std::vector<float>>>& cache,
+    size_t maxEntries, uint64_t key, Build build)
+{
+    {
+        std::lock_guard<std::mutex> lock(cacheMutex);
+        auto it = cache.find(key);
+        if (it != cache.end()) {
+            return it->second;
+        }
+    }
+    std::shared_ptr<const std::vector<float>> matrix =
+        std::make_shared<const std::vector<float>>(build());
+    std::lock_guard<std::mutex> lock(cacheMutex);
+    if (cache.size() >= maxEntries) {
+        cache.clear();
+    }
+    cache[key] = matrix;
+    return matrix;
+}
 
 /* ======================== Mix-radix FFT shared constants ======================== */
 

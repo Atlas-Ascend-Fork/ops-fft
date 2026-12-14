@@ -14,6 +14,9 @@
  */
 
 #include <exception>
+#include <map>
+#include <memory>
+#include <mutex>
 #include <new>
 
 #include "../../fft1_d.h"
@@ -174,6 +177,16 @@ static std::vector<float> BuildFft1DStrideSMatrix(const std::vector<uint32_t>& r
     return sMatrixHost;
 }
 
+// 宿主 S 矩阵依赖 (n, isForward)（radixVec 由 InitFft1DStrideRadix 按 n 唯一
+// 确定），构建逐项含三角函数且每次调用整块 H2D 上行：n=262144（radixVec=
+// {64,64,64}）时约 68,173,824 个 float（约 272MB），固定 shape 批循环下每次
+// exec 全额重复（issue #701，对照 fft1_d_dft.cpp #616 已落地的同款缓存）。
+// 缓存键为 (n << 1) | isForward（方向入键），命中后仅首次构建；条目上限与
+// 在途持有者安全语义照抄现实现
+constexpr size_t STRIDE_S_MATRIX_HOST_CACHE_MAX_ENTRIES = 8;
+static std::mutex g_strideSMatrixHostCacheMutex;
+static std::map<uint64_t, std::shared_ptr<const std::vector<float>>> g_strideSMatrixHostCache;
+
 static aclError RunFft1DStrideDevice(
     const float* x, float* y, void* stream, uint32_t coreNum, uint32_t n, uint32_t stride, uint32_t s0,
     uint32_t sysWorkspaceSize, const Fft1DStrideTilingData& tilingData, const std::vector<float>& sMatrixHost)
@@ -243,7 +256,10 @@ static aclError AclfftFft1DStrideInner(
         return ACL_ERROR_INVALID_PARAM;
     }
 
-    std::vector<float> sMatrixHost = BuildFft1DStrideSMatrix(radixVec, isForward);
+    const uint64_t sMatrixCacheKey = (static_cast<uint64_t>(n) << 1) | (isForward != 0 ? 1u : 0u);
+    auto sMatrixHost = GetOrBuildHostMatrixCached(g_strideSMatrixHostCacheMutex, g_strideSMatrixHostCache,
+        STRIDE_S_MATRIX_HOST_CACHE_MAX_ENTRIES, sMatrixCacheKey,
+        [&radixVec, isForward]() { return BuildFft1DStrideSMatrix(radixVec, isForward); });
     uint32_t s0 = ComputeS0(n, stride);
     uint32_t sysWorkspaceSize = ascendcPlatform->GetLibApiWorkSpaceSize();
 
@@ -261,7 +277,7 @@ static aclError AclfftFft1DStrideInner(
     }
     tilingData.s0 = s0;
 
-    return RunFft1DStrideDevice(x, y, stream, coreNum, n, stride, s0, sysWorkspaceSize, tilingData, sMatrixHost);
+    return RunFft1DStrideDevice(x, y, stream, coreNum, n, stride, s0, sysWorkspaceSize, tilingData, *sMatrixHost);
 }
 
 aclError aclfftFft1DStride(

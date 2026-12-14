@@ -11,6 +11,9 @@
 #include <exception>
 #include <iostream>
 #include <limits>
+#include <map>
+#include <memory>
+#include <mutex>
 #include <new>
 
 #include "../irfft1_d.h"
@@ -21,6 +24,15 @@
 static constexpr int MUL_DIV_TWO = 2;
 static constexpr int64_t DFT_C2R_WORKSPACE_SIZE = 32;
 static constexpr int CUBE_DATA_COUNT_PER_LOOP_SMALL = 128;
+
+// 宿主 DFT 矩阵仅依赖 fftN（isForward 恒 0 由入口校验保证（issue #169），矩阵
+// 实际仅依赖 fftN），构建逐元素含三角函数且每次调用整块 H2D 上行：n=1024 时约
+// 8MB float，固定 shape 批循环下每次 exec 全额重复（issue #701，对照
+// fft1_d_dft.cpp #616 已落地的同款缓存）。按 fftN 缓存命中后仅首次构建；条目
+// 上限与在途持有者安全语义照抄现实现
+constexpr size_t C2R_DFT_HOST_MATRIX_CACHE_MAX_ENTRIES = 8;
+static std::mutex g_c2rDftHostMatrixCacheMutex;
+static std::map<uint64_t, std::shared_ptr<const std::vector<float>>> g_c2rDftHostMatrixCache;
 
 static std::vector<float> GenerateDftMatrixC2R(int64_t fftN, bool isForward)
 {
@@ -142,10 +154,14 @@ static aclError AclfftIrfft1DDftInner(
     // K=(n/2+1)*2 ≤ 1026，恒小于原 THRESHOLD_K=32768，分支静态不可达；
     // 日后放开 n 范围时需重新评估分块档位，而非直接恢复该档位
 
-    std::vector<float> dftMatrix = GenerateDftMatrixC2R(fftN, isForward != 0);
+    // isForward 恒为 0 已由入口校验（issue #169）保证，矩阵内容仅依赖 fftN，
+    // 故缓存键只取 fftN，构建方向固定为逆变换
+    auto dftMatrix = GetOrBuildHostMatrixCached(g_c2rDftHostMatrixCacheMutex, g_c2rDftHostMatrixCache,
+        C2R_DFT_HOST_MATRIX_CACHE_MAX_ENTRIES, static_cast<uint64_t>(fftN),
+        [fftN]() { return GenerateDftMatrixC2R(fftN, false); });
     uint32_t sysWorkspaceSize = ascendcPlatform->GetLibApiWorkSpaceSize();
 
-    return RunIrfft1DDftDevice(x, y, stream, coreNum, n, batches, fftN, dftMatrix, tilingData, sysWorkspaceSize);
+    return RunIrfft1DDftDevice(x, y, stream, coreNum, n, batches, fftN, *dftMatrix, tilingData, sysWorkspaceSize);
 }
 
 // 设备阶段：分配、H2D 拷贝、tiling 下发、内核启动、同步与 D2H 拷回；
