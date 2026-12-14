@@ -9,6 +9,8 @@
  */
 
 #include "rfft1_d_test.h"
+#include <cmath>
+#include <limits>
 
 namespace Rfft1DApiIntegrationTest {
     static void run_fast_dft_last_bin_test(aclrtStream stream, OpsFftTest::TestStats& stats)
@@ -79,6 +81,38 @@ namespace Rfft1DApiIntegrationTest {
         }
     }
 
+    static void run_large_impulse_test(aclrtStream stream, OpsFftTest::TestStats& stats)
+    {
+        TEST_CASE_BEGIN("r2c_large_impulse");
+        constexpr int n = 2048;
+        std::vector<float> input(n, 0.0f);
+        std::vector<aclfftComplex> output(n / 2 + 1);
+        aclfftHandle plan = nullptr;
+        bool ok = aclfftPlan1d(&plan, n, ACLFFT_R2C, 1, ACLFFT_HORIZONTAL) == ACLFFT_SUCCESS;
+        if (ok) {
+            ok = aclfftSetStream(plan, stream) == ACLFFT_SUCCESS;
+            for (float amplitude : {0x1p127f, -0x1p127f, std::numeric_limits<float>::min()}) {
+                if (!ok) {
+                    break;
+                }
+                input[0] = amplitude;
+                ok = aclfftExecR2C(plan, input.data(), output.data()) == ACLFFT_SUCCESS;
+                for (const auto& bin : output) {
+                    if (bin.x != amplitude || bin.y != 0.0f) {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+            ok = aclfftDestroy(plan) == ACLFFT_SUCCESS && ok;
+        }
+        if (ok) {
+            TEST_CASE_PASS_DETAIL(stats, "r2c_large_impulse", "all frequency bins match the real impulse");
+        } else {
+            TEST_CASE_FAIL_DETAIL(stats, "r2c_large_impulse", "R2C failed or changed a finite impulse");
+        }
+    }
+
     void run_all_tests(aclrtStream stream, OpsFftTest::TestStats& stats) {
         std::vector<R2CTestCase> cases = {
             // FFT takes priority for these sizes: n > 1024 and all prime factors are in {2, 3, 5, 7}.
@@ -95,6 +129,7 @@ namespace Rfft1DApiIntegrationTest {
             {"r2c_n25200", 25200, 1},
         };
         OpsFftTest::RunBatchTests(stream, stats, "rfft1_d", cases, run_r2c_case);
+        run_large_impulse_test(stream, stats);
         run_entry_reject_regression_test(stats);
         run_r2c_vertical_layout_reject_test(stream, stats);
         run_fast_dft_last_bin_test(stream, stats);

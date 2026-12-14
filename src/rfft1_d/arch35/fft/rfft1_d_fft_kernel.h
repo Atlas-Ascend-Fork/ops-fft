@@ -27,6 +27,17 @@ __simt_callee__ inline void ComplexMul(
     ci = ar * bi + ai * br;
 }
 
+// The half-sum may be finite even if the unscaled sum overflows.
+// Keep the usual order for small inputs to avoid halving subnormals twice.
+__simt_callee__ inline float RfftHalfSum(float a, float b)
+{
+    constexpr float halfMax = __FLT_MAX__ * 0.5f;
+    if (a > halfMax || a < -halfMax || b > halfMax || b < -halfMax) {
+        return a * 0.5f + b * 0.5f;
+    }
+    return (a + b) * 0.5f;
+}
+
 __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftR2CPackRealToComplex(
     __gm__ float * __restrict__ gm_input,
     __gm__ float * __restrict__ gm_workspace,
@@ -203,11 +214,11 @@ __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftR2CPostProcess(
             float wkRe = gm_tw_post[k * 2];
             float wkIm = gm_tw_post[k * 2 + 1];
 
-            float X_e_Re = (zkRe + znkRe) / 2.0f;
-            float X_e_Im = (zkIm + znkIm) / 2.0f;
+            float X_e_Re = RfftHalfSum(zkRe, znkRe);
+            float X_e_Im = RfftHalfSum(zkIm, znkIm);
 
-            float X_o_Re = (zkIm - znkIm) / 2.0f;
-            float X_o_Im = (znkRe - zkRe) / 2.0f;
+            float X_o_Re = RfftHalfSum(zkIm, -znkIm);
+            float X_o_Im = RfftHalfSum(znkRe, -zkRe);
 
             float mulRe, mulIm;
             ComplexMul(wkRe, wkIm, X_o_Re, X_o_Im, mulRe, mulIm);
