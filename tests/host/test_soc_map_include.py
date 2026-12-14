@@ -1,0 +1,51 @@
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+MAPPING = ROOT / "cmake/soc_map.cmake"
+
+
+def run_cmake(*args):
+    cmake = shutil.which("cmake")
+    if not cmake:
+        pytest.skip("cmake is required")
+    return subprocess.run(
+        [cmake, *args], text=True, capture_output=True, timeout=15, check=False
+    )
+
+
+def test_soc_map_include_leaves_parent_soc_name_alone(tmp_path):
+    wrapper = tmp_path / "parent.cmake"
+    wrapper.write_text(
+        'set(SOC_NAME "parent_target")\n'
+        f'include("{MAPPING.as_posix()}")\n'
+        'fft_soc_to_npu_arch("Ascend950" selected)\n'
+        'if(NOT selected STREQUAL "dav-3510")\n'
+        '    message(FATAL_ERROR "unexpected architecture")\n'
+        "endif()\n",
+        encoding="utf-8",
+    )
+    result = run_cmake("-P", str(wrapper))
+    assert result.returncode == 0, result.stderr
+    assert not result.stdout.strip()
+
+
+@pytest.mark.parametrize(
+    "soc,expected", [("Ascend910B", "dav-2201"), ("unknown", "UNSUPPORTED_SOC")]
+)
+def test_soc_map_direct_query(soc, expected):
+    result = run_cmake(f"-DSOC_NAME={soc}", "-P", str(MAPPING))
+    assert (result.returncode == 0) == (soc == "Ascend910B")
+    assert result.stdout.strip() == expected
