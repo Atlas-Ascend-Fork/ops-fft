@@ -31,40 +31,40 @@ __simt_vf__ __launch_bounds__(THREAD_NUM_RAD2) inline void stockhamForwardRadix2
     __gm__ float* in,
     __gm__ float* twMat,
     __gm__ float* out,
-    int batch,
-    int M,
-    int N,
-    int batchOffset,
-    int len,
-    int prev,
-    int part
+    int64_t batch,
+    int64_t M,
+    int64_t N,
+    int64_t batchOffset,
+    int64_t len,
+    int64_t prev,
+    int64_t part
 ) {
-    int blocks = N / len;
+    int64_t blocks = N / len;
 
-    int perBatch = blocks * prev;
-    int total = batch * perBatch;
+    int64_t perBatch = blocks * prev;
+    int64_t total = batch * perBatch;
 
     float scale = 1.0f;
     if constexpr (SCALE_OUT) {
         scale = 1.0f / static_cast<float>(N);
     }
 
-    for (int i = threadIdx.x; i < total; i += blockDim.x) {
-        int bid = i / perBatch;
-        int rem = i - bid * perBatch;
+    for (int64_t i = threadIdx.x; i < total; i += blockDim.x) {
+        int64_t bid = i / perBatch;
+        int64_t rem = i - bid * perBatch;
 
-        int block = rem / prev;
-        int j = rem - block * prev;
+        int64_t block = rem / prev;
+        int64_t j = rem - block * prev;
 
-        int batchBase = bid * N;
+        int64_t batchBase = bid * N;
 
-        int base = batchBase + block * prev + j;
+        int64_t base = batchBase + block * prev + j;
 
-        int in0 = base;
-        int in1 = base + part;
+        int64_t in0 = base;
+        int64_t in1 = base + part;
 
-        int inOff0 = in0 << 1;
-        int inOff1 = in1 << 1;
+        int64_t inOff0 = in0 << 1;
+        int64_t inOff1 = in1 << 1;
 
         float uRe = in[inOff0];
         float uIm = in[inOff0 + 1];
@@ -72,7 +72,7 @@ __simt_vf__ __launch_bounds__(THREAD_NUM_RAD2) inline void stockhamForwardRadix2
         float vRe = in[inOff1];
         float vIm = in[inOff1 + 1];
 
-        int twOff = (prev + j) << 1;
+        int64_t twOff = (prev + j) << 1;
 
         float wRe = twMat[twOff];
         float wIm = twMat[twOff + 1];
@@ -80,15 +80,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM_RAD2) inline void stockhamForwardRadix2
         float tRe = vRe * wRe - vIm * wIm;
         float tIm = vRe * wIm + vIm * wRe;
 
-        int y0 = block * len + j;
-        int y1 = y0 + prev;
+        int64_t y0 = block * len + j;
+        int64_t y1 = y0 + prev;
 
-        int out_idx0;
-        int out_idx1;
+        int64_t out_idx0;
+        int64_t out_idx1;
         if constexpr (TRANSPOSE) {
-            int realBatch = bid + batchOffset;
-            int realBid = realBatch / M;
-            int x = realBatch - realBid * M;
+            int64_t realBatch = bid + batchOffset;
+            int64_t realBid = realBatch / M;
+            int64_t x = realBatch - realBid * M;
             out_idx0 = (realBid * N + y0) * M + x;
             out_idx1 = (realBid * N + y1) * M + x;
         } else {
@@ -96,8 +96,8 @@ __simt_vf__ __launch_bounds__(THREAD_NUM_RAD2) inline void stockhamForwardRadix2
             out_idx1 = batchBase + y1;
         }
 
-        int outOff0 = out_idx0 << 1;
-        int outOff1 = out_idx1 << 1;
+        int64_t outOff0 = out_idx0 << 1;
+        int64_t outOff1 = out_idx1 << 1;
 
         float y0Re = uRe + tRe;
         float y0Im = uIm + tIm;
@@ -125,13 +125,13 @@ __simt_vf__ __launch_bounds__(THREAD_NUM_RAD3) inline void stockhamForwardRadix3
     __gm__ float* twMat,
     __gm__ float* dftMat,
     __gm__ float* out,
-    int batch,
-    int M,
-    int N,
-    int batchOffset,
-    int len,
-    int prev,
-    int part
+    int64_t batch,
+    int64_t M,
+    int64_t N,
+    int64_t batchOffset,
+    int64_t len,
+    int64_t prev,
+    int64_t part
 ) {
     __ubuf__ float dft[2][3][3];
 
@@ -152,27 +152,27 @@ __simt_vf__ __launch_bounds__(THREAD_NUM_RAD3) inline void stockhamForwardRadix3
         scale = 1.0f / static_cast<float>(N);
     }
 
-    int blocks = N / len;
-    int perBatch = blocks * prev;
-    int total = batch * perBatch;
+    int64_t blocks = N / len;
+    int64_t perBatch = blocks * prev;
+    int64_t total = batch * perBatch;
 
-    for (int i = threadIdx.x; i < total; i += blockDim.x) {
-        int bid = i / perBatch;
-        int rem = i - bid * perBatch;
+    for (int64_t i = threadIdx.x; i < total; i += blockDim.x) {
+        int64_t bid = i / perBatch;
+        int64_t rem = i - bid * perBatch;
 
-        int block = rem / prev;
-        int j = rem - block * prev;
+        int64_t block = rem / prev;
+        int64_t j = rem - block * prev;
 
-        int batchBase = bid * N;
-        int base = batchBase + block * prev + j;
+        int64_t batchBase = bid * N;
+        int64_t base = batchBase + block * prev + j;
 
-        int in0 = base;
-        int in1 = base + part;
-        int in2 = base + part + part;
+        int64_t in0 = base;
+        int64_t in1 = base + part;
+        int64_t in2 = base + part + part;
 
-        int inOff0 = in0 << 1;
-        int inOff1 = in1 << 1;
-        int inOff2 = in2 << 1;
+        int64_t inOff0 = in0 << 1;
+        int64_t inOff1 = in1 << 1;
+        int64_t inOff2 = in2 << 1;
 
         float x0Re = in[inOff0];
         float x0Im = in[inOff0 + 1];
@@ -186,8 +186,8 @@ __simt_vf__ __launch_bounds__(THREAD_NUM_RAD3) inline void stockhamForwardRadix3
         float b0Re = x0Re;
         float b0Im = x0Im;
 
-        int twOff1 = (prev + j) << 1;
-        int twOff2 = ((prev << 1) + j) << 1;
+        int64_t twOff1 = (prev + j) << 1;
+        int64_t twOff2 = ((prev << 1) + j) << 1;
 
         float w1Re = twMat[twOff1];
         float w1Im = twMat[twOff1 + 1];
@@ -201,12 +201,12 @@ __simt_vf__ __launch_bounds__(THREAD_NUM_RAD3) inline void stockhamForwardRadix3
         float b2Re = x2Re * w2Re - x2Im * w2Im;
         float b2Im = x2Re * w2Im + x2Im * w2Re;
 
-        int outBase = block * len + j;
+        int64_t outBase = block * len + j;
 
-        int realBid = 0;
-        int x = 0;
+        int64_t realBid = 0;
+        int64_t x = 0;
         if constexpr (TRANSPOSE) {
-            int realBatch = bid + batchOffset;
+            int64_t realBatch = bid + batchOffset;
             realBid = realBatch / M;
             x = realBatch - realBid * M;
         }
@@ -221,15 +221,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM_RAD3) inline void stockhamForwardRadix3
                 yIm *= scale;
             }
 
-            int y = outBase;
-            int out_idx;
+            int64_t y = outBase;
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
                 out_idx = (realBid * N + y) * M + x;
             } else {
                 out_idx = batchBase + y;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
             out[outOff] = yRe;
             out[outOff + 1] = yIm;
         }
@@ -256,15 +256,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM_RAD3) inline void stockhamForwardRadix3
                 yIm *= scale;
             }
 
-            int y = outBase + prev;
-            int out_idx;
+            int64_t y = outBase + prev;
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
                 out_idx = (realBid * N + y) * M + x;
             } else {
                 out_idx = batchBase + y;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
             out[outOff] = yRe;
             out[outOff + 1] = yIm;
         }
@@ -291,15 +291,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM_RAD3) inline void stockhamForwardRadix3
                 yIm *= scale;
             }
 
-            int y = outBase + (prev << 1);
-            int out_idx;
+            int64_t y = outBase + (prev << 1);
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
                 out_idx = (realBid * N + y) * M + x;
             } else {
                 out_idx = batchBase + y;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
             out[outOff] = yRe;
             out[outOff + 1] = yIm;
         }
@@ -314,13 +314,13 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix5(
     __gm__ float* twMat,
     __gm__ float* dftMat,
     __gm__ float* out,
-    int batch,
-    int M,
-    int N,
-    int batchOffset,
-    int len,
-    int prev,
-    int part
+    int64_t batch,
+    int64_t M,
+    int64_t N,
+    int64_t batchOffset,
+    int64_t len,
+    int64_t prev,
+    int64_t part
 ) {
     __ubuf__ float dft[2][5][5];
 
@@ -341,29 +341,29 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix5(
         scale = 1.0f / static_cast<float>(N);
     }
 
-    int blocks = N / len;
-    int perBatch = blocks * prev;
-    int total = batch * perBatch;
+    int64_t blocks = N / len;
+    int64_t perBatch = blocks * prev;
+    int64_t total = batch * perBatch;
 
-    for (int i = threadIdx.x; i < total; i += blockDim.x) {
-        int bid = i / perBatch;
-        int rem = i - bid * perBatch;
+    for (int64_t i = threadIdx.x; i < total; i += blockDim.x) {
+        int64_t bid = i / perBatch;
+        int64_t rem = i - bid * perBatch;
 
-        int block = rem / prev;
-        int j = rem - block * prev;
+        int64_t block = rem / prev;
+        int64_t j = rem - block * prev;
 
-        int batchBase = bid * N;
-        int base = batchBase + block * prev + j;
+        int64_t batchBase = bid * N;
+        int64_t base = batchBase + block * prev + j;
 
-        int part2 = part + part;
-        int part3 = part2 + part;
-        int part4 = part3 + part;
+        int64_t part2 = part + part;
+        int64_t part3 = part2 + part;
+        int64_t part4 = part3 + part;
 
-        int inOff0 = base << 1;
-        int inOff1 = (base + part) << 1;
-        int inOff2 = (base + part2) << 1;
-        int inOff3 = (base + part3) << 1;
-        int inOff4 = (base + part4) << 1;
+        int64_t inOff0 = base << 1;
+        int64_t inOff1 = (base + part) << 1;
+        int64_t inOff2 = (base + part2) << 1;
+        int64_t inOff3 = (base + part3) << 1;
+        int64_t inOff4 = (base + part4) << 1;
 
         float x0Re = in[inOff0];
         float x0Im = in[inOff0 + 1];
@@ -383,10 +383,10 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix5(
         float b0Re = x0Re;
         float b0Im = x0Im;
 
-        int twOff1 = (prev + j) << 1;
-        int twOff2 = ((prev << 1) + j) << 1;
-        int twOff3 = (prev * 3 + j) << 1;
-        int twOff4 = ((prev << 2) + j) << 1;
+        int64_t twOff1 = (prev + j) << 1;
+        int64_t twOff2 = ((prev << 1) + j) << 1;
+        int64_t twOff3 = (prev * 3 + j) << 1;
+        int64_t twOff4 = ((prev << 2) + j) << 1;
 
         float w1Re = twMat[twOff1];
         float w1Im = twMat[twOff1 + 1];
@@ -412,12 +412,12 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix5(
         float b4Re = x4Re * w4Re - x4Im * w4Im;
         float b4Im = x4Re * w4Im + x4Im * w4Re;
 
-        int outBase = block * len + j;
+        int64_t outBase = block * len + j;
 
-        int realBid = 0;
-        int x = 0;
+        int64_t realBid = 0;
+        int64_t x = 0;
         if constexpr (TRANSPOSE) {
-            int realBatch = bid + batchOffset;
+            int64_t realBatch = bid + batchOffset;
             realBid = realBatch / M;
             x = realBatch - realBid * M;
         }
@@ -432,15 +432,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix5(
                 yIm *= scale;
             }
 
-            int y = outBase;
-            int out_idx;
+            int64_t y = outBase;
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
                 out_idx = (realBid * N + y) * M + x;
             } else {
                 out_idx = batchBase + y;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
             out[outOff] = yRe;
             out[outOff + 1] = yIm;
         }
@@ -473,15 +473,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix5(
                 yIm *= scale;
             }
 
-            int y = outBase + prev;
-            int out_idx;
+            int64_t y = outBase + prev;
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
                 out_idx = (realBid * N + y) * M + x;
             } else {
                 out_idx = batchBase + y;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
             out[outOff] = yRe;
             out[outOff + 1] = yIm;
         }
@@ -514,15 +514,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix5(
                 yIm *= scale;
             }
 
-            int y = outBase + (prev << 1);
-            int out_idx;
+            int64_t y = outBase + (prev << 1);
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
                 out_idx = (realBid * N + y) * M + x;
             } else {
                 out_idx = batchBase + y;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
             out[outOff] = yRe;
             out[outOff + 1] = yIm;
         }
@@ -555,15 +555,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix5(
                 yIm *= scale;
             }
 
-            int y = outBase + prev * 3;
-            int out_idx;
+            int64_t y = outBase + prev * 3;
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
                 out_idx = (realBid * N + y) * M + x;
             } else {
                 out_idx = batchBase + y;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
             out[outOff] = yRe;
             out[outOff + 1] = yIm;
         }
@@ -596,15 +596,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix5(
                 yIm *= scale;
             }
 
-            int y = outBase + (prev << 2);
-            int out_idx;
+            int64_t y = outBase + (prev << 2);
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
                 out_idx = (realBid * N + y) * M + x;
             } else {
                 out_idx = batchBase + y;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
             out[outOff] = yRe;
             out[outOff + 1] = yIm;
         }
@@ -619,13 +619,13 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix7(
     __gm__ float* twMat,
     __gm__ float* dftMat,
     __gm__ float* out,
-    int batch,
-    int M,
-    int N,
-    int batchOffset,
-    int len,
-    int prev,
-    int part
+    int64_t batch,
+    int64_t M,
+    int64_t N,
+    int64_t batchOffset,
+    int64_t len,
+    int64_t prev,
+    int64_t part
 ) {
     __ubuf__ float dft[2][7][7];
 
@@ -647,35 +647,35 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix7(
         scale = 1.0f / static_cast<float>(N);
     }
 
-    int blocks = N / len;
-    int perBatch = blocks * prev;
-    int total = batch * perBatch;
+    int64_t blocks = N / len;
+    int64_t perBatch = blocks * prev;
+    int64_t total = batch * perBatch;
 
-    for (int i = threadIdx.x; i < total; i += blockDim.x) {
-        int bid = i / perBatch;
-        int rem = i - bid * perBatch;
+    for (int64_t i = threadIdx.x; i < total; i += blockDim.x) {
+        int64_t bid = i / perBatch;
+        int64_t rem = i - bid * perBatch;
 
-        int block = rem / prev;
-        int j = rem - block * prev;
+        int64_t block = rem / prev;
+        int64_t j = rem - block * prev;
 
-        int batchBase = bid * N;
-        int base = batchBase + block * prev + j;
+        int64_t batchBase = bid * N;
+        int64_t base = batchBase + block * prev + j;
 
-        int p0 = base;
-        int p1 = p0 + part;
-        int p2 = p1 + part;
-        int p3 = p2 + part;
-        int p4 = p3 + part;
-        int p5 = p4 + part;
-        int p6 = p5 + part;
+        int64_t p0 = base;
+        int64_t p1 = p0 + part;
+        int64_t p2 = p1 + part;
+        int64_t p3 = p2 + part;
+        int64_t p4 = p3 + part;
+        int64_t p5 = p4 + part;
+        int64_t p6 = p5 + part;
 
-        int off0 = p0 << 1;
-        int off1 = p1 << 1;
-        int off2 = p2 << 1;
-        int off3 = p3 << 1;
-        int off4 = p4 << 1;
-        int off5 = p5 << 1;
-        int off6 = p6 << 1;
+        int64_t off0 = p0 << 1;
+        int64_t off1 = p1 << 1;
+        int64_t off2 = p2 << 1;
+        int64_t off3 = p3 << 1;
+        int64_t off4 = p4 << 1;
+        int64_t off5 = p5 << 1;
+        int64_t off6 = p6 << 1;
 
         float x0Re = in[off0], x0Im = in[off0 + 1];
         float x1Re = in[off1], x1Im = in[off1 + 1];
@@ -689,12 +689,12 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix7(
         float b0Re = x0Re;
         float b0Im = x0Im;
 
-        int tw1 = (prev + j) << 1;
-        int tw2 = ((prev << 1) + j) << 1;
-        int tw3 = (prev * 3 + j) << 1;
-        int tw4 = ((prev << 2) + j) << 1;
-        int tw5 = (prev * 5 + j) << 1;
-        int tw6 = (prev * 6 + j) << 1;
+        int64_t tw1 = (prev + j) << 1;
+        int64_t tw2 = ((prev << 1) + j) << 1;
+        int64_t tw3 = (prev * 3 + j) << 1;
+        int64_t tw4 = ((prev << 2) + j) << 1;
+        int64_t tw5 = (prev * 5 + j) << 1;
+        int64_t tw6 = (prev * 6 + j) << 1;
 
         float w1Re = twMat[tw1], w1Im = twMat[tw1 + 1];
         float w2Re = twMat[tw2], w2Im = twMat[tw2 + 1];
@@ -721,12 +721,12 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix7(
         float b6Re = x6Re * w6Re - x6Im * w6Im;
         float b6Im = x6Re * w6Im + x6Im * w6Re;
 
-        int outBase = block * len + j;
+        int64_t outBase = block * len + j;
 
-        int realBid = 0;
-        int x = 0;
+        int64_t realBid = 0;
+        int64_t x = 0;
         if constexpr (TRANSPOSE) {
-            int realBatch = bid + batchOffset;
+            int64_t realBatch = bid + batchOffset;
             realBid = realBatch / M;
             x = realBatch - realBid * M;
         }
@@ -741,15 +741,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix7(
                 yIm *= scale;
             }
 
-            int y = outBase;
-            int out_idx;
+            int64_t y = outBase;
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
                 out_idx = (realBid * N + y) * M + x;
             } else {
                 out_idx = batchBase + y;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
             out[outOff] = yRe;
             out[outOff + 1] = yIm;
         }
@@ -789,15 +789,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix7(
                 yIm *= scale;
             }
 
-            int y = outBase + prev;
-            int out_idx;
+            int64_t y = outBase + prev;
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
                 out_idx = (realBid * N + y) * M + x;
             } else {
                 out_idx = batchBase + y;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
             out[outOff] = yRe;
             out[outOff + 1] = yIm;
         }
@@ -837,15 +837,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix7(
                 yIm *= scale;
             }
 
-            int y = outBase + (prev << 1);
-            int out_idx;
+            int64_t y = outBase + (prev << 1);
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
                 out_idx = (realBid * N + y) * M + x;
             } else {
                 out_idx = batchBase + y;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
             out[outOff] = yRe;
             out[outOff + 1] = yIm;
         }
@@ -885,15 +885,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix7(
                 yIm *= scale;
             }
 
-            int y = outBase + prev * 3;
-            int out_idx;
+            int64_t y = outBase + prev * 3;
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
                 out_idx = (realBid * N + y) * M + x;
             } else {
                 out_idx = batchBase + y;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
             out[outOff] = yRe;
             out[outOff + 1] = yIm;
         }
@@ -933,15 +933,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix7(
                 yIm *= scale;
             }
 
-            int y = outBase + (prev << 2);
-            int out_idx;
+            int64_t y = outBase + (prev << 2);
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
                 out_idx = (realBid * N + y) * M + x;
             } else {
                 out_idx = batchBase + y;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
             out[outOff] = yRe;
             out[outOff + 1] = yIm;
         }
@@ -981,15 +981,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix7(
                 yIm *= scale;
             }
 
-            int y = outBase + prev * 5;
-            int out_idx;
+            int64_t y = outBase + prev * 5;
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
                 out_idx = (realBid * N + y) * M + x;
             } else {
                 out_idx = batchBase + y;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
             out[outOff] = yRe;
             out[outOff + 1] = yIm;
         }
@@ -1029,15 +1029,15 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardRadix7(
                 yIm *= scale;
             }
 
-            int y = outBase + prev * 6;
-            int out_idx;
+            int64_t y = outBase + prev * 6;
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
                 out_idx = (realBid * N + y) * M + x;
             } else {
                 out_idx = batchBase + y;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
             out[outOff] = yRe;
             out[outOff + 1] = yIm;
         }
@@ -1054,14 +1054,14 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardGeneral(
     __gm__ float* twMat,
     __gm__ float* dftMat,
     __gm__ float* out,
-    int batch,
-    int M,
-    int N,
-    int batchOffset,
-    int len,
-    int radix,
-    int prev,
-    int part
+    int64_t batch,
+    int64_t M,
+    int64_t N,
+    int64_t batchOffset,
+    int64_t len,
+    int64_t radix,
+    int64_t prev,
+    int64_t part
 ) {
     __ubuf__ float dft[2][20][20];
     __ubuf__ float tw[2][20][jTILE];
@@ -1081,12 +1081,12 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardGeneral(
         scale = 1.0f / static_cast<float>(N);
     }
 
-    int blocks = N / len;
+    int64_t blocks = N / len;
 
-    for (int jBase = 0; jBase < prev; jBase += jTILE) {
-        int tail = (prev - jBase < jTILE) ? (prev - jBase) : jTILE;
+    for (int64_t jBase = 0; jBase < prev; jBase += jTILE) {
+        int64_t tail = (prev - jBase < jTILE) ? (prev - jBase) : jTILE;
 
-        int twCount = radix * tail * 2;
+        int64_t twCount = radix * tail * 2;
 
         for (int i = threadIdx.x; i < twCount; i += blockDim.x) {
             int c = i & 1;
@@ -1095,38 +1095,38 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardGeneral(
             int p = id / tail;
             int j = id - p * tail;
 
-            int globalJ = jBase + j;
+            int64_t globalJ = jBase + j;
 
             tw[c][p][j] = twMat[(p * prev + globalJ) * 2 + c];
         }
 
         asc_syncthreads();
 
-        int radixTail = radix * tail;
-        int perBatch = blocks * radixTail;
-        int total = batch * perBatch;
+        int64_t radixTail = radix * tail;
+        int64_t perBatch = blocks * radixTail;
+        int64_t total = batch * perBatch;
 
-        for (int i = threadIdx.x; i < total; i += blockDim.x) {
-            int bid = i / perBatch;
-            int rem = i - bid * perBatch;
+        for (int64_t i = threadIdx.x; i < total; i += blockDim.x) {
+            int64_t bid = i / perBatch;
+            int64_t rem = i - bid * perBatch;
 
-            int block = rem / radixTail;
-            int r = rem - block * radixTail;
+            int64_t block = rem / radixTail;
+            int64_t r = rem - block * radixTail;
 
-            int q = r / tail;
-            int j = r - q * tail;
+            int64_t q = r / tail;
+            int64_t j = r - q * tail;
 
-            int globalJ = jBase + j;
+            int64_t globalJ = jBase + j;
 
-            int batchBase = bid * N;
-            int blockBaseIn = batchBase + block * prev + globalJ;
+            int64_t batchBase = bid * N;
+            int64_t blockBaseIn = batchBase + block * prev + globalJ;
 
-            int y = block * len + q * prev + globalJ;
-            int out_idx;
+            int64_t y = block * len + q * prev + globalJ;
+            int64_t out_idx;
             if constexpr (TRANSPOSE) {
-                int realBatch = bid + batchOffset;
-                int realBid = realBatch / M;
-                int x = realBatch - realBid * M;  // realBatch % M
+                int64_t realBatch = bid + batchOffset;
+                int64_t realBid = realBatch / M;
+                int64_t x = realBatch - realBid * M;  // realBatch % M
                 // out[realBid][y][x]
                 out_idx = (realBid * N + y) * M + x;
             } else {
@@ -1137,10 +1137,10 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardGeneral(
             float resRe = 0.0f;
             float resIm = 0.0f;
 
-            int in_idx = blockBaseIn;
+            int64_t in_idx = blockBaseIn;
 
             { // p = 0 case, dft and tw are 0
-                int inOff = in_idx << 1;
+                int64_t inOff = in_idx << 1;
                 float xRe = in[inOff];
                 float xIm = in[inOff + 1];
                 resRe += xRe;
@@ -1148,7 +1148,7 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardGeneral(
                 in_idx += part;
             }
             for (int p = 1; p < radix; ++p) {
-                int inOff = in_idx << 1;
+                int64_t inOff = in_idx << 1;
 
                 float xRe = in[inOff];
                 float xIm = in[inOff + 1];
@@ -1173,7 +1173,7 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardGeneral(
                 resIm *= scale;
             }
 
-            int outOff = out_idx << 1;
+            int64_t outOff = out_idx << 1;
 
             out[outOff]     = resRe;
             out[outOff + 1] = resIm;
@@ -1201,9 +1201,9 @@ extern "C" __global__ __vector__ void fft_c2c_arch35_mix_multi_core(
     auto tilingData = reinterpret_cast<__gm__ FftAllMixTilingData *>(tiling);
 
     int64_t batchSize64 = tilingData->batchSize;
-    int32_t fftN = static_cast<int32_t>(tilingData->fftN);
+    int64_t fftN = tilingData->fftN;
     int32_t radixListLen = tilingData->radixListLen;
-    int32_t outer = tilingData->outer;
+    int64_t outer = tilingData->outer;
     int32_t scaleOut = tilingData->scaleOut;
     int32_t transpose = tilingData->transpose;
 
@@ -1223,8 +1223,8 @@ extern "C" __global__ __vector__ void fft_c2c_arch35_mix_multi_core(
     localBatch64 = (localBatch64 < batchSize64 - batchStart64)
         ? localBatch64
         : (batchSize64 - batchStart64);
-    int32_t localBatch = static_cast<int32_t>(localBatch64);
-    int32_t batchStart = static_cast<int32_t>(batchStart64);
+    int64_t localBatch = localBatch64;
+    int64_t batchStart = batchStart64;
 
     int64_t localOffset = batchStart64 * fftN * 2;
     int64_t fullBufferFloats = batchSize64 * fftN * 2;
@@ -1234,17 +1234,17 @@ extern "C" __global__ __vector__ void fft_c2c_arch35_mix_multi_core(
     __gm__ float *workspaceLocal1 = workspace + fullBufferFloats + localOffset;
     __gm__ float *outputLocal = output + localOffset;
 
-    int32_t len = 1;
-    int32_t twOffset = 0;
-    int32_t dftOffset = 0;
+    int64_t len = 1;
+    int64_t twOffset = 0;
+    int64_t dftOffset = 0;
 
     for (int32_t stage = 0; stage < radixListLen; ++stage) {
-        int32_t radix = radixList[stage];
+        int64_t radix = radixList[stage];
 
-        int32_t prev = len;
+        int64_t prev = len;
         len *= radix;
 
-        int32_t part = fftN / radix;
+        int64_t part = fftN / radix;
         bool isLast = (stage == radixListLen - 1);
 
         __gm__ float *stageInput = inputLocal;
@@ -1264,8 +1264,8 @@ extern "C" __global__ __vector__ void fft_c2c_arch35_mix_multi_core(
             stageOutput = (stage & 1) ? workspaceLocal1 : workspaceLocal0;
         }
 
-        __gm__ float *twStage = twMat + static_cast<int64_t>(twOffset) * 2;
-        __gm__ float *dftStage = dftMatrix + static_cast<int64_t>(dftOffset) * 2;
+        __gm__ float *twStage = twMat + twOffset * 2;
+        __gm__ float *dftStage = dftMatrix + dftOffset * 2;
 
         AscendC::PipeBarrier<PIPE_V>();
 
