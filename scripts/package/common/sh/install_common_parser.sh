@@ -212,7 +212,7 @@ add_pkg_blocks_info() {
         exit 1
     fi
 
-    while read line; do
+    while read -r line || [ -n "$line" ]; do
         block_list="$(__unpack_block_item "${line}")"
         __index_list "${block_list}" 0 "block_name"
         __index_list "${block_list}" 1 "block_pkgs_str"
@@ -328,7 +328,7 @@ del_blocks_info_pkg() {
         exit 1
     fi
 
-    while read line; do
+    while read -r line || [ -n "$line" ]; do
         block_list="$(__unpack_block_item "${line}")"
 
         __index_list "${block_list}" 0 "block_name"
@@ -1034,7 +1034,7 @@ add_filelist_blocks_info() {
     parse_filelist "${install_type}" "copy copy_entity del mkdir move" "${filelist_path}" "${feature_param}" "NA" ""
     filelist="$(echo "${filelist}" | cut -d' ' -f8 | sort | uniq)"
 
-    while read line; do
+    while read -r line || [ -n "$line" ]; do
         block_name="${line}"
         if [ "${block_name}" = "" ]; then
             continue
