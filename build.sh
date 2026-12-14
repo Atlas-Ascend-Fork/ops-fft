@@ -147,7 +147,7 @@ get_soc_version() {
             echo "Ascend310B"
             ;;
         *)
-            log_error "Unknown SoC: '${soc_name}'. Recognized SoCs: Ascend950, Ascend910B, Ascend910_93, Ascend910, Ascend310P, Ascend310B"
+            log_error "Unknown SoC: '${soc_name}'. Recognized SoCs: Ascend950, Ascend910B, Ascend910_93, Ascend910, Ascend310P, Ascend310B" >&2
             exit 1
             ;;
     esac
