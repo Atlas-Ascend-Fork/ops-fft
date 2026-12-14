@@ -670,8 +670,8 @@ parse_arguments() {
                     log_error "non-integer argument for --test-timeout: $TEST_TIMEOUT"
                     exit 1
                 fi
-                if [ "$TEST_TIMEOUT" -lt 1 ]; then
-                    log_error "Test timeout must be >= 1, got: $TEST_TIMEOUT"
+                if ! [ "$TEST_TIMEOUT" -gt 0 ] 2>/dev/null; then
+                    log_error "Test timeout must be a positive integer within the shell's range, got: $TEST_TIMEOUT"
                     exit 1
                 fi
                 shift
