@@ -11,6 +11,38 @@
 #include "rfft1_d_test.h"
 
 namespace Rfft1DApiIntegrationTest {
+    static void run_fast_dft_last_bin_test(aclrtStream stream, OpsFftTest::TestStats& stats)
+    {
+        TEST_CASE_BEGIN("fast_dft_last_bin");
+        bool ok = true;
+        // Exercise dense and padded matrices, plus an odd length with no Nyquist bin.
+        for (uint32_t n : {8U, 10U, 17U}) {
+            constexpr float amplitude = 0x1p50f;
+            std::vector<float> input(n, 0.0f);
+            std::vector<float> output(2 * (n / 2 + 1));
+            input[n - 1] = amplitude;
+            const double scales[] = {1.0, 1.0 / std::sqrt(n), 1.0 / n};
+            for (int32_t norm = 0; norm < 3; ++norm) {
+                if (aclfftRfft1D(input.data(), output.data(), n, norm, 1, stream) != ACL_SUCCESS) {
+                    ok = false;
+                    break;
+                }
+                const double scale = amplitude * scales[norm];
+                if (n % 2 == 0) {
+                    ok = ok && std::abs(output[n] / scale + 1.0) < 1e-5 && output[n + 1] == 0.0f;
+                } else {
+                    const double expected = std::sin(std::acos(-1.0) / n);
+                    ok = ok && std::abs(output.back() / scale - expected) < 1e-5;
+                }
+            }
+        }
+        if (ok) {
+            TEST_CASE_PASS_DETAIL(stats, "fast_dft_last_bin", "even and odd FastDFT endpoints match");
+        } else {
+            TEST_CASE_FAIL_DETAIL(stats, "fast_dft_last_bin", "unexpected last FastDFT bin");
+        }
+    }
+
     // issue #408: 对照 arch32 的 entry_reject_regression（rfft1_d_test_arch32.cpp，
     // #227 引入），aclfftRfft1D（FastDFT 直连入口）在 rfft1_d_fast_dft.cpp 有 6 道
     // 负向守卫（空指针/n==0/n>4096/norm 非法/batches==0/batches>INT32_MAX），arch35
@@ -65,6 +97,7 @@ namespace Rfft1DApiIntegrationTest {
         OpsFftTest::RunBatchTests(stream, stats, "rfft1_d", cases, run_r2c_case);
         run_entry_reject_regression_test(stats);
         run_r2c_vertical_layout_reject_test(stream, stats);
+        run_fast_dft_last_bin_test(stream, stats);
     }
 }
 

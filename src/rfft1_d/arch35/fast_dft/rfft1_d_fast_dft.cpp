@@ -107,34 +107,26 @@ static std::vector<float> Rfft1DDftGen(int64_t fftLength, int64_t norm)
     dftNz.reserve(fftLenPad * fftLenPadRow);
 
     std::vector<double> dftNd(fftLenPad * fftLenPadRow, INIT_VALUE);
-    size_t k = 0;
-
-    if ((fftLength % NZ_BLOCK != 0) && (fftLength % NZ_BLOCK <= NZ_BORDER)) {
-        for (int i = 0; i < fftLength; ++i) {
-            for (size_t j = 0; j < fftOut; ++j) {
-                double param = -2. * M_PI * i * j / double(fftLength);
-                dftNd[k] = normParam * cos(param);
-                ++k;
-                dftNd[k] = normParam * sin(param);
-                ++k;
-            }
+    const bool dense = fftLength % NZ_BLOCK != 0 && fftLength % NZ_BLOCK <= NZ_BORDER;
+    const size_t rowStride = dense ? COMPLEX_PART * fftOut : fftLenPad;
+    const bool hasNyquist = fftLength % RFFT_SYMMETRY_DIVISOR == 0;
+    const size_t trigBins = hasNyquist ? fftOut - 1 : fftOut;
+    for (int64_t i = 0; i < fftLength; ++i) {
+        size_t k = static_cast<size_t>(i) * rowStride;
+        for (size_t j = 0; j < trigBins; ++j) {
+            double param = -2. * M_PI * i * j / double(fftLength);
+            dftNd[k] = normParam * cos(param);
+            dftNd[k + 1] = normParam * sin(param);
+            k += COMPLEX_PART;
         }
+        if (hasNyquist) {
+            // The Nyquist coefficient is exactly (-1)^i. Leave its imaginary lane zero.
+            dftNd[k] = i % 2 == 0 ? normParam : -normParam;
+        }
+    }
+    if (dense) {
         dftNz.assign(dftNd.begin(), dftNd.end());
-        return dftNz;
     } else {
-        for (int i = 0; i < fftLength; ++i) {
-            for (size_t j = 0; j < fftOut; ++j) {
-                double param = -2. * M_PI * i * j / double(fftLength);
-                dftNd[k] = normParam * cos(param);
-                ++k;
-                dftNd[k] = normParam * sin(param);
-                ++k;
-            }
-            for (size_t j = 0; j + COMPLEX_PART * fftOut < fftLenPad; ++j) {
-                dftNd[k] = INIT_VALUE;
-                ++k;
-            }
-        }
         for (size_t n = 0; n < fftLenPad / NZ_BORDER; ++n) {
             for (size_t i = 0; i < fftLenPadRow; ++i) {
                 for (size_t blockIdx = 0; blockIdx < NZ_BORDER; ++blockIdx) {
@@ -142,8 +134,8 @@ static std::vector<float> Rfft1DDftGen(int64_t fftLength, int64_t norm)
                 }
             }
         }
-        return dftNz;
     }
+    return dftNz;
 }
 
 extern "C" __global__ __aicore__ void rfft1_d_fast_dft(
