@@ -35,7 +35,9 @@ class CommLog:
         CommLog.cilog_print_element(log_level)
         CommLog.cilog_print_element(filename)
         CommLog.cilog_print_element(str(line_no))
-        print(log_msg % log_paras[0])
+        # 调用方无占位符参数时（如 cilog_error("create failed!")），log_paras
+        # 为空，直接取 log_paras[0] 会抛 IndexError 覆盖真实日志
+        print(log_msg % (log_paras[0] if log_paras else ()))
         return
 
     @staticmethod
