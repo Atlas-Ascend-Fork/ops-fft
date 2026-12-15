@@ -15,6 +15,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "src" / "rfft1_d" / "arch32" / "r2c_fft" / "rfft1_d_r2c_fft.cpp"
 
@@ -173,7 +175,7 @@ def test_r2c_fft_catches_exceptions_compiled(tmp_path):
     """Compile rfft1_d_r2c_fft.cpp with stubs and verify throw safety."""
     compiler = shutil.which("g++")
     if compiler is None:
-        return
+        pytest.skip("g++ required for r2c bad_alloc compile test")
     inc = tmp_path / "stubs"
     (inc / "acl").mkdir(parents=True)
     (inc / "tiling" / "platform").mkdir(parents=True)
