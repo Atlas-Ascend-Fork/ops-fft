@@ -42,6 +42,7 @@ aclfftResult aclfftCreate(aclfftHandle* plan) {
  * @param nx X 维度大小
  * @param type 变换类型
  * @param batch 批量大小
+ * @param dimType 变换维度方向（ACLFFT_HORIZONTAL 横向 / ACLFFT_VERTICAL 纵向）
  * @return aclfftResult 错误码
  */
 aclfftResult aclfftPlan1d(aclfftHandle* plan, int nx, aclfftType type, int batch, int dimType) {
