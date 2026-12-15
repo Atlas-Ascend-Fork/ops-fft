@@ -29,8 +29,6 @@ set(PATH_NAME "ops_fft")
 set(OPS_FFT_INC_INSTALL_DIR           ops_fft/include)
 # 库文件安装到 ops_fft/lib64/
 set(OPS_FFT_LIB_INSTALL_DIR           ops_fft/lib64)
-# 版本信息
-set(VERSION_INFO_INSTALL_DIR        ops_fft)
 
 # 输出路径
 # CMAKE_INSTALL_PREFIX 尊重用户传参（issue #315）：原无条件覆盖使
