@@ -29,6 +29,9 @@ aclfftResult aclfftExecC2C_2D(aclfftHandle plan,
     ACLFFT_EXEC_EXPECT_TYPE(impl, aclfftType::ACLFFT_C2C, "C2C 2D arch32");
     // direction 域校验（issue #147）：weak 符号可被直接调用，非法值不得静默按逆变换执行
     ACLFFT_CHECK_PARAM(direction == ACLFFT_FORWARD || direction == ACLFFT_BACKWARD, ACLFFT_INVALID_VALUE);
+    // 校验 lengths/batch 为正数（对齐 1D exec 入口口径）：weak 符号可被绕过 lib 层直调，
+    // 非正值会在隐式转 uint32_t 时回绕或被误翻译为 ACLFFT_NOT_IMPLEMENTED
+    ACLFFT_CHECK_PARAM(impl->lengths[0] > 0 && impl->lengths[1] > 0 && impl->batch > 0, ACLFFT_INVALID_VALUE);
 
     int64_t fftSizeX = impl->lengths[0];
     int64_t fftSizeY = impl->lengths[1];
@@ -46,8 +49,8 @@ aclfftResult aclfftExecC2C_2D(aclfftHandle plan,
     int isForward = direction == ACLFFT_FORWARD ? 1 : 0;
     aclError err = aclfftFft2DDd(reinterpret_cast<float*>(idata),
                                   reinterpret_cast<float*>(odata),
-                                  fftSizeX, fftSizeY,
-                                  impl->batch, isForward, impl->stream);
+                                  static_cast<uint32_t>(fftSizeX), static_cast<uint32_t>(fftSizeY),
+                                  static_cast<uint32_t>(impl->batch), isForward, impl->stream);
 
     // 错误翻译与 1D 收敛（issue #314，对齐 #97 口径）：内层 ACL_ERROR_INVALID_PARAM
     // 翻译为文档承诺的 ACLFFT_NOT_IMPLEMENTED，其余运行期失败为 EXEC_FAILED；
