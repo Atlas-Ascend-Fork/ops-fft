@@ -12,7 +12,6 @@
 #include "fft_exec_helper.h"
 
 // 950 分发档位选择（对齐 fft1_d DispatchC2CArch35 先例拆出，控制入口函数规模）：
-// currently supports radix=2,3,5,7
 // FFT 路径内核仅支持质因子 {2,3,5,7}（FindRadixHost）；RADIX_MIX 放行到 47，
 // 不满足时不再送入必然失败的路径，直接拒绝（issue #96）
 static aclError DispatchC2RArch35(
