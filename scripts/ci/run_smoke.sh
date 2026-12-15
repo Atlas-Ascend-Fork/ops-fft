@@ -32,6 +32,14 @@ for name in SMOKE_TIMEOUT_SECONDS SMOKE_TEST_TIMEOUT_SECONDS; do
     fi
 done
 
+# 单算子截止下限 420s：golden 生成在 all_ops_test 进程内进行并计入该预算，
+# rfft1_d 套件 30 个用例含多个亿级点数用例，CI runner 上仅 golden 生成即需
+# 约 120s；调用方传入更小值（如流水线环境变量）时按 420 兜底，避免用例尚未
+# 开始执行即被 kill。
+if [ "${SMOKE_TEST_TIMEOUT_SECONDS}" -lt 420 ]; then
+    SMOKE_TEST_TIMEOUT_SECONDS=420
+fi
+
 all_ops() {
     "${PYTHON_BIN}" -c \
         'from pathlib import Path; print("\n".join(sorted({p.parent.parent.name for p in Path("src").glob("*/tests/*_test.h")})))'

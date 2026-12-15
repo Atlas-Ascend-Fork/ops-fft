@@ -58,9 +58,11 @@ struct CMatmulCustom {
         ++copy_in_calls;
     }
     void FreeAReside() { ++free_calls; }
+    // 与 rfft1_d_r2c_cmatmul.h 真实签名对齐：strideBatchB/strideBatchC 带默认值，
+    // 内核调用仅传 3 个 stride 实参（否则 -include 探针编译失败）
     void SetMatrix(AscendC::GlobalTensor<T>, AscendC::GlobalTensor<T>,
                    AscendC::GlobalTensor<T>, AscendC::GlobalTensor<T>,
-                   int, int, int, int, int) {}
+                   int, int, int, int = 0, int = 0) {}
     void Process(int, int, int, int, int, int, int compBatch) {
         paired_calls += compBatch;
     }
