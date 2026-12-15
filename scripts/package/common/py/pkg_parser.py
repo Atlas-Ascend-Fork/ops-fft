@@ -1133,6 +1133,9 @@ def parse_xml_config(filepath: str,
         )
         sys.exit(FAIL)
 
+    parse_option = parse_option._replace(
+        package_check=parse_option.package_check or package_attr.get('package_check', False)
+    )
     parse_env = ParseEnv(
         env_dict, parse_option, delivery_dir, pkg_utils.TOP_SOURCE_DIR
     )

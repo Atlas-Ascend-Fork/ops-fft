@@ -503,9 +503,7 @@ def gen_file_install_list(xml_config: XmlConfig,
     return file_install_list, []
 
 
-def generate_filelist_file_by_xml_config(xml_config: XmlConfig,
-                                         filter_key: List[str],
-                                         package_check: bool):
+def generate_filelist_file_by_xml_config(xml_config: XmlConfig, filter_key: List[str]):
     """生成文件列表文件。"""
     check_move = xml_config.package_attr.get('use_move', False)
     transform_nested_path_func = get_transform_nested_path_func(
@@ -609,10 +607,7 @@ def main(pkg_name='', xml_file='', main_args=None):
 
     # 生成filelist.csv安装列表文件
     try:
-        generate_filelist_file_by_xml_config(
-            xml_config, filter_key,
-            main_args.package_check or xml_config.package_attr.get('package_check')
-        )
+        generate_filelist_file_by_xml_config(xml_config, filter_key)
     except PackageNameEmptyError:
         CommLog.cilog_error(f'package name is empty in {xml_file}, please check it')
         return FAIL

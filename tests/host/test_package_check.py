@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+# -*- coding: UTF-8 -*-
+# ----------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------
+
+
+"""Exercise the XML and CLI package checks through the real parser."""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/package"))
+SPEC = importlib.util.spec_from_file_location(
+    "package_check_tool", ROOT / "scripts/package/package.py"
+)
+PACKAGE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(PACKAGE)
+
+
+@pytest.mark.parametrize(
+    "xml_check,cli_check",
+    [
+        pytest.param(True, False, id="xml-only"),
+        pytest.param(False, True, id="cli-only"),
+        pytest.param(False, False, id="both-off"),
+    ],
+)
+def test_directory_check_uses_xml_or_cli(tmp_path, monkeypatch, xml_check, cli_check):
+    config = tmp_path / "package.xml"
+    config.write_text(
+        f"""<config>
+          <package_info>
+            <suffix>run</suffix>
+            <install_script>script/install.sh</install_script>
+            <package_check>{str(xml_check).lower()}</package_check>
+          </package_info>
+          <dir_info value="directories"><path value="data*"/></dir_info>
+        </config>""",
+        encoding="utf-8",
+    )
+    (tmp_path / "version.info").write_text(
+        "Version=9.0.0\nversion_dir=cann\n", encoding="utf-8"
+    )
+    argv = ["package.py", "--os_arch=linux-aarch64"]
+    if cli_check:
+        argv.append("--package-check")
+    monkeypatch.setattr(sys, "argv", argv)
+    args = PACKAGE.args_parse()
+    options = PACKAGE.make_parse_option(args)
+    if xml_check or cli_check:
+        with pytest.raises(PACKAGE.ContainAsteriskError) as error:
+            PACKAGE.parse_xml_config(str(config), str(tmp_path), options, args)
+        assert error.value.value == "data*"
+    else:
+        parsed = PACKAGE.parse_xml_config(str(config), str(tmp_path), options, args)
+        assert parsed.dir_install_list[0]["value"] == "data*"
