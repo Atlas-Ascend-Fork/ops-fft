@@ -36,8 +36,18 @@ namespace Fft1DApiIntegrationTest {
             {"fft_n_roundtrip",  32768, 1,   0,               ACLFFT_HORIZONTAL},
             {"fft_n_config",     32768, 10,  ACLFFT_FORWARD,  ACLFFT_HORIZONTAL},
             // c2c radix-2 n<32768 -> arch32/fft_b/ : fft_b
+            // issue #714: cover the full 7-tier set; n=8192 is the only tier whose
+            // T-matrix is generated from the specialized 3-level decomposition
+            // {2,64,64} while W-matrix/index tables use {64,64} (fft1_d_b.cpp),
+            // locking the two-segment T layout against kernel consumption
+            // PR 检视修正（issue #714）：256 档位经统一分发入口不可达（batch=2 未命中
+            // 配置表，n<=256 先命中 dft 分支），置 direct_fft_b 直连 aclfftFft1DB 执行
+            {"fft_b_n256",       256,   2,   ACLFFT_FORWARD,  ACLFFT_HORIZONTAL, true},
             {"fft_b_n512",       512,   2,   ACLFFT_FORWARD,  ACLFFT_HORIZONTAL},
+            {"fft_b_n1024",      1024,  2,   ACLFFT_FORWARD,  ACLFFT_HORIZONTAL},
             {"fft_b_n2048",      2048,  2,   ACLFFT_FORWARD,  ACLFFT_HORIZONTAL},
+            {"fft_b_n4096",      4096,  2,   ACLFFT_FORWARD,  ACLFFT_HORIZONTAL},
+            {"fft_b_n8192",      8192,  2,   ACLFFT_FORWARD,  ACLFFT_HORIZONTAL},
             {"fft_b_n16384",     16384, 2,   ACLFFT_FORWARD,  ACLFFT_HORIZONTAL},
             // c2c radix-mix -> arch32/fft_mix/ : fft_mix
             {"mix_fwd_n6",           6,     1,   ACLFFT_FORWARD,  ACLFFT_HORIZONTAL},

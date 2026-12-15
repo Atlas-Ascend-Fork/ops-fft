@@ -30,8 +30,12 @@ configs = {
     "fft_n_forward": {"atol": 1e-2, "rtol": 1e-3},
     "fft_n_roundtrip": {"atol": 3.2768, "rtol": 1e-2},
     "fft_n_config": {"atol": 1e-2, "rtol": 1e-3},
+    "fft_b_n256": {"atol": 1e-2, "rtol": 1e-3},
     "fft_b_n512": {"atol": 1e-2, "rtol": 1e-3},
+    "fft_b_n1024": {"atol": 1e-2, "rtol": 1e-3},
     "fft_b_n2048": {"atol": 1e-2, "rtol": 1e-3},
+    "fft_b_n4096": {"atol": 1e-2, "rtol": 1e-3},
+    "fft_b_n8192": {"atol": 1e-2, "rtol": 1e-3},  # issue #714 tier-T {2,64,64} specialization
     "fft_b_n16384": {"atol": 1e-2, "rtol": 1e-3},
     "mix_fwd_n6": {"atol": 1e-2, "rtol": 1e-3},
     "mix_fwd_n105": {"atol": 1e-2, "rtol": 1e-3},

@@ -12,6 +12,10 @@
 
 #include "test_common.h"
 #include "cann_ops_fft.h"
+// 直连 fft_b 入口（issue #714，PR 检视修正）在 run_c2c_case 内调用 aclfftFft1DB，
+// 声明位于 fft1_d/fft1_d.h（test_arch32/test_arch35.cpp 均在本头文件之后包含它，
+// 须在此显式引入保证 include 顺序无关）
+#include "fft1_d/fft1_d.h"
 
 struct C2CTestCase {
     std::string name;
@@ -19,6 +23,11 @@ struct C2CTestCase {
     uint32_t batch;
     int direction;
     int layout = ACLFFT_HORIZONTAL;
+    // issue #714（PR 检视修正）：fft_b 的 256 档位经统一分发入口不可达——batch=2
+    // 未命中配置表且 n<=256 先命中 dft 分支（fft1_d_exec_api.cpp），置 true 后本用例
+    // 绕过 plan/exec 分发、直连 aclfftFft1DB 执行，真正打到 fft_b 256 档位；
+    // 直连入口为单向变换，不支持 direction==0 的 roundtrip 形态
+    bool direct_fft_b = false;
 };
 
 // issue #400 codecheck 收敛：诊断输出补充后 run_c2c_case 超出超大函数阈值，
@@ -91,7 +100,17 @@ inline bool run_c2c_case(aclrtStream stream, const C2CTestCase& tc) {
         input[i].y = input_flat[i * 2 + 1];
     }
 
-    if (!exec_c2c_plan_exec(tc, input, output, total_complex)) {
+    // issue #714（PR 检视修正）：直连 fft_b 入口执行，发射/同步后与 plan/exec 分发路径
+    // 输出落盘格式一致（交错复数 float 对），golden 与容差复用同一套比对基建
+    if (tc.direct_fft_b) {
+        int isForward = (tc.direction == ACLFFT_BACKWARD) ? 0 : 1;
+        aclError res = aclfftFft1DB(reinterpret_cast<float*>(input.data()), reinterpret_cast<float*>(output.data()),
+                                    tc.n, 0, tc.batch, isForward, stream);
+        if (res != ACL_SUCCESS) {
+            std::cerr << "  [ERROR] " << tc.name << ": aclfftFft1DB direct exec failed, ret=" << res << std::endl;
+            return false;
+        }
+    } else if (!exec_c2c_plan_exec(tc, input, output, total_complex)) {
         return false;
     }
 

@@ -42,8 +42,15 @@ configs = [
     {"name": "fft_n_forward", "n": 32768, "batch": 1, "forward": True},
     {"name": "fft_n_roundtrip", "n": 32768, "batch": 1, "roundtrip": True},
     {"name": "fft_n_config", "n": 32768, "batch": 10, "forward": True},
+    {"name": "fft_b_n256", "n": 256, "batch": 2, "forward": True},
     {"name": "fft_b_n512", "n": 512, "batch": 2, "forward": True},
+    {"name": "fft_b_n1024", "n": 1024, "batch": 2, "forward": True},
     {"name": "fft_b_n2048", "n": 2048, "batch": 2, "forward": True},
+    {"name": "fft_b_n4096", "n": 4096, "batch": 2, "forward": True},
+    # issue #714: n=8192 is the only fft_b tier whose T-matrix uses the
+    # specialized 3-level decomposition {2,64,64} while W-matrix/index tables
+    # use {64,64}; the case locks that two-segment layout against the kernel
+    {"name": "fft_b_n8192", "n": 8192, "batch": 2, "forward": True},
     {"name": "fft_b_n16384", "n": 16384, "batch": 2, "forward": True},
     {"name": "mix_fwd_n6", "n": 6, "batch": 1, "forward": True},
     {"name": "mix_fwd_n105", "n": 105, "batch": 1, "forward": True},
