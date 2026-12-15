@@ -37,13 +37,20 @@ constexpr int32_t FFT_B_MERGE_N_BASE = 8192;
 
 __aicore__ __inline__ void loop_tiling(int32_t batch_size, int32_t &loop_per_block, int32_t &loop_idx)
 {
-    loop_per_block = batch_size / block_num;
-    int32_t loop_remain_block = batch_size % block_num;
-    if (block_idx < loop_remain_block) {
+    int32_t blk_num = static_cast<int32_t>(block_num);
+    int32_t blk_idx = static_cast<int32_t>(block_idx);
+    if (blk_num <= 0 || blk_idx < 0 || blk_idx >= blk_num || batch_size <= 0) {
+        loop_per_block = 0;
+        loop_idx = 0;
+        return;
+    }
+    loop_per_block = batch_size / blk_num;
+    int32_t loop_remain_block = batch_size % blk_num;
+    if (blk_idx < loop_remain_block) {
         loop_per_block++;
-        loop_idx = block_idx * loop_per_block;
+        loop_idx = blk_idx * loop_per_block;
     } else {
-        loop_idx = block_idx * loop_per_block + loop_remain_block;
+        loop_idx = blk_idx * loop_per_block + loop_remain_block;
     }
 }
 
