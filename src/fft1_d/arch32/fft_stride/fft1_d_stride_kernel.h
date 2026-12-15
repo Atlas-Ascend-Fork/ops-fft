@@ -787,8 +787,8 @@ extern "C" __global__ __aicore__ void fft_stride(__gm__ uint8_t *__restrict__ ff
             flag_id = SYNC_SINGLE_VC_FLAG_ID;
             FftsCrossCoreSync<PIPE_MTE3, SYNC_SINGLE_CV_MODE_CODE>(flag_id);
 
-            uint64_t flag_id = SYNC_SINGLE_CV_FLAG_ID;
-            WaitFlagDev(flag_id);  // 等待cube计算结束
+            uint64_t wait_flag_id = SYNC_SINGLE_CV_FLAG_ID;
+            WaitFlagDev(wait_flag_id);  // 等待cube计算结束
             TransposeWithStrideAndCombineRI(gm_output_current, (iter_count % 2 == 0) ? gm_workspace : gm_wksp2,
                                             fft_length / tiling_para[5 + iter_count - 1], tiling_para[5 + iter_count - 1],
                                             S0_current, fft_stride);
