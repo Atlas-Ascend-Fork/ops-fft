@@ -26,7 +26,7 @@ for name in SMOKE_TIMEOUT_SECONDS SMOKE_TEST_TIMEOUT_SECONDS; do
             exit 2
             ;;
     esac
-    if [ "${value}" -lt 1 ]; then
+    if ! [ "${value}" -gt 0 ] 2>/dev/null; then
         echo "[ERROR] ${name} must be a positive integer" >&2
         exit 2
     fi

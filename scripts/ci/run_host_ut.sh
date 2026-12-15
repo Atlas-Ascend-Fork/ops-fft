@@ -39,7 +39,7 @@ case "${UT_TIMEOUT_SECONDS}" in
         exit 2
         ;;
 esac
-if [ "${UT_TIMEOUT_SECONDS}" -lt 1 ]; then
+if ! [ "${UT_TIMEOUT_SECONDS}" -gt 0 ] 2>/dev/null; then
     echo "[ERROR] UT_TIMEOUT_SECONDS must be a positive integer" >&2
     exit 2
 fi
