@@ -17,29 +17,17 @@ repos:
       - id: check-added-large-files
       - id: check-merge-conflict
       - id: detect-private-key
-  - repo: local
-    hooks:
-      - id: fft-bash-regression-tests
-        name: FFT bash regression tests
-        # tests/scripts 下的安装/打包回归原先只在 build.sh --run 中执行，pre-commit 不触发；
-        # 被测脚本（安装器、依赖预检、打包 cmake）改动时在此执行，均为纯 bash 脚本
-        entry: bash tests/scripts/run_bash_tests.sh
-        language: system
-        pass_filenames: false
-        files: ^(tests/scripts/.*\.sh|build\.sh|install_deps\.sh|cmake/.*|scripts/package/.*)$
-      - id: fft-comparison-host-tests
-        name: FFT comparison Host tests
-        # python3 口径（issue #321）：多数 Linux 发行版默认无 python 别名
-        # （Ubuntu 自 20.04 起不默认提供），`python -m pytest` 直接 command not
-        # found；仓内其余脚本（build.sh/install_deps.sh）均用 python3
-        entry: python3 -m pytest -q tests/host tests/python
-        language: python
-        additional_dependencies:
-          - numpy
-          - torch==2.8.0
-          - pytest
-        pass_filenames: false
-        files: ^(src/.*/(compare_data|gen_data|test_helper)\.py|tests/(host|python)/.*\.py|tests/(all_tests\.cpp\.in|test_common\.(h|cpp))|cmake/func\.cmake|version\.cmake|scripts/check_build_dependencies\.py|scripts/package/.*\.(py|xml)|docs/zh/API_Reference/FFT_(1D|Common_Interface)\.md|docs/zh/develop/operator_development_guide\.md|Third_Party_Open_Source_Software_(Notice|List\.yaml))$
+  # 宿主测试（tests/host、tests/python）与 bash 打包回归（tests/scripts）不放在
+  # pre-commit：它们属于功能测试，由 HostUT 门禁（scripts/ci/run_host_ut.sh）
+  # 无差别全量执行。此前以 hook 形式挂在 pre-commit 上有两个问题：
+  #   1) fft-comparison-host-tests 以 language: python 声明 torch==2.8.0，
+  #      pre-commit 会新建 venv 并从 PyPI 拉取 Linux 版 torch（888MB 主包 +
+  #      14 个 nvidia-* CUDA 依赖，合计约 3.66GB），单次 precommit 任务耗时
+  #      约 14 分钟，阻塞整条 CI（其他仓无此重量依赖故明显更快）；
+  #   2) 与 HostUT 重复执行同一批用例，只增加时长不增加覆盖。
+  # 因此 pre-commit 只保留纯静态、零重量依赖的检查：格式类 hooks + OAT 合规。
+  # 本地开发者需要跑功能测试时，直接用 build.sh --run 或
+  # bash scripts/ci/run_host_ut.sh。
 
   # OAT 合规性检查 (Open Source Audit Tool) — compliance 远程 Python hook
   - repo: https://gitcode.com/HiAgent/compliance

@@ -33,14 +33,14 @@
 
 3. **安装 Python 依赖（执行测试回归时需要）**
 
-   构建测试与 pre-commit 钩子所需的 Python 依赖统一维护在仓库根目录 requirements.txt（numpy、torch、pytest），执行如下命令安装：
+   构建与测试回归所需的 Python 依赖统一维护在仓库根目录 requirements.txt（numpy、torch、pytest），执行如下命令安装：
 
    ```bash
    pip install -r requirements.txt
    ```
 
    > **说明：**
-   > - 其中 torch 版本口径与 .pre-commit-config.yaml 保持一致（torch==2.8.0+cpu），并通过 requirements.txt 内置的 PyTorch CPU 源（--extra-index-url）安装。
+   > - 其中 torch 取 CPU 版（torch==2.8.0+cpu），通过 requirements.txt 内置的 PyTorch CPU 源（--extra-index-url）安装。
    > - 安装上述测试依赖需要 Python 3.9–3.13。若仅编译算子、不执行测试回归，可跳过本步骤。
 
 ## 环境准备（二选一）
