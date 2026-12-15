@@ -265,7 +265,7 @@ ACLFFT_API aclfftResult
 ACLFFT_API aclfftResult
     aclfftMakePlan3d(aclfftHandle plan, int nx, int ny, int nz, aclfftType type, size_t* workSize);
 
-/*! @brief Return size of the work area size required for a 1D plan.
+/*! @brief Return the work area size required for a 1D plan.
  *
  *  @note 本接口当前为占位实现（issue #306）：恒返回 ACLFFT_NOT_IMPLEMENTED，
  *  请勿依赖（与 API 文档“当前版本暂未实现，调用前请勿依赖”口径一致）。
@@ -282,7 +282,7 @@ ACLFFT_API aclfftResult aclfftGetSize1d(aclfftHandle plan,
                                         int          batch,
                                         size_t*      workSize);
 
-/*! @brief Return size of the work area size required for a 2D plan.
+/*! @brief Return the work area size required for a 2D plan.
  *
  *  @note 本接口当前为占位实现（issue #306）：恒返回 ACLFFT_NOT_IMPLEMENTED，
  *  请勿依赖（与 API 文档“当前版本暂未实现，调用前请勿依赖”口径一致）。
@@ -296,7 +296,7 @@ ACLFFT_API aclfftResult aclfftGetSize1d(aclfftHandle plan,
 ACLFFT_API aclfftResult
     aclfftGetSize2d(aclfftHandle plan, int nx, int ny, aclfftType type, size_t* workSize);
 
-/*! @brief Return size of the work area size required for a 3D plan.
+/*! @brief Return the work area size required for a 3D plan.
  *
  *  @note 本接口当前为占位实现（issue #306）：恒返回 ACLFFT_NOT_IMPLEMENTED，
  *  请勿依赖（与 API 文档“当前版本暂未实现，调用前请勿依赖”口径一致）。
@@ -311,7 +311,7 @@ ACLFFT_API aclfftResult
 ACLFFT_API aclfftResult
     aclfftGetSize3d(aclfftHandle plan, int nx, int ny, int nz, aclfftType type, size_t* workSize);
 
-/*! @brief Return size of the work area size required for a rank-dimensional plan.
+/*! @brief Return the work area size required for a rank-dimensional plan.
  *
  *  @note 本接口当前为占位实现（issue #306）：恒返回 ACLFFT_NOT_IMPLEMENTED，
  *  请勿依赖（与 API 文档“当前版本暂未实现，调用前请勿依赖”口径一致）。
