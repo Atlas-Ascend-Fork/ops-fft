@@ -249,6 +249,14 @@ aclfftResult aclfftMakePlan2d(aclfftHandle plan, int batch, int nx, int ny, aclf
  */
 aclfftResult aclfftMakePlan3d(aclfftHandle plan, int nx, int ny, int nz, aclfftType type,
                               size_t* workSize) {
+    // 3 维执行当前为 NOT_IMPLEMENTED 桩，(void) 消参与同族桩口径一致（issue #281，
+    // 消除 -Wunused-parameter 告警）
+    (void)plan;
+    (void)nx;
+    (void)ny;
+    (void)nz;
+    (void)type;
+    (void)workSize;
     // 暂不实现
     return ACLFFT_NOT_IMPLEMENTED;
 }
