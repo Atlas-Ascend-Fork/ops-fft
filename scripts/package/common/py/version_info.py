@@ -95,27 +95,22 @@ class Version:
             return False
         return self.version == other.version
 
+    @staticmethod
+    def _segment_key(segment):
+        """规范化版本段比较键（字母段先于数字段，同类段按文本或整数排序）。"""
+        try:
+            return (1, int(segment))
+        except ValueError:
+            return (0, segment)
+
     def __lt__(self, other):
         """小于。"""
         if not isinstance(other, self.__class__):
-            return True
+            return NotImplemented
 
-        self_list = self.version.split('.')
-        other_list = other.version.split('.')
-
-        self.try_convert_to_int_list(self_list)
-        self.try_convert_to_int_list(other_list)
-
-        self_tuple = tuple(self_list)
-        other_tuple = tuple(other_list)
-
-        try:
-            return self_tuple < other_tuple
-        except TypeError:
-            # 版本号允许字母段（match 只校验 [.a-zA-Z0-9]），非数字段经
-            # try_convert_to_int_list 后保持 str，与 int 段混合比较会抛
-            # TypeError；回退为整体字符串比较，不中断打包流程
-            return self.version < other.version
+        self_tuple = tuple(self._segment_key(seg) for seg in self.version.split('.'))
+        other_tuple = tuple(other._segment_key(seg) for seg in other.version.split('.'))
+        return (self_tuple, self.version) < (other_tuple, other.version)
 
     def __str__(self):
         return self.version
@@ -221,11 +216,13 @@ class Require(NamedTuple):
         if isinstance(item, Interval):
             # 如果存在区间左值，则左值参与排序。
             if item.low:
-                return item.low.value, item.low.type_
+                return 1, item.low.value, item.low.type_
             # 否则使用区间右值，由于开区间更小，所以type_取负。
-            return item.high.value, -item.high.type_
+            if item.high:
+                return 1, item.high.value, -item.high.type_
+            return 0, Version(''), -1
 
-        return item, 0
+        return 1, item, 0
 
     @classmethod
     def _sort_versions(cls, versions: List) -> bool:
