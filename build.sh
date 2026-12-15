@@ -286,7 +286,7 @@ Examples:
   $(basename "$0") --soc=ascend950 --pkg        # Build package (lowercase also works)
   $(basename "$0") --cann_3rd_lib_path=/path    # Specify CANN third-party dependencies
   $(basename "$0") --test-timeout=600 --run     # Run tests with 600s timeout
-  $(basename "$0") --make_clean               # Clean build artifacts
+  $(basename "$0") --make_clean                 # Clean build artifacts
 
 EOF
 }
@@ -750,7 +750,7 @@ check_dependencies() {
 
     # 检查ASC编译器
     if ! command -v bisheng &> /dev/null; then
-        log_error "bisheng compiler (bisheng) is not installed"
+        log_error "ASC compiler (bisheng) is not installed"
         missing_deps=$((missing_deps + 1))
     else
         local asc_version=$(bisheng --version | head -n1)
