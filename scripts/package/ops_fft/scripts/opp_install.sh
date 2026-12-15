@@ -149,18 +149,27 @@ update_install_info() {
   local old_val=$(get_installed_info "${key_val}")
   if [ -f "${INSTALL_INFO_FILE}" ]; then
     if [ "x${old_val}" = "x" ]; then
-      echo "${key_val}=${val}" >>"${INSTALL_INFO_FILE}"
+      echo "${key_val}=${val}" >>"${INSTALL_INFO_FILE}" || return 1
     else
       # issue #428：sed -i "/${key_val}/c" 按行内容子串替换，值含 / & 等字符或键名互为
       # 子串时报错或破坏配置；改为 awk 按 $1 精确匹配键整文件重写，经临时文件回写原
       # inode，保留 comm_create_file 设置的权限与属主（不引入 mv 换 inode 的属主回退）
+      # issue #618：awk/回写失败需清理或保留临时文件并向上传播失败，避免吞错
       local tmp_file="${INSTALL_INFO_FILE}.tmp.$$"
-      awk -F= -v k="${key_val}" -v kv="${key_val}=${val}" \
-        '$1 == k { print kv; next } { print }' "${INSTALL_INFO_FILE}" > "${tmp_file}" \
-        && cat "${tmp_file}" > "${INSTALL_INFO_FILE}" && rm -f "${tmp_file}"
+      if ! awk -F= -v k="${key_val}" -v kv="${key_val}=${val}" \
+          '$1 == k { print kv; next } { print }' "${INSTALL_INFO_FILE}" > "${tmp_file}"; then
+        rm -f "${tmp_file}"
+        return 1
+      fi
+      if ! cat "${tmp_file}" > "${INSTALL_INFO_FILE}"; then
+        # 回写失败时目标文件可能已被截断，保留完整的重写副本供人工恢复
+        logandprint "[ERROR]: Failed to write install info. Recovery file: ${tmp_file}"
+        return 1
+      fi
+      rm -f "${tmp_file}"
     fi
   else
-    echo "${key_val}=${val}" >"${INSTALL_INFO_FILE}"
+    echo "${key_val}=${val}" >"${INSTALL_INFO_FILE}" || return 1
   fi
 }
 
@@ -171,13 +180,13 @@ update_install_infos() {
   local path="$4"
   local version
   get_package_version "version" "$VERSION_INFO_FILE"
-  comm_create_file "${INSTALL_INFO_FILE}" "${INSTALL_INFO_PERM}" "${TARGET_USERNAME}:${TARGET_USERGROUP}" "${IS_FOR_ALL}"
+  comm_create_file "${INSTALL_INFO_FILE}" "${INSTALL_INFO_PERM}" "${TARGET_USERNAME}:${TARGET_USERGROUP}" "${IS_FOR_ALL}" || return 1
 
-  update_install_info "${KEY_INSTALLED_UNAME}" "${uname}"
-  update_install_info "${KEY_INSTALLED_UGROUP}" "${ugroup}"
-  update_install_info "${KEY_INSTALLED_TYPE}" "${type}"
-  update_install_info "${KEY_INSTALLED_PATH}" "${path}"
-  update_install_info "${KEY_INSTALLED_VERSION}" "${version}"
+  update_install_info "${KEY_INSTALLED_UNAME}" "${uname}" || return 1
+  update_install_info "${KEY_INSTALLED_UGROUP}" "${ugroup}" || return 1
+  update_install_info "${KEY_INSTALLED_TYPE}" "${type}" || return 1
+  update_install_info "${KEY_INSTALLED_PATH}" "${path}" || return 1
+  update_install_info "${KEY_INSTALLED_VERSION}" "${version}" || return 1
 }
 
 check_file_exist() {
