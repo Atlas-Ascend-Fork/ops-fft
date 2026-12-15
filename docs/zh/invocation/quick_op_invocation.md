@@ -120,4 +120,4 @@ bash build.sh -v --run
 ## 更多帮助
 
 - [CANN 开发文档](https://www.hiascend.com/document)
-- [Ascend C API 参考](https://hiascend.com/document/redirect/CannCommunityAscendCApi)
+- [Ascend C API 参考](https://www.hiascend.com/document/redirect/CannCommunityAscendCApi)

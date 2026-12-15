@@ -99,4 +99,4 @@ ascendebug kernel --backend npu --dump-mode normal -- ./your_program [args...]
 ## 更多帮助
 
 - [CANN 开发文档](https://www.hiascend.com/document)
-- [Ascend C 性能优化指南](https://hiascend.com/document/redirect/CannCommunityAscendCPerf)
+- [Ascend C 性能优化指南](https://www.hiascend.com/document/redirect/CannCommunityAscendCPerf)

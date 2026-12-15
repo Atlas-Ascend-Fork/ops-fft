@@ -91,7 +91,7 @@
 
 ### fft 类算子
 
-ops-fft是[CANN](https://hiascend.com/software/cann)（Compute Architecture for Neural Networks）算子库中提供的**FFT变换算子库**，主要提供以下功能：
+ops-fft是[CANN](https://www.hiascend.com/software/cann)（Compute Architecture for Neural Networks）算子库中提供的**FFT变换算子库**，主要提供以下功能：
 
 - **fft1_d**：一维复数FFT运算，对复数序列执行快速傅里叶变换。
 - **fft2_d**：二维复数FFT运算，对二维复数序列执行快速傅里叶变换。
