@@ -620,8 +620,12 @@ parse_arguments() {
                 ;;
             --test=*)
                 TEST_FILTER="${1#*=}"
-                if [ -z "${TEST_FILTER}" ]; then
-                    log_error "--test requires a non-empty filter; use --run to run all tests"
+                # Align with tests/all_tests.cpp.in (should_run_test splits on ',',
+                # normalize_name strips '_', '-', and C-locale std::isspace).
+                local normalized_test_filter
+                normalized_test_filter=$(printf '%s' "${TEST_FILTER}" | LC_ALL=C tr -d -- '-,_[:space:]')
+                if [ -z "${normalized_test_filter}" ]; then
+                    log_error "--test requires at least one non-empty filter token; use --run to run all tests"
                     exit 1
                 fi
                 RUN_TESTS=true
