@@ -105,12 +105,10 @@ inline std::vector<int64_t> orderedFactorize(int64_t size)
         return factors;
     }
 
-    int64_t bound = static_cast<int64_t>(std::sqrt(size));
-    for (int64_t factor = 2; factor <= bound;) {
+    for (int64_t factor = 2; factor <= size / factor;) {
         if (size % factor == 0) {
             factors.push_back(factor);
             size /= factor;
-            bound = static_cast<int64_t>(std::sqrt(size));
         } else {
             factor++;
         }
