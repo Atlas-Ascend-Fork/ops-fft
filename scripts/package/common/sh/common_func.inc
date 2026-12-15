@@ -1225,13 +1225,24 @@ exec_with_param() {
         if [ "$fifo_path" = "none" ] || [ "$fifo_path" = "" ]; then
             "$@" &
         else
-            read tmp <&8
-            {
+            # issue #625：检查 read 返回值。读取失败说明 fifo 信号量异常，
+            # 此时后台任务未持令牌却被启动，随后台 echo >&8 的回写会使信号量
+            # 计数永久多 1，并发度失控。读取失败时退化为前台同步执行，
+            # 与 fifo_path 为 none/空时的兜底口径一致，退出码透传给调用方。
+            local _ret=0
+            if read tmp <&8; then
+                {
+                    "$@"
+                    ret="$?"
+                    echo >&8
+                    exit $ret
+                } &
+            else
+                comm_log "WARNING" "read fifo $fifo_path failed (rc=$?), run synchronously."
                 "$@"
-                ret="$?"
-                echo >&8
-                exit $ret
-            } &
+                _ret=$?
+            fi
+            return $_ret
         fi
     else
         "$@"
