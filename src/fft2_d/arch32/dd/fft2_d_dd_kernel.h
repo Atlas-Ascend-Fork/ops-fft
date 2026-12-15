@@ -1320,6 +1320,11 @@ extern "C" __global__ __aicore__ void dd(
     const int32_t dft_xlength = tiling_para[1];
     const int32_t dft_ylength = tiling_para[2];
     const int32_t batch_nums_per_loop = tiling_para[3];
+    const int64_t block_num = static_cast<int64_t>(AscendC::GetBlockNum());
+    const int64_t block_idx = static_cast<int64_t>(AscendC::GetBlockIdx());
+    if (batch_size <= 0 || dft_xlength <= 0 || dft_ylength <= 0 || batch_nums_per_loop <= 0 || block_num <= 0) {
+        return;
+    }
 
     const int32_t loop_count = CeilDiv<int64_t>(batch_size, batch_nums_per_loop);
     const int32_t batch_remain = batch_size % batch_nums_per_loop;
@@ -1336,7 +1341,7 @@ extern "C" __global__ __aicore__ void dd(
 
     if (loop_count <= L2_CACHE_LOOP_NUM) {
         for (int32_t loop_idx = 0; loop_idx < loop_count; loop_idx  ++){
-            if ((loop_idx % AscendC::GetBlockNum()) != (AscendC::GetBlockIdx() / 2)) {
+            if ((loop_idx % block_num) != (block_idx / 2)) {
                 continue;
             }
             if ((loop_idx == loop_count - 1) && (batch_remain > 0)){
@@ -1372,7 +1377,7 @@ extern "C" __global__ __aicore__ void dd(
             }
 
             for (int32_t loop_idx = 0; loop_idx < current_loop_nums; loop_idx  ++){
-            if ((loop_idx % AscendC::GetBlockNum()) != (AscendC::GetBlockIdx() / 2)) {
+            if ((loop_idx % block_num) != (block_idx / 2)) {
                 continue;
             }
             if ((big_loop_idx == big_loop_count - 1) && (loop_idx == current_loop_nums - 1) && (batch_remain > 0)){
@@ -1404,7 +1409,7 @@ extern "C" __global__ __aicore__ void dd(
         AscendC::CrossCoreWaitFlag(flag_id);
         //再执行第一轮大循环
         for (int32_t loop_idx = 0; loop_idx < L2_CACHE_LOOP_NUM; loop_idx  ++){
-            if ((loop_idx % AscendC::GetBlockNum()) != (AscendC::GetBlockIdx() / 2)) {
+            if ((loop_idx % block_num) != (block_idx / 2)) {
                 continue;
             }
             // else 分支恒有 loop_count > L2_CACHE_LOOP_NUM，本段 loop_idx < L2_CACHE_LOOP_NUM <= loop_count - 1，
@@ -1442,6 +1447,11 @@ extern "C" __global__ __aicore__ void dd(
     const int32_t dft_xlength = tiling_para[1];
     const int32_t dft_ylength = tiling_para[2];
     const int32_t batch_nums_per_loop = tiling_para[3];
+    const int64_t block_num = static_cast<int64_t>(AscendC::GetBlockNum());
+    const int64_t block_idx = static_cast<int64_t>(AscendC::GetBlockIdx());
+    if (batch_size <= 0 || dft_xlength <= 0 || dft_ylength <= 0 || batch_nums_per_loop <= 0 || block_num <= 0) {
+        return;
+    }
 
     const int32_t loop_count = CeilDiv<int64_t>(batch_size, batch_nums_per_loop);
     const int32_t batch_remain = batch_size % batch_nums_per_loop;
@@ -1463,7 +1473,7 @@ extern "C" __global__ __aicore__ void dd(
     int32_t current_loop_nums;
     if (loop_count <= L2_CACHE_LOOP_NUM) {
         for (int32_t loop_idx = 0; loop_idx < loop_count; loop_idx  ++){
-            if (loop_idx % AscendC::GetBlockNum() != AscendC::GetBlockIdx()) {
+            if ((loop_idx % block_num) != block_idx) {
                 continue;
             }
             if ((loop_idx == loop_count - 1) && (batch_remain > 0)){
@@ -1502,7 +1512,7 @@ extern "C" __global__ __aicore__ void dd(
         AscendC::WaitFlag<AscendC::HardEvent::FIX_MTE2>(EVENT_ID0);
 
         for (int32_t loop_idx = 0; loop_idx < loop_count; loop_idx  ++){
-            if (loop_idx % AscendC::GetBlockNum() != AscendC::GetBlockIdx()) {
+            if ((loop_idx % block_num) != block_idx) {
                 continue;
             }
             if ((loop_idx == loop_count - 1) && (batch_remain > 0)){
@@ -1534,7 +1544,7 @@ extern "C" __global__ __aicore__ void dd(
             }
 
             for (int32_t loop_idx = 0; loop_idx < current_loop_nums; loop_idx  ++){
-            if (loop_idx % AscendC::GetBlockNum() != AscendC::GetBlockIdx()) {
+            if ((loop_idx % block_num) != block_idx) {
                 continue;
             }
             if ((big_loop_idx == big_loop_count - 1) && (loop_idx == current_loop_nums - 1) && (batch_remain > 0)){
@@ -1573,7 +1583,7 @@ extern "C" __global__ __aicore__ void dd(
         AscendC::WaitFlag<AscendC::HardEvent::FIX_MTE2>(EVENT_ID0);
 
         for (int32_t loop_idx = 0; loop_idx < current_loop_nums; loop_idx  ++){
-            if (loop_idx % AscendC::GetBlockNum() != AscendC::GetBlockIdx()) {
+            if ((loop_idx % block_num) != block_idx) {
                 continue;
             }
             if ((big_loop_idx == big_loop_count - 1) && (loop_idx == current_loop_nums - 1) && (batch_remain > 0)){
@@ -1601,7 +1611,7 @@ extern "C" __global__ __aicore__ void dd(
         AscendC::CrossCoreSetFlag<SYNC_SINGLE_CV_MODE_CODE, PIPE_FIX>(flag_id);
         //再执行第一轮大循环
          for (int32_t loop_idx = 0; loop_idx < L2_CACHE_LOOP_NUM; loop_idx  ++){
-            if (loop_idx % AscendC::GetBlockNum() != AscendC::GetBlockIdx()) {
+            if ((loop_idx % block_num) != block_idx) {
                 continue;
             }
             // else 分支恒有 loop_count > L2_CACHE_LOOP_NUM，本段 loop_idx < L2_CACHE_LOOP_NUM <= loop_count - 1，
@@ -1638,7 +1648,7 @@ extern "C" __global__ __aicore__ void dd(
         AscendC::WaitFlag<AscendC::HardEvent::FIX_MTE2>(EVENT_ID0);
 
         for (int32_t loop_idx = 0; loop_idx < L2_CACHE_LOOP_NUM; loop_idx  ++){
-            if (loop_idx % AscendC::GetBlockNum() != AscendC::GetBlockIdx()) {
+            if ((loop_idx % block_num) != block_idx) {
                 continue;
             }
             // else 分支恒有 loop_count > L2_CACHE_LOOP_NUM，本段 loop_idx < L2_CACHE_LOOP_NUM <= loop_count - 1，
