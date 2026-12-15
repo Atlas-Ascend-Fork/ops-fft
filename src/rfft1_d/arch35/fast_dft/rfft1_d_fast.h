@@ -28,9 +28,6 @@ using namespace matmul;
 
 constexpr uint32_t BLOCK_LEN_FP32 = 8;
 constexpr uint32_t MAX_VEC_ELEMS_PER_REP = 64;
-// 工作索引分母：原值 2 导致仅一半 block 参与批次计算，batches 超过核数一半时尾部批次
-// 输出为未初始化内存；改回 1 恢复全部 block 参与（issue #98，需 950 环境回归验证）
-constexpr uint32_t CORE_IDX_DIV = 1;
 constexpr uint32_t MAX_FACTORS_LEN = 3;
 constexpr uint32_t RFFT_HALF = 2;
 constexpr uint32_t COMPLEX = 2;
@@ -101,13 +98,25 @@ public:
         batchesPerCoreCeil = static_cast<uint32_t>(totalBatches64 / cores);
     }
 
+    // The host partitions batches by AIC. Only sub-block zero drives each
+    // AIV group, so convert its physical index to the matching AIC index.
+    __aicore__ inline uint32_t BatchCoreIndex() const
+    {
+        const uint32_t index = GetBlockIdx();
+        if (g_coreType != AIV) {
+            return index;
+        }
+        const uint32_t ratio = GetTaskRation();
+        return ratio > 1 ? index / ratio : index;
+    }
+
     // 每核 matmul 行数（issue #525）：满核处理 ceil 行，尾核只处理 rem 行，与
     // CountWholeDft 的分段边界（fullBlocks * ceil 起算）配套；原全核统一 ceil 行
     // 叠加"尾核从 batches - ceil 起算"导致尾核与倒数第二个满核重叠 ceil-rem 行。
     // 不参与计算的核保持原 ceil 口径（CountWholeDft 中提前返回，matmul 不启动）
     __aicore__ inline uint32_t LocalBatches() const
     {
-        uint32_t coreIdx = GetBlockIdx() / CORE_IDX_DIV;
+        uint32_t coreIdx = BatchCoreIndex();
         if (batches <= cores) {
             return batchesPerCoreCeil;
         }
@@ -172,7 +181,7 @@ private:
             return;
         }
         int64_t offset;
-        uint32_t coreIdx = GetBlockIdx() / CORE_IDX_DIV;
+        uint32_t coreIdx = BatchCoreIndex();
         if (batches <= GetBlockNum()) {
             if (coreIdx < batches) {
                 offset = static_cast<int64_t>(totalBatches / cores) * coreIdx;

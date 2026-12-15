@@ -113,6 +113,37 @@ namespace Rfft1DApiIntegrationTest {
         }
     }
 
+    static bool CheckFastDftBatchRows(aclrtStream stream, int batches)
+    {
+        constexpr int n = 256;
+        constexpr int bins = n / 2 + 1;
+        std::vector<float> input(batches * n, 0.0f);
+        std::vector<aclfftComplex> output(batches * bins);
+        // A different impulse at index zero for each row detects missing and repeated rows.
+        for (int row = 0; row < batches; ++row) {
+            input[row * n] = static_cast<float>(row + 1);
+        }
+        aclfftHandle plan = nullptr;
+        if (aclfftPlan1d(&plan, n, ACLFFT_R2C, batches, ACLFFT_HORIZONTAL) != ACLFFT_SUCCESS) {
+            return false;
+        }
+        bool ok = aclfftSetStream(plan, stream) == ACLFFT_SUCCESS &&
+                  aclfftExecR2C(plan, input.data(), output.data()) == ACLFFT_SUCCESS;
+        aclfftDestroy(plan);
+        if (!ok) {
+            return false;
+        }
+        for (int row = 0; row < batches; ++row) {
+            for (int bin = 0; bin < bins; ++bin) {
+                const auto& value = output[row * bins + bin];
+                if (value.x != input[row * n] || value.y != 0.0f) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     void run_all_tests(aclrtStream stream, OpsFftTest::TestStats& stats) {
         std::vector<R2CTestCase> cases = {
             // FFT takes priority for these sizes: n > 1024 and all prime factors are in {2, 3, 5, 7}.
@@ -133,6 +164,12 @@ namespace Rfft1DApiIntegrationTest {
         run_entry_reject_regression_test(stats);
         run_r2c_vertical_layout_reject_test(stream, stats);
         run_fast_dft_last_bin_test(stream, stats);
+        TEST_CASE_BEGIN("fast_dft_batch_rows");
+        if (CheckFastDftBatchRows(stream, 3) && CheckFastDftBatchRows(stream, 65)) {
+            TEST_CASE_PASS_DETAIL(stats, "fast_dft_batch_rows", "all batch rows have their own spectrum");
+        } else {
+            TEST_CASE_FAIL_DETAIL(stats, "fast_dft_batch_rows", "missing or incorrect batch row");
+        }
     }
 }
 
