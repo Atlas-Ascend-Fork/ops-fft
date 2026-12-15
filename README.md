@@ -191,6 +191,7 @@ ops-fft/
 │   ├── fft_utils_api.cpp      # 工具接口
 │   ├── fft_error.h            # 错误处理
 │   ├── fft_handle_impl.h      # Plan 内部实现
+│   ├── fft_plan_validate.h    # Plan 创建期尺寸域校验（单一事实源）
 │   └── CMakeLists.txt
 ├── scripts/                    # 脚本目录
 │   ├── check_build_dependencies.py # 构建依赖检查

@@ -48,6 +48,7 @@
 │   ├── fft_plan_api.cpp                                # Plan创建接口
 │   ├── fft_plan_destroy_api.cpp                        # Plan销毁接口
 │   ├── fft_plan_init_api.cpp                           # Plan初始化接口
+│   ├── fft_plan_validate.h                             # Plan创建期尺寸域校验（单一事实源）
 │   ├── fft_stream_api.cpp                              # 流管理接口
 │   └── fft_utils_api.cpp                               # 工具函数接口
 ├── scripts                                             # 脚本目录，包含自定义算子、Kernel构建相关配置文件
