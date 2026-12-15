@@ -67,6 +67,49 @@ __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftC2RHermitianExpan
     }
 }
 
+// A partial sum may overflow before later terms cancel. The retry reserves
+// four bits for at most seven complex terms and restores the scale after rotation.
+template <bool scaled>
+__simt_callee__ inline void C2RButterfly(
+    __gm__ float *inputBuf, __gm__ float *fftMat, __gm__ float *twMat,
+    int32_t radix, int64_t M, bool rotate, float &resultRe, float &resultIm)
+{
+    constexpr float guard = 16.0f;
+    resultRe = 0.0f;
+    resultIm = 0.0f;
+
+    for (int32_t v = 0; v < radix; v++) {
+        float wrRe = fftMat[v];
+        float wrIm = fftMat[radix + v];
+        int64_t xFloatIdx = v * M * 2;
+        float xRe = inputBuf[xFloatIdx];
+        float xIm = inputBuf[xFloatIdx + 1];
+        if constexpr (scaled) {
+            xRe *= 1.0f / guard;
+            xIm *= 1.0f / guard;
+        }
+        float mulRe, mulIm;
+        ComplexMul(wrRe, wrIm, xRe, xIm, mulRe, mulIm);
+        resultRe += mulRe;
+        resultIm += mulIm;
+    }
+
+    if (rotate) {
+        float tRe = twMat[0];
+        float tIm = twMat[M];
+
+        float tmpRe, tmpIm;
+        ComplexMul(resultRe, resultIm, tRe, tIm, tmpRe, tmpIm);
+        resultRe = tmpRe;
+        resultIm = tmpIm;
+    }
+
+    if constexpr (scaled) {
+        resultRe *= guard;
+        resultIm *= guard;
+    }
+}
+
 __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftC2RStockhamForwardStage(
     __gm__ float * __restrict__ inputBuf,
     __gm__ float * __restrict__ outputBuf,
@@ -89,29 +132,15 @@ __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftC2RStockhamForwar
         int64_t u = rem / M;
         int64_t n2 = rem - u * M;
 
-        float resultRe = 0.0f;
-        float resultIm = 0.0f;
-
-        for (int32_t v = 0; v < radix; v++) {
-            float wrRe = fftMat[(2 * u) * radix + v];
-            float wrIm = fftMat[(2 * u + 1) * radix + v];
-            int64_t xFloatIdx = (batchIdx * radix * M + v * M + n2) * 2;
-            float xRe = inputBuf[xFloatIdx];
-            float xIm = inputBuf[xFloatIdx + 1];
-            float mulRe, mulIm;
-            ComplexMul(wrRe, wrIm, xRe, xIm, mulRe, mulIm);
-            resultRe += mulRe;
-            resultIm += mulIm;
-        }
-
-        if (step < radixListLen - 1) {
-            float tRe = twMat[(2 * u) * M + n2];
-            float tIm = twMat[(2 * u + 1) * M + n2];
-
-            float tmpRe, tmpIm;
-            ComplexMul(resultRe, resultIm, tRe, tIm, tmpRe, tmpIm);
-            resultRe = tmpRe;
-            resultIm = tmpIm;
+        auto input = inputBuf + (batchIdx * radix * M + n2) * 2;
+        auto weights = fftMat + 2 * u * radix;
+        auto twiddle = twMat + 2 * u * M + n2;
+        bool rotate = step < radixListLen - 1;
+        float resultRe, resultIm;
+        C2RButterfly<false>(input, weights, twiddle, radix, M, rotate, resultRe, resultIm);
+        constexpr float maxFloat = 0x1.fffffep127f;
+        if (!(resultRe >= -maxFloat && resultRe <= maxFloat && resultIm >= -maxFloat && resultIm <= maxFloat)) {
+            C2RButterfly<true>(input, weights, twiddle, radix, M, rotate, resultRe, resultIm);
         }
 
         int64_t outComplexIdx = (batchIdx * radix + u) * M + n2;
