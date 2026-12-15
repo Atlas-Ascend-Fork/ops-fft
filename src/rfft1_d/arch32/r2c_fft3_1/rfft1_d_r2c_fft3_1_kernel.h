@@ -145,6 +145,8 @@ __aicore__ inline void AdvanceFft3_1Twiddle(
     GlobalTensor<float> &workGlobal3)
 {
     CrossCoreWaitFlag(0x0);
+    CrossCoreSetFlag<0x0, PIPE_MTE3>(0x3);
+    CrossCoreWaitFlag(0x3);
 
     int nextI = i + blockN * warmupIter;
     int o = nextI / blockN % (warmupIter + 2) * blockN;

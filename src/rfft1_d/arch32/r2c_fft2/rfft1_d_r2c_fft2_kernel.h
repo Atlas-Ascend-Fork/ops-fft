@@ -186,6 +186,8 @@ __aicore__ inline void AdvanceFft2Twiddle(
 {
     if (N <= TWIDDLE_TILE) opMul.LoadTwiddle(twiddleGlobal, twiddleGlobal[N], N);
     CrossCoreWaitFlag(0x0);
+    CrossCoreSetFlag<0x0, PIPE_MTE3>(0x3);
+    CrossCoreWaitFlag(0x3);
     int nextI = i + blockN * warmupIter;
     int o = nextI / blockN % (warmupIter + 2) * blockN;
     int calcN = min(blockN, batch / 2 - nextI);
