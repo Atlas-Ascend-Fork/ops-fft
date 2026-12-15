@@ -229,7 +229,11 @@ log() {
             ;;
     esac
 
-    echo -e "${color}${prefix}${NC} ${msg}"
+    # 日志统一输出到 stderr（issue 修复口径与 #304 一致）：get_soc_version 在
+    # 命令替换 $( ... ) 中调用 log_error，裸 echo 的错误信息会与映射结果一同被
+    # 捕获进变量、随子 shell exit 丢弃，导致 `./build.sh --soc=<未知型号>` 静默
+    # 失败；stderr 不参与命令替换取值，构建日志走 stderr 亦是脚本惯例
+    echo -e "${color}${prefix}${NC} ${msg}" >&2
 }
 
 # 兼容性别名
