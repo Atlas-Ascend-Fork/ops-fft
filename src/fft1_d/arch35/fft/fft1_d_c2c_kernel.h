@@ -22,6 +22,7 @@
 
 #include "kernel_operator.h"
 #include "simt_api/asc_simt.h"
+#include "simt_api/device_sync_functions.h"
 
 using namespace AscendC;
 
@@ -51,20 +52,53 @@ __simt_callee__ inline int32_t FindRadix(int64_t n)
 __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftC2CCopyIn(
     __gm__ float * __restrict__ gm_input,
     __gm__ float * __restrict__ gm_workspace,
+    __gm__ float * __restrict__ scratch,
+    int64_t scaleOffset,
     int64_t batchSize,
     int64_t fftN,
     int64_t wsOffset)
 {
-    int64_t totalComplex = batchSize * fftN;
-    int64_t tid = static_cast<int64_t>(Simt::GetThreadIdx<0>());
-    int64_t stride = static_cast<int64_t>(Simt::GetThreadNum<0>());
-    int64_t wsFloatOffset = wsOffset / sizeof(float);
-
-    for (int64_t idx = tid; idx < totalComplex; idx += stride) {
-        int64_t inFloatIdx = idx * 2;
-        int64_t outFloatIdx = wsFloatOffset + idx * 2;
-        gm_workspace[outFloatIdx] = gm_input[inFloatIdx];
-        gm_workspace[outFloatIdx + 1] = gm_input[inFloatIdx + 1];
+    if (fftN <= 0) return;
+    const int64_t tid = Simt::GetThreadIdx<0>();
+    constexpr int64_t warpSize = 32;
+    // Long rows use the full block. Short rows can run independently per warp.
+    const bool fullBlock = fftN >= VF_MAX_THREAD_NUM;
+    const int64_t width = fullBlock ? VF_MAX_THREAD_NUM : warpSize;
+    const int64_t lane = tid % width;
+    constexpr int64_t warps = VF_MAX_THREAD_NUM / warpSize;
+    const int64_t base = wsOffset / sizeof(float);
+    // Below this bound even the sum of all component magnitudes fits in FP32.
+    const float limit = 0x1p126f / static_cast<float>(fftN);
+    for (int64_t batch = tid / width; batch < batchSize; batch += VF_MAX_THREAD_NUM / width) {
+        const int64_t start = batch * fftN * 2;
+        bool large = false;
+        for (int64_t i = lane; i < fftN * 2; i += width) {
+            const float value = gm_input[start + i];
+            gm_workspace[base + start + i] = value;
+            large = large || fabsf(value) >= limit;
+        }
+        bool scale = Simt::WarpAnySync(large);
+        if (fullBlock) {
+            // The output is unused until CopyOut. Reserve one flag per warp
+            // in this row so successive batches never share a flag.
+            if (tid % warpSize == 0) {
+                scratch[start + tid / warpSize] = scale ? 1.0f : 0.0f;
+            }
+            asc_syncthreads();
+            const int64_t warpLane = tid % warpSize;
+            const bool flagged = warpLane < warps && scratch[start + warpLane] != 0.0f;
+            scale = Simt::WarpAnySync(flagged);
+        }
+        if (lane == 0) {
+            gm_workspace[scaleOffset + batch] = scale ? 2.0f : 1.0f;
+        }
+        // A partial FFT is an average of rotated final bins. One extra bit
+        // covers the sqrt(2) component growth when all final components fit.
+        if (scale) {
+            for (int64_t i = lane; i < fftN * 2; i += width) {
+                gm_workspace[base + start + i] = gm_input[start + i] * 0.5f;
+            }
+        }
     }
 }
 
@@ -153,18 +187,18 @@ __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftC2CTransposeStage
 __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftC2CCopyOut(
     __gm__ float * __restrict__ gm_workspace,
     __gm__ float * __restrict__ gm_output,
+    int64_t scaleOffset,
     int64_t batchSize,
     int64_t fftN,
     int64_t wsOffset)
 {
+    if (fftN <= 0) return;
     int64_t totalComplex = batchSize * fftN;
     int64_t tid = static_cast<int64_t>(Simt::GetThreadIdx<0>());
     int64_t stride = static_cast<int64_t>(Simt::GetThreadNum<0>());
     int64_t wsFloatOffset = wsOffset / sizeof(float);
-    // 归一化由矩阵内烘焙符号承担、无 1/N 缩放：正/逆变换 CopyOut 均不做方向相关缩放（issue #399）
-    float norm = 1.0f;
-
     for (int64_t idx = tid; idx < totalComplex; idx += stride) {
+        const float norm = gm_workspace[scaleOffset + idx / fftN];
         int64_t wsIdx = wsFloatOffset + idx * 2;
         gm_output[idx * 2] = gm_workspace[wsIdx] * norm;
         gm_output[idx * 2 + 1] = gm_workspace[wsIdx + 1] * norm;
@@ -277,10 +311,14 @@ __aicore__ inline void FftC2CKernelMultiCore::Process()
     // 多余核的早退防线由下方 localBatchSize_ <= 0 承担
     if (localBatchSize_ <= 0) return;
 
+    // One restoration factor per transform follows the two Stockham buffers.
+    const int64_t scaleOffset = batchSize_ * fftN_ * 4 + batchStart_;
     Simt::VF_CALL<FftC2CCopyIn>(
         Simt::Dim3{VF_MAX_THREAD_NUM, 1, 1},
         gm_input_core_,
         gm_workspace_core_,
+        gm_output_core_,
+        scaleOffset,
         localBatchSize_,
         fftN_,
         localWorkspaceOffsets_[0]);
@@ -351,6 +389,7 @@ __aicore__ inline void FftC2CKernelMultiCore::Process()
         Simt::Dim3{VF_MAX_THREAD_NUM, 1, 1},
         gm_workspace_core_,
         gm_output_core_,
+        scaleOffset,
         localBatchSize_,
         fftN_,
         finalWsOffset);

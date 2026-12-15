@@ -217,7 +217,8 @@ static aclError RunFft1DC2CDevice(
     // twSize 达 2^30，uint32 虽未回绕但放宽上限即回绕为 0
     const size_t dftMatrixSize = allDftMatrices.size() * sizeof(float);
     const size_t twSize = allTwiddleFactors.size() * sizeof(float);
-    const size_t workspaceSize = 2 * static_cast<size_t>(batches) * n * sizeof(float) * 2;
+    // Two complex Stockham buffers and one restoration factor per batch.
+    const size_t workspaceSize = static_cast<size_t>(batches) * (4ULL * n + 1) * sizeof(float);
     const size_t tilingSize = sizeof(Fft1DC2CTilingData);
 
     void* dev_input = nullptr;

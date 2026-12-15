@@ -8,12 +8,46 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <cmath>
 #include "fft1_d_test.h"
 #include "fft1_d/fft1_d.h"
 #include "rfft1_d/rfft1_d.h"
 #include "irfft1_d/irfft1_d.h"
 
 namespace Fft1DApiIntegrationTest {
+    static bool CheckFiniteC2CBatches(uint32_t n, int direction)
+    {
+        constexpr uint32_t period = 16;
+        const uint32_t spacing = n / period;
+        constexpr uint32_t batches = 2;
+        constexpr float tiny = 0x1p-126f;
+        std::vector<aclfftComplex> input(n * batches, {0.0f, 0.0f});
+        std::vector<aclfftComplex> output(n * batches);
+        // The first pair overflows before cancellation with the second pair.
+        input[spacing].x = 0x1.2p127f;
+        input[9 * spacing] = input[spacing];
+        input[5 * spacing].x = -0x1.8p124f;
+        input[13 * spacing] = input[5 * spacing];
+        input[n].x = tiny;
+        const C2CTestCase tc{"c2c_finite_batches", n, batches, direction};
+        if (!exec_c2c_plan_exec(tc, input, output, output.size())) {
+            return false;
+        }
+        // After scaling by 2^-126, even bins have magnitude 3.75 or 5.25.
+        constexpr double pi = 3.141592653589793;
+        for (uint32_t k = 0; k < n; ++k) {
+            const double angle = direction * (2.0 * pi * (k % period) / period);
+            const double magnitude = k % 2 != 0 ? 0.0 : (k % 4 == 0 ? 3.75 : 5.25);
+            if (!(std::abs(output[k].x * tiny - magnitude * std::cos(angle)) < 1e-5 &&
+                  std::abs(output[k].y * tiny - magnitude * std::sin(angle)) < 1e-5) ||
+                output[n + k].x != tiny || output[n + k].y != 0.0f) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+
     // issue #226: arch35 五个 1D 直连入口此前缺 batches==0 拒绝校验（arch32 已按
     // #188 补齐），batches=0 时 0 字节拷贝与空内核启动返回"成功"但输出缓冲未写入。
     // 对照 fft1_d entry_reject_regression 口径补断言，防止校验被重构删除
@@ -172,6 +206,13 @@ namespace Fft1DApiIntegrationTest {
         };
         OpsFftTest::RunBatchTests(stream, stats, "fft1_d", cases, run_c2c_case);
         run_axis_root_test(stats);
+        TEST_CASE_BEGIN("c2c_finite_batches");
+        if (CheckFiniteC2CBatches(16, ACLFFT_FORWARD) && CheckFiniteC2CBatches(16, ACLFFT_BACKWARD) &&
+            CheckFiniteC2CBatches(256, ACLFFT_FORWARD) && CheckFiniteC2CBatches(256, ACLFFT_BACKWARD)) {
+            TEST_CASE_PASS_DETAIL(stats, "c2c_finite_batches", "large and tiny transforms preserved");
+        } else {
+            TEST_CASE_FAIL_DETAIL(stats, "c2c_finite_batches", "unexpected radix-2 output");
+        }
         run_batches_zero_reject_test(stats);
         run_batches_int32_max_reject_test(stats);
         run_direction_contract_reject_test(stats);
