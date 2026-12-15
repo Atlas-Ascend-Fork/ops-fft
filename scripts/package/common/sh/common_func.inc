@@ -146,8 +146,11 @@ comm_set_install_for_all_mod() {
 
     # ${parameter%word} Remove matching suffix pattern.
     local _new_mod="${_mod%?}"
-    # ${parameter#word} Remove matching prefix pattern.
-    local _new_mod="${_new_mod}${_new_mod#${_new_mod%?}}"
+    # issue #454：other 位沿用 group 位镜像的既有行为，仅在镜像后剥离写位
+    # （& 5 覆盖 0-7 八进制属主的写位，保留 r/x），仅支持普通用户场景。
+    local _other_mod="${_new_mod#${_new_mod%?}}"
+    _other_mod="$(($_other_mod & 5))"
+    _new_mod="${_new_mod}${_other_mod}"
 
     eval "${_outvar}=\$_new_mod"
 }
