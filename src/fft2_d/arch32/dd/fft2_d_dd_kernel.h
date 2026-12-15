@@ -40,7 +40,7 @@ const int32_t L2_CACHE_LOOP_NUM = 500;
 
 #ifdef __DAV_C220_VEC__
 
-const uint64_t BLOCK_SIZE = 32 / sizeof(float);
+const uint64_t BLOCK_ELEM_CNT = 32 / sizeof(float);
 const uint64_t BLOCK_PER_REPEAT = 8;
 const uint64_t COMPLEX_DOUBLE = 2;
 
@@ -55,7 +55,7 @@ const uint16_t PATTERN_MODE_REPEAT_TWO_GET_SECOND = 2;
 *********************************/
 __aicore__ __inline__ void LoadDataFromGmToUb(AscendC::LocalTensor<float> dst_ub_tensor, AscendC::GlobalTensor<float> src_gm_tensor, uint32_t copyCount) {
 
-    int32_t copy_block_count = CeilDiv<int64_t>(copyCount, BLOCK_SIZE);
+    int32_t copy_block_count = CeilDiv<int64_t>(copyCount, BLOCK_ELEM_CNT);
     AscendC::DataCopy(
         dst_ub_tensor,
         src_gm_tensor,
@@ -76,7 +76,7 @@ __aicore__ __inline__ void LoadDataFromGmToUb(AscendC::LocalTensor<float> dst_ub
 *********************************/
 __aicore__ __inline__ void SaveDataFromUbToGm(AscendC::GlobalTensor<float> dst_gm_tensor, AscendC::LocalTensor<float> src_ub_tensor, uint32_t copyCount) {
 
-    int32_t copy_block_count = CeilDiv<int64_t>(copyCount, BLOCK_SIZE);
+    int32_t copy_block_count = CeilDiv<int64_t>(copyCount, BLOCK_ELEM_CNT);
     AscendC::DataCopy(
         dst_gm_tensor,
         src_ub_tensor,
@@ -90,8 +90,8 @@ __aicore__ __inline__ void SaveDataFromUbToGm(AscendC::GlobalTensor<float> dst_g
 }
 
 __aicore__ __inline__ void SaveDataFromUbToGmWithJump(AscendC::GlobalTensor<float> dst_gm_tensor, AscendC::LocalTensor<float> src_ub_tensor, uint32_t repeat, uint32_t copyCount, uint32_t offset) {
-    int32_t copy_block_count = CeilDiv<int64_t>(copyCount, BLOCK_SIZE);
-    int32_t gm_dst_stride = offset / BLOCK_SIZE - copy_block_count;
+    int32_t copy_block_count = CeilDiv<int64_t>(copyCount, BLOCK_ELEM_CNT);
+    int32_t gm_dst_stride = offset / BLOCK_ELEM_CNT - copy_block_count;
 
     AscendC::DataCopy(
         dst_gm_tensor,
@@ -140,8 +140,8 @@ __aicore__ __inline__ void SeparateRIMultiBatch(
         AscendC::SetFlag<AscendC::HardEvent::MTE2_V>(event_id);
         AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(event_id);
         // separate
-        int32_t repeat_count = (row_count_current * y_len * COMPLEX_DOUBLE) / (BLOCK_PER_REPEAT * BLOCK_SIZE);
-        int32_t repeat_tail = (row_count_current * y_len * COMPLEX_DOUBLE) % (BLOCK_PER_REPEAT * BLOCK_SIZE);
+        int32_t repeat_count = (row_count_current * y_len * COMPLEX_DOUBLE) / (BLOCK_PER_REPEAT * BLOCK_ELEM_CNT);
+        int32_t repeat_tail = (row_count_current * y_len * COMPLEX_DOUBLE) % (BLOCK_PER_REPEAT * BLOCK_ELEM_CNT);
         int32_t all_repeat_times = repeat_count + (repeat_tail > 0 ? 1 : 0);
         vreducev2(reinterpret_cast<__ubuf__ uint32_t *>(real_buf_ub_tensor.GetPhyAddr(0)), reinterpret_cast<__ubuf__ uint32_t *>(complex_buf_ub_tensor.GetPhyAddr(0)), nullptr, all_repeat_times, 1, PATTERN_MODE_REPEAT_TWO_GET_FIRST, BLOCK_PER_REPEAT, BLOCK_PER_REPEAT);
         vreducev2(reinterpret_cast<__ubuf__ uint32_t *>(imag_buf_ub_tensor.GetPhyAddr(0)), reinterpret_cast<__ubuf__ uint32_t *>(complex_buf_ub_tensor.GetPhyAddr(0)), nullptr, all_repeat_times, 1, PATTERN_MODE_REPEAT_TWO_GET_SECOND, BLOCK_PER_REPEAT, BLOCK_PER_REPEAT);
@@ -197,8 +197,8 @@ __aicore__ __inline__ void SeparateRI(
         AscendC::SetFlag<AscendC::HardEvent::MTE2_V>(event_id);
         AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(event_id);
         // separate
-        int32_t repeat_count = (count_current * COMPLEX_DOUBLE) / (BLOCK_PER_REPEAT * BLOCK_SIZE);
-        int32_t repeat_tail = (count_current * COMPLEX_DOUBLE) % (BLOCK_PER_REPEAT * BLOCK_SIZE);
+        int32_t repeat_count = (count_current * COMPLEX_DOUBLE) / (BLOCK_PER_REPEAT * BLOCK_ELEM_CNT);
+        int32_t repeat_tail = (count_current * COMPLEX_DOUBLE) % (BLOCK_PER_REPEAT * BLOCK_ELEM_CNT);
         int32_t all_repeat_times = repeat_count + (repeat_tail > 0 ? 1 : 0);
         vreducev2(reinterpret_cast<__ubuf__ uint32_t *>(real_buf_ub_tensor.GetPhyAddr(0)), reinterpret_cast<__ubuf__ uint32_t *>(complex_buf_ub_tensor.GetPhyAddr(0)), nullptr, all_repeat_times, 1, PATTERN_MODE_REPEAT_TWO_GET_FIRST, BLOCK_PER_REPEAT, BLOCK_PER_REPEAT);
         vreducev2(reinterpret_cast<__ubuf__ uint32_t *>(imag_buf_ub_tensor.GetPhyAddr(0)), reinterpret_cast<__ubuf__ uint32_t *>(complex_buf_ub_tensor.GetPhyAddr(0)), nullptr, all_repeat_times, 1, PATTERN_MODE_REPEAT_TWO_GET_SECOND, BLOCK_PER_REPEAT, BLOCK_PER_REPEAT);
