@@ -32,9 +32,9 @@ __aicore__ __attribute__((always_inline)) inline void nd2nz_copy_tail(
     int32_t ndNum, int32_t remains, int32_t validCol,
     int64_t srcNStride, int64_t stride, int32_t C, int32_t R0)
 {
-    if (remains > 0) {
+    if (remains > 0 && ndNum >= 0 && R0 > 0 && validCol > 0) {
         AscendC::DataCopy(
-            dst[ndNum * R0 * C], src[ndNum * R0 * stride],
+            dst[static_cast<int64_t>(ndNum) * R0 * C], src[static_cast<int64_t>(ndNum) * R0 * stride],
             AscendC::Nd2NzParams(
                 1, remains, validCol, 0,                // ndNum/nValue/dValue/srcNdMatrixStride
                 srcNStride, R0, 1, 0)                   // srcDValue/dstNzC0Stride/dstNzNStride/dstNzMatrixStride
