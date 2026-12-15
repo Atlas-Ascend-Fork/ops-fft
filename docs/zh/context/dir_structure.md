@@ -10,6 +10,7 @@
 │   ├── init_env.cmake                                  # 环境初始化
 │   ├── makeself_built_in.cmake                         # makeself内置打包配置
 │   ├── package.cmake                                   # 打包配置
+│   ├── soc_map.cmake                                   # SoC到NPU架构映射（单一事实源）
 │   ├── variables.cmake                                 # CMake变量定义
 │   └── third_party                                     # 第三方依赖配置
 │       └── makeself-fetch.cmake                        # makeself依赖拉取配置
@@ -80,6 +81,9 @@
 │   │   ├── host                                        # Host 侧公共代码
 │   │   │   ├── fft_common_core.h                       # Host 侧公共头文件
 │   │   │   ├── fft_exec_helper.h                       # Host 侧执行辅助
+│   │   │   ├── fft_matmul_headers.h                    # FFT矩阵乘公共头
+│   │   │   ├── fft_mix_host_common.h                   # 混合基Host公共逻辑
+│   │   │   ├── fft_radix2_host_common.h                # 基2 FFT Host公共逻辑
 │   │   │   └── test_helper.py                          # 测试辅助脚本
 │   │   ├── kernel                                      # Kernel 侧公共实现
 │   │   │   ├── base                                    # 基础设施（common/common_func/hardware/mem/simd/utils）
