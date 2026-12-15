@@ -115,7 +115,9 @@ namespace Fft1DApiIntegrationTest {
         }
     }
 
-    // issue #76: fft1_d arch32 五个导出 host 入口空指针应返回 ACL_ERROR_INVALID_PARAM 而非崩溃
+    // issue #76: fft1_d arch32 五个导出 host 入口空指针应返回 ACL_ERROR_INVALID_PARAM 而非崩溃；
+    // 补充 rfft1_d/irfft1_d 的 dft / mix 入口（issue #240 同族口径）：空指针校验位于校验链
+    // 首行（rfft1_d_dft.cpp / irfft1_d_dft.cpp / irfft1_d_c2r_fft.cpp），应在设备分配前返回。
     static void run_host_entry_null_pointer_test(OpsFftTest::TestStats& stats) {
         TEST_CASE_BEGIN("host_entry_null_pointer");
         float dummy = 0.0f;
@@ -125,9 +127,16 @@ namespace Fft1DApiIntegrationTest {
         if (aclfftFft1DN(nullptr, &dummy, 32768, 1, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftFft1DMix(nullptr, &dummy, 210, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftFft1DStride(nullptr, &dummy, 256, 0, 128, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        // R2C 语义恒为正向（isForward=1）、C2R 恒为逆变换（isForward=0），此处取合法方向值，
+        // 使命中的是空指针分支而非方向契约分支
+        if (aclfftRfft1DDft(nullptr, &dummy, 256, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftRfft1DR2CFft(nullptr, &dummy, 210, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftIrfft1DDft(nullptr, &dummy, 256, 0, 1, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftIrfft1DC2RFft(nullptr, &dummy, 210, 0, 1, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (all_ok) {
             TEST_CASE_PASS_DETAIL(stats, "host_entry_null_pointer",
-                                   "all 5 exported entries reject null pointers with ACL_ERROR_INVALID_PARAM");
+                                   "fft1_d 5 entries + rfft1_d/irfft1_d dft & mix entries reject null pointers "
+                                   "with ACL_ERROR_INVALID_PARAM");
         } else {
             TEST_CASE_FAIL_DETAIL(stats, "host_entry_null_pointer",
                                    "some entry did not return ACL_ERROR_INVALID_PARAM");
@@ -297,6 +306,30 @@ namespace Fft1DApiIntegrationTest {
         }
     }
 
+    // arch32 R2C/C2R 方向契约补齐（对齐 arch35 run_direction_contract_reject_test 口径）：
+    // R2C 恒为正向仅接受 isForward=1，C2R 恒为逆变换仅接受 0（issue #240）；
+    // 各入口校验链均把方向校验放在设备分配之前，dummy 指针安全。
+    // 既有 entry_reject_regression 仅覆盖 R2C/C2R 的 n 域，方向域此前在 arch32 无直连用例。
+    static void run_direction_contract_reject_test(OpsFftTest::TestStats& stats) {
+        TEST_CASE_BEGIN("direction_contract_reject");
+        float dummy = 0.0f;
+        bool all_ok = true;
+        // R2C 传 0（"后向"）：dft 路径与 mix 路径
+        if (aclfftRfft1DDft(&dummy, &dummy, 256, 0, 1, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftRfft1DR2CFft(&dummy, &dummy, 210, 0, 1, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        // C2R 传 1（"前向"）：dft 路径与 mix 路径
+        if (aclfftIrfft1DDft(&dummy, &dummy, 256, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftIrfft1DC2RFft(&dummy, &dummy, 210, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (all_ok) {
+            TEST_CASE_PASS_DETAIL(stats, "direction_contract_reject",
+                                  "arch32 R2C rejects isForward=0 and C2R rejects isForward=1 "
+                                  "on dft & mix paths with ACL_ERROR_INVALID_PARAM");
+        } else {
+            TEST_CASE_FAIL_DETAIL(stats, "direction_contract_reject",
+                                  "some R2C/C2R path accepted an invalid isForward or returned wrong error code");
+        }
+    }
+
     void run_all_tests(aclrtStream stream, OpsFftTest::TestStats& stats) {
         OpsFftTest::RunBatchTests(stream, stats, "fft1_d", build_precision_cases(), run_c2c_case);
         run_vertical_unsupported_test(stats);
@@ -308,6 +341,7 @@ namespace Fft1DApiIntegrationTest {
         run_array_near_macro_test(stats);
         run_mix_twlen_zero_direct_exec_test(stream, stats);
         run_fft_n_min_size_reject_test(stats);
+        run_direction_contract_reject_test(stats);
     }
 
 }
