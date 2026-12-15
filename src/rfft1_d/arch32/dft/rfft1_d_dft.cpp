@@ -22,7 +22,6 @@
 #include "rfft1_d_dft_kernel.h"
 
 static constexpr int MUL_DIV_TWO = 2;
-static constexpr int64_t DFT_R2C_WORKSPACE_SIZE = 32;
 static constexpr int CUBE_DATA_COUNT_PER_LOOP_SMALL = 128;
 
 // 宿主 DFT 矩阵仅依赖 fftN（isForward 恒 1 由入口校验保证、batches 不参与矩阵
@@ -171,7 +170,9 @@ static aclError RunRfft1DDftDevice(float* x, float* y, void* stream, uint32_t co
     std::unique_ptr<void, AclrtFreeDeleter> d_dft_guard(dev_dft);
     CHECK_ACL(aclrtMalloc(&dev_output, outputSize, ACL_MEM_MALLOC_HUGE_FIRST));
     std::unique_ptr<void, AclrtFreeDeleter> d_output_guard(dev_output);
-    CHECK_ACL(aclrtMalloc(&dev_workspace, sysWorkspaceSize, ACL_MEM_MALLOC_HUGE_FIRST));
+    const size_t workspaceAllocSize =
+        sysWorkspaceSize > 0 ? static_cast<size_t>(sysWorkspaceSize) : DFT_MIN_WORKSPACE_BYTES;
+    CHECK_ACL(aclrtMalloc(&dev_workspace, workspaceAllocSize, ACL_MEM_MALLOC_HUGE_FIRST));
     std::unique_ptr<void, AclrtFreeDeleter> d_ws_guard(dev_workspace);
     CHECK_ACL(aclrtMalloc(&dev_tiling, tilingSize, ACL_MEM_MALLOC_HUGE_FIRST));
     std::unique_ptr<void, AclrtFreeDeleter> d_tiling_guard(dev_tiling);

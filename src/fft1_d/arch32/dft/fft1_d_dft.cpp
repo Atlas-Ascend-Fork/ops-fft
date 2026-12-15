@@ -224,7 +224,9 @@ static aclError RunFft1DDftDevice(float* x, float* y, void* stream, uint32_t cor
     std::unique_ptr<void, AclrtFreeDeleter> d_b_guard(dev_b);
     CHECK_ACL(aclrtMalloc(&dev_c, outputSize, ACL_MEM_MALLOC_HUGE_FIRST));
     std::unique_ptr<void, AclrtFreeDeleter> d_c_guard(dev_c);
-    CHECK_ACL(aclrtMalloc(&workspace_ptr, sysWorkspaceSize, ACL_MEM_MALLOC_HUGE_FIRST));
+    const size_t workspaceAllocSize =
+        sysWorkspaceSize > 0 ? static_cast<size_t>(sysWorkspaceSize) : DFT_MIN_WORKSPACE_BYTES;
+    CHECK_ACL(aclrtMalloc(&workspace_ptr, workspaceAllocSize, ACL_MEM_MALLOC_HUGE_FIRST));
     std::unique_ptr<void, AclrtFreeDeleter> d_workspace_guard(workspace_ptr);
 
     // Copy inputs to device

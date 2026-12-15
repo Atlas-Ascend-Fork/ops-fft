@@ -12,6 +12,7 @@
 #define FFT_COMMON_CORE_H
 
 #include <cmath>
+#include <cstddef>
 #include <vector>
 #include <iostream>
 #include <algorithm>
@@ -30,6 +31,9 @@
 #include "fft_tile_common.h"
 
 constexpr uint32_t DFT_SIZE_MULTIPLIER = 2;
+// With no system workspace the arch32 DFT kernels do not access this buffer.
+// Reserve one 32-byte data block so aclrtMalloc still receives a nonzero size.
+constexpr size_t DFT_MIN_WORKSPACE_BYTES = 32;
 static const double INIT_VALUE = 0.;
 constexpr double K_PI = 3.14159265358979323846;
 constexpr double K_2PI = 2 * K_PI;
