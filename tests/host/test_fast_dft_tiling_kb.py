@@ -31,11 +31,7 @@ inline int g_coreType = 1;
 inline uint32_t GetBlockNum() { return 1; }
 inline uint32_t GetBlockIdx() { return 0; }
 inline uint32_t GetSubBlockIdx() { return 0; }
-// BatchCoreIndex() 用 GetTaskRation() 把 AIV 物理索引折算成 AIC 逻辑索引
-// （commit ff8c9f2 引入），真实编译时由 AscendC 提供，stub 需自行声明。
-// arch35 上一个 AIC 配 2 个 AIV，故 ratio=2，与 src/fft1_d/arch32 中
-// aiv_num = GetBlockNum() * GetTaskRation() 的口径一致。
-inline uint32_t GetTaskRation() { return 2; }
+inline uint32_t GetTaskRation() { return 1; }
 inline void ASSERT(bool) {}
 template <int> inline void PipeBarrier() {}
 struct TPipe {};
