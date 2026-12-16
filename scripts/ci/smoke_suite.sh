@@ -16,7 +16,7 @@ cd "${ROOT_PATH}"
 # all_ops_test links every enabled operator library; operator suites also call
 # sibling public APIs (fft1_d tests exercise rfft1_d/irfft1_d and vice versa).
 # Expand the link closure here without widening the set of executed suites.
-BUILD_OPS=$(python3 - "$@" <<'PY'
+BUILD_OPS=$("${PYTHON_BIN}" - "$@" <<'PY'
 import sys
 from pathlib import Path
 
@@ -79,7 +79,7 @@ fi
 # Suite registration names are CamelCase of the operator segments, e.g.
 # fft1_d -> Fft1DApiIntegration, irfft1_d -> Irfft1DApiIntegration.
 suite_filter() {
-    python3 - "$1" <<'PY'
+    "${PYTHON_BIN}" - "$1" <<'PY'
 import sys
 
 op = sys.argv[1]
