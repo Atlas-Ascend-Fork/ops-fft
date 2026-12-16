@@ -161,10 +161,12 @@ aclfftResult aclfftExecC2C(aclfftHandle     plan,
 
 - 仅支持 FP32。复数以 `aclfftComplex{float x, y}` 实虚交错存储。
 - aclfftPlan2d
-  - nx、ny 仅支持 {32, 64, 128} 共 9 种组合（DD 核为固定矩阵乘实现，与质因数分解无关），
-    其余尺寸在 aclfftMakePlan2d/aclfftPlan2d 创建期即返回 ACLFFT_NOT_SUPPORTED
-    （issue #286 将校验自执行时点前移，原执行期报错口径见 issue #95；执行入口
-    保留同域防御性二次检查）。
+  - 非正尺寸：`nx` 或 `ny` 小于等于 0 时，`aclfftMakePlan2d` 与 `aclfftPlan2d` 在创建期即返回
+    ACLFFT_INVALID_SIZE。
+  - 正尺寸不在支持集合：`nx`、`ny` 均为正数时，每一维仅支持 {32, 64, 128} 共 9 种组合
+    （DD 核为固定矩阵乘实现，与质因数分解无关），其余正尺寸在创建期返回
+    ACLFFT_NOT_SUPPORTED（issue #286 将校验自执行时点前移，原执行期报错口径见 issue #95；
+    执行入口保留同域防御性二次检查）。
   - batch 取值 >0 且 ≤ $2^{31}-1$（INT32_MAX），并需在 batch×nx×ny 复数存储容量允许范围内：
     `aclfftPlan2d`/`aclfftMakePlan2d` 的 batch 形参为 int，batch ≤ 0 在创建期即返回
     ACLFFT_INVALID_SIZE；直连 `aclfftFft2DDd`（返回 aclError 域错误码）传 batch=0 或

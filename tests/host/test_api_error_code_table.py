@@ -21,6 +21,7 @@ RESERVED = "保留，当前未使用"
 INVALID_PLAN = 1
 INVALID_VALUE = 4
 INVALID_SIZE = 8
+NOT_SUPPORTED = 16
 
 PROBE = """
 #include "cann_ops_fft.h"
@@ -28,6 +29,21 @@ PROBE = """
 static void report(const char* name, aclfftResult result) {
     std::printf("%s=%d\\n", name, static_cast<int>(result));
 }
+static void report_2d_size(const char* plan_name, const char* make_name, int nx, int ny) {
+    aclfftHandle plan = nullptr;
+    report(plan_name, aclfftPlan2d(&plan, 1, nx, ny, ACLFFT_C2C));
+    if (plan != nullptr) {
+        aclfftDestroy(plan);
+    }
+    aclfftHandle empty_plan = nullptr;
+    if (aclfftCreate(&empty_plan) != ACLFFT_SUCCESS) {
+        std::printf("%s=FAILED_CREATE\\n", make_name);
+        return;
+    }
+    report(make_name, aclfftMakePlan2d(empty_plan, 1, nx, ny, ACLFFT_C2C, nullptr));
+    aclfftDestroy(empty_plan);
+}
+
 int main() {
     aclfftComplex input[2] = {{1.0f, 2.0f}, {3.0f, 4.0f}};
     aclfftComplex output[2] = {};
@@ -38,6 +54,10 @@ int main() {
     aclfftDestroy(plan);
     report("oversized_nx", aclfftPlan1d(&plan, 1 << 28, ACLFFT_C2C, 1, ACLFFT_HORIZONTAL));
     report("vertical_not_power_of_two", aclfftPlan1d(&plan, 300, ACLFFT_C2C, 1, ACLFFT_VERTICAL));
+    report_2d_size("plan2d_zero", "make2d_zero", 0, 32);
+    report_2d_size("plan2d_negative", "make2d_negative", 32, -1);
+    report_2d_size("plan2d_unsupported", "make2d_unsupported", 16, 32);
+    report_2d_size("plan2d_supported", "make2d_supported", 32, 64);
     return 0;
 }
 """
@@ -110,6 +130,14 @@ def test_null_and_uninitialized_handles_return_different_codes(library_codes):
 def test_out_of_range_fftsize_is_rejected_as_invalid_size(library_codes):
     assert library_codes["oversized_nx"] == INVALID_SIZE
     assert library_codes["vertical_not_power_of_two"] == INVALID_SIZE
+
+
+@pytest.mark.parametrize("entry", ["plan2d", "make2d"])
+def test_2d_plan_distinguishes_nonpositive_and_unsupported_sizes(library_codes, entry):
+    assert library_codes[f"{entry}_zero"] == INVALID_SIZE
+    assert library_codes[f"{entry}_negative"] == INVALID_SIZE
+    assert library_codes[f"{entry}_unsupported"] == NOT_SUPPORTED
+    assert library_codes[f"{entry}_supported"] == 0
 
 
 def test_invalid_plan_row_names_the_real_trigger():
