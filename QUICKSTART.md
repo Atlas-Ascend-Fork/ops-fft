@@ -49,9 +49,9 @@ docker run --name cann_container --device /dev/davinci0 --device /dev/davinci_ma
     正常判据：能列出NPU设备且各设备行`Health`字段为`OK`。若命令不存在或列不出设备，优先检查容器是否按上文命令挂载了`/dev/davinci*`、`/usr/local/dcmi`、`/usr/local/bin/npu-smi`、`/usr/local/Ascend/driver/lib64/`与`/usr/local/Ascend/driver/version.info`等路径。
 * **检查CANN安装**：
     ```bash
-    cat /usr/local/Ascend/ascend-toolkit/latest/opp/version.info
+    cat "/usr/local/Ascend/cann/$(uname -m)-linux/ascend_toolkit_install.info"
     ```
-    正常判据：输出非空且形如`Version=Bxxx`的版本串。若文件不存在，说明容器内CANN Toolkit安装路径异常，可执行`ls -l /usr/local/Ascend/ascend-toolkit/latest`确认软链是否有效，必要时重新进入镜像。
+    查看 `version` 字段，确认 Toolkit 版本与所用镜像匹配。示例使用容器内的默认安装路径，若文件不存在，请先核对 Toolkit 安装路径和 CPU 架构。
 
 #### 版本配套与目标SoC
 

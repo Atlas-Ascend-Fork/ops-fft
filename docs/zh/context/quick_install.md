@@ -135,8 +135,9 @@ docker run --name cann_container --device /dev/davinci0 --device /dev/davinci_ma
     ```
 * **检查CANN安装**：
     ```bash
-    # 查看CANN Toolkit版本信息
-    cat /usr/local/Ascend/ascend-toolkit/latest/opp/version.info
+    # 查看 Toolkit 安装信息中的 version 字段。默认以 root 安装为例。
+    # 自定义安装时沿用上文的 install_path，非 root 默认安装时设置 install_path="$HOME/Ascend"。
+    cat "${install_path:-/usr/local/Ascend}/cann/$(uname -m)-linux/ascend_toolkit_install.info"
     ```
 
 ## 环境变量配置
