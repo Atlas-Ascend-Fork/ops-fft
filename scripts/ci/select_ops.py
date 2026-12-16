@@ -117,6 +117,8 @@ def select_ops(paths: List[str], available: Set[str]) -> Tuple[List[str], str]:
                     f"CI self-test operator is unavailable: {CI_SELFTEST_OP}"
                 )
             selected.add(CI_SELFTEST_OP)
+        elif not _mapping_ops([path]) and not _is_harmless(path):
+            return sorted(available), "all"
     if selected:
         return sorted(selected & available), "selected"
     # Fail closed: only recognized host-only/documentation changes may skip the
