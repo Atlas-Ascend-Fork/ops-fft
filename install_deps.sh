@@ -135,7 +135,11 @@ install_python() {
     local curr_ver=""
 
     if command -v python3 &> /dev/null; then
-        curr_ver=$(python3 --version 2>&1 | awk '{print $2}')
+        # 取首个 x.y[.z] 数字段而非按字段位取值，并丢弃 stderr（与 parse_gcc_version 一致）：
+        # 字段位解析遇额外行会取错令 version_ge 的 10# 算术崩溃；而保留 2>&1 时，损坏
+        # python3 的报错文案（如 libpython3.11.so.1.0）会把 3.11 误提成版本号造成假通过。
+        # python3 >= 3.7 的 --version 恒走 stdout，无输出时 curr_ver 为空、照旧走安装分支
+        curr_ver=$(python3 --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1 || true)
         echo "Current Python version: $curr_ver"
         if version_ge "$curr_ver" "$req_ver" && version_lt "$curr_ver" "$max_ver"; then
             echo "Python version meets requirements"
@@ -182,7 +186,7 @@ install_python() {
     esac
 
     if command -v python3 &> /dev/null; then
-        curr_ver=$(python3 --version 2>&1 | awk '{print $2}')
+        curr_ver=$(python3 --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1 || true)
         if version_ge "$curr_ver" "$req_ver" && version_lt "$curr_ver" "$max_ver"; then
             echo "Python installed successfully ($curr_ver)"
         else
@@ -358,7 +362,8 @@ install_pigz() {
     local curr_ver=""
 
     if command -v pigz &> /dev/null; then
-        curr_ver=$(pigz --version 2>&1 | awk '{print $2}')
+        # 同 install_python：按模式取首个版本号且丢弃 stderr，避免报错文案中的数字被误当版本号
+        curr_ver=$(pigz --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1 || true)
         echo "Current pigz version: $curr_ver"
         if version_ge "$curr_ver" "$req_ver"; then
             echo "pigz meets requirements"
@@ -390,7 +395,7 @@ install_pigz() {
     esac
 
     if command -v pigz &> /dev/null; then
-        curr_ver=$(pigz --version 2>&1 | awk '{print $2}')
+        curr_ver=$(pigz --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1 || true)
         echo "pigz installed successfully ($curr_ver)"
     else
         echo "pigz installation failed, can be ignored"
