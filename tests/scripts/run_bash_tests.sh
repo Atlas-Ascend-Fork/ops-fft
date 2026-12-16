@@ -10,8 +10,7 @@
 # ----------------------------------------------------------------------------
 set -euo pipefail
 # 依次执行 tests/scripts 下的全部 bash 回归脚本（文件名匹配 test_*.sh），任一失败则以非零码退出。
-# 须在仓库根目录下执行：调用方（scripts/ci/run_host_ut.sh）按相对路径解析。
-set -u
+# 须在仓库根目录下执行：pre-commit hook 从仓库根目录调用，路径按相对路径解析。
 
 status=0
 for script in tests/scripts/test_*.sh; do
