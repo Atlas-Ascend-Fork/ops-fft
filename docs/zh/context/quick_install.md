@@ -40,7 +40,7 @@
    ```
 
    > **说明：**
-   > - 其中 torch 取 CPU 版（torch==2.8.0+cpu），通过 requirements.txt 内置的 PyTorch CPU 源（--extra-index-url）安装。
+   > - requirements.txt 安装 `torch==2.8.0+cpu`，经其内置的 PyTorch CPU 源（`--extra-index-url`）；`.pre-commit-config.yaml` 钩子环境的 `additional_dependencies` 则安装 PyPI 的 `torch==2.8.0`（无 `+cpu` 后缀、不走 CPU 源）。两处版本基线一致（2.8.0），但安装来源不同，均为 2.8.0 口径。
    > - 安装上述测试依赖需要 Python 3.9–3.13。若仅编译算子、不执行测试回归，可跳过本步骤。
 
 ## 环境准备（二选一）
