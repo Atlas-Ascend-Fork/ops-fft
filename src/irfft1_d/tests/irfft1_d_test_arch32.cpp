@@ -50,10 +50,14 @@ namespace Irfft1DApiIntegrationTest {
         if (aclfftIrfft1DC2RFft(&dummy, &dummy, 1, 0, 1, 0, nullptr) != ACL_ERROR_INVALID_PARAM) {
             all_ok = false;
         }
-        if (aclfftIrfft1DC2RFft(&dummy, &dummy, (1u << 27) + 1, 0, 1, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftIrfft1DC2RFft(&dummy, &dummy, (1u << 27) + 1, 0, 1, 0, nullptr) != ACL_ERROR_INVALID_PARAM) {
+            all_ok = false;
+        }
         // 5) batches==0 / >INT32_MAX 拒绝（issue #188/#163）
         if (aclfftIrfft1DDft(&dummy, &dummy, 256, 0, 0, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
-        if (aclfftIrfft1DDft(&dummy, &dummy, 256, 0, 0x80000000u, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftIrfft1DDft(&dummy, &dummy, 256, 0, 0x80000000u, 0, nullptr) != ACL_ERROR_INVALID_PARAM) {
+            all_ok = false;
+        }
         if (aclfftIrfft1DC2RFft(&dummy, &dummy, 2048, 0, 0, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         // 6) isForward 方向契约（issue #240）：C2R 恒为逆变换仅接受 0，mix 入口此前
         //    完全不校验，直连 isForward=1 会翻转 A/B 表符号产出错误结果

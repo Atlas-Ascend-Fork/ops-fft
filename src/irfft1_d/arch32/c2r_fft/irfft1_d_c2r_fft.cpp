@@ -153,7 +153,8 @@ static aclError ValidateIrfft1DC2RFftParams(const float* x, const float* y, uint
     // 当前版本仅支持 norm=0（BACKWARD，无缩放）；norm!=0 显式报错而非静默按
     // BACKWARD 计算（issue #224，对齐 C2R DFT 路径口径，消除 norm 行为随档位分裂）
     if (norm != 0) {
-        std::cerr << "[ops-fft] aclfftIrfft1DC2RFft: norm=" << norm << " is not supported (only 0=BACKWARD in this version)"
+        std::cerr << "[ops-fft] aclfftIrfft1DC2RFft: norm=" << norm
+                  << " is not supported (only 0=BACKWARD in this version)"
                   << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }

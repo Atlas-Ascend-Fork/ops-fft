@@ -202,8 +202,8 @@ static aclError CopyIrfft1DFftTablesToDevice(
     CHECK_ACL(
         aclrtMemcpy(dev_fft_matrix, fftMatrixSize, allfftMatrices.data(), fftMatrixSize, ACL_MEMCPY_HOST_TO_DEVICE));
     CHECK_ACL(aclrtMemcpy(dev_tw_matrix, twSize, allTwiddleFactors.data(), twSize, ACL_MEMCPY_HOST_TO_DEVICE));
-    CHECK_ACL(aclrtMemcpy(
-        dev_tiling, sizeof(Irfft1DfftTilingData), &tilingData, sizeof(Irfft1DfftTilingData), ACL_MEMCPY_HOST_TO_DEVICE));
+    CHECK_ACL(aclrtMemcpy(dev_tiling, sizeof(Irfft1DfftTilingData), &tilingData, sizeof(Irfft1DfftTilingData),
+                          ACL_MEMCPY_HOST_TO_DEVICE));
     return ACL_SUCCESS;
 }
 

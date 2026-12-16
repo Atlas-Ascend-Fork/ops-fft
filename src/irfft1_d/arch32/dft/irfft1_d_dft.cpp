@@ -210,7 +210,8 @@ static aclError RunIrfft1DDftDevice(float* x, float* y, void* stream, uint32_t c
     return FftSyncCopyOutput(stream, y, dev_output, outputSize);
 }
 
-extern "C" aclError aclfftIrfft1DDft(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)
+extern "C" aclError aclfftIrfft1DDft(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward,
+                                     void* stream)
 {
     try {
         return AclfftIrfft1DDftInner(x, y, n, norm, batches, isForward, stream);
