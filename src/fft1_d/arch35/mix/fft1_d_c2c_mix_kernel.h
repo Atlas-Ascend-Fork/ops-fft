@@ -1197,7 +1197,8 @@ extern "C" __global__ __vector__ void fft_c2c_arch35_mix_multi_core(
 #if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3510)
 
     AscendC::GlobalTensor<uint64_t> global;
-    AscendC::DataCacheCleanAndInvalid<uint64_t, AscendC::CacheLine::ENTIRE_DATA_CACHE, AscendC::DcciDst::CACHELINE_OUT>(global);
+    AscendC::DataCacheCleanAndInvalid<uint64_t, AscendC::CacheLine::ENTIRE_DATA_CACHE, AscendC::DcciDst::CACHELINE_OUT>(
+        global);
     auto tilingData = reinterpret_cast<__gm__ FftAllMixTilingData *>(tiling);
 
     int64_t batchSize64 = tilingData->batchSize;

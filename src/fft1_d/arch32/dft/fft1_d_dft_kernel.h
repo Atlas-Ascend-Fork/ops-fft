@@ -135,15 +135,19 @@ extern "C" __global__ __aicore__ void dft(__gm__ T_INPUT *__restrict__ gm_a, __g
 
         for (int32_t k_idx = 0; k_idx < k_loop; k_idx++) {
             if (trans_a) {
-                offset_a = static_cast<int64_t>(batch_idx) * M * K + static_cast<int64_t>(k_idx) * K0 * M + static_cast<int64_t>(m_idx) * M0;
+                offset_a = static_cast<int64_t>(batch_idx) * M * K +
+                           static_cast<int64_t>(k_idx) * K0 * M + static_cast<int64_t>(m_idx) * M0;
             } else {
-                offset_a = static_cast<int64_t>(batch_idx) * M * K + static_cast<int64_t>(m_idx) * M0 * K + static_cast<int64_t>(k_idx) * K0;
+                offset_a = static_cast<int64_t>(batch_idx) * M * K +
+                           static_cast<int64_t>(m_idx) * M0 * K + static_cast<int64_t>(k_idx) * K0;
             }
 
             if (trans_b) {
-                offset_b = static_cast<int64_t>(batch_idx) * K * N + static_cast<int64_t>(n_idx) * N0 * K + static_cast<int64_t>(k_idx) * K0;
+                offset_b = static_cast<int64_t>(batch_idx) * K * N +
+                           static_cast<int64_t>(n_idx) * N0 * K + static_cast<int64_t>(k_idx) * K0;
             } else {
-                offset_b = static_cast<int64_t>(batch_idx) * K * N + static_cast<int64_t>(k_idx) * K0 * N + static_cast<int64_t>(n_idx) * N0;
+                offset_b = static_cast<int64_t>(batch_idx) * K * N +
+                           static_cast<int64_t>(k_idx) * K0 * N + static_cast<int64_t>(n_idx) * N0;
             }
 
             int32_t k_actual = (k_idx == (k_loop - 1)) ? (K - k_idx * K0) : K0;

@@ -286,8 +286,10 @@ __aicore__ inline void FftC2CKernelMultiCore::Init(
     int64_t baseOffset = 24 + 5 * 8;
     gm_radix_arr_ = (__gm__ int32_t *)((__gm__ uint8_t *)tiling_buf + baseOffset);
     gm_M_arr_ = (__gm__ int64_t *)((__gm__ uint8_t *)tiling_buf + baseOffset + MAX_FFT_STAGES * 4);
-    gm_dft_offset_arr_ = (__gm__ int64_t *)((__gm__ uint8_t *)tiling_buf + baseOffset + MAX_FFT_STAGES * 4 + MAX_FFT_STAGES * 8);
-    gm_tw_offset_arr_ = (__gm__ int64_t *)((__gm__ uint8_t *)tiling_buf + baseOffset + MAX_FFT_STAGES * 4 + MAX_FFT_STAGES * 8 * 2);
+    gm_dft_offset_arr_ = (__gm__ int64_t *)((__gm__ uint8_t *)tiling_buf + baseOffset + MAX_FFT_STAGES * 4 +
+                                            MAX_FFT_STAGES * 8);
+    gm_tw_offset_arr_ = (__gm__ int64_t *)((__gm__ uint8_t *)tiling_buf + baseOffset + MAX_FFT_STAGES * 4 +
+                                           MAX_FFT_STAGES * 8 * 2);
 
     if (!ValidateC2CTilingParams(batchSize_, fftN_, radixListLen_, gm_radix_arr_, gm_M_arr_)) {
         batchStart_ = 0;
@@ -435,7 +437,8 @@ extern "C" __global__ __aicore__ void fft_c2c_arch35_multi_core(
 #if defined(__NPU_ARCH__) && (__NPU_ARCH__ == 3510)
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
     AscendC::GlobalTensor<uint64_t> global;
-    AscendC::DataCacheCleanAndInvalid<uint64_t, AscendC::CacheLine::ENTIRE_DATA_CACHE, AscendC::DcciDst::CACHELINE_OUT>(global);
+    AscendC::DataCacheCleanAndInvalid<uint64_t, AscendC::CacheLine::ENTIRE_DATA_CACHE, AscendC::DcciDst::CACHELINE_OUT>(
+        global);
     FftC2CKernelMultiCore kernel;
     kernel.Init(gm_input, gm_dft_matrix_array, gm_tw_matrix_array, radix_list,
                 gm_output, gm_workspace, gm_tiling_para);
