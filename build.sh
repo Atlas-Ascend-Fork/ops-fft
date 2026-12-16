@@ -725,21 +725,48 @@ check_dependencies() {
 
     local missing_deps=0
 
+    # 版本探测失败的依赖按缺失计（与 #195 的 nproc 兜底同口径）：命令存在但
+    # `--version` 失败/输出为空（动态库缺失、包装脚本损坏）时，原实现照打
+    # "[SUCCESS] ... (version: )" 放行，真实故障被推迟到构建阶段以无关错误
+    # 暴露（如损坏的 cmake 在 soc_map 查询处误报 "no NPU arch mapping"）。
+    # 探测按「命令退出码非 0 或版本串为空」双条件判定：管道 | head | awk 的
+    # 退出码恒为末段 awk 的 0，local 赋值又会再掩码一次，工具自身的失败必须
+    # 单独捕获，否则损坏工具向 stdout 打垃圾文本并以非 0 退出时仍假 SUCCESS。
+    # 例外：make 是可选依赖，探测失败只告警、不计缺失（与「make 未安装」
+    # 同口径；BSD make 不支持 --version，不能因此中止构建）。
+    version_probe_failed() {
+        # 用法: version_probe_failed <工具名>
+        log_error "$1 is installed but '$1 --version' failed or printed nothing (broken installation?)"
+        missing_deps=$((missing_deps + 1))
+    }
+
     # 检查cmake
     if ! command -v cmake &> /dev/null; then
         log_error "cmake is not installed"
         missing_deps=$((missing_deps + 1))
     else
-        local cmake_version=$(cmake --version | head -n1 | awk '{print $3}')
-        log_success "cmake is installed (version: $cmake_version)"
+        local cmake_out="" cmake_rc=0 cmake_version=""
+        cmake_out=$(cmake --version 2>/dev/null) || cmake_rc=$?
+        cmake_version=$(printf '%s\n' "$cmake_out" | head -n1 | awk '{print $3}')
+        if [ "$cmake_rc" -ne 0 ] || [ -z "$cmake_version" ]; then
+            version_probe_failed cmake
+        else
+            log_success "cmake is installed (version: $cmake_version)"
+        fi
     fi
 
     # 检查make
     if ! command -v make &> /dev/null; then
         log_warning "make is not installed, will use ninja or other generator"
     else
-        local make_version=$(make --version | head -n1)
-        log_success "make is installed ($make_version)"
+        local make_out="" make_rc=0 make_version=""
+        make_out=$(make --version 2>/dev/null) || make_rc=$?
+        make_version=$(printf '%s\n' "$make_out" | head -n1)
+        if [ "$make_rc" -ne 0 ] || [ -z "$make_version" ]; then
+            log_warning "make --version probe failed or printed nothing, will use ninja or other generator"
+        else
+            log_success "make is installed ($make_version)"
+        fi
     fi
 
     # 检查编译器 (gcc/g++)
@@ -747,8 +774,14 @@ check_dependencies() {
         log_error "g++ is not installed"
         missing_deps=$((missing_deps + 1))
     else
-        local gcc_version=$(g++ --version | head -n1)
-        log_success "g++ is installed ($gcc_version)"
+        local gcc_out="" gcc_rc=0 gcc_version=""
+        gcc_out=$(g++ --version 2>/dev/null) || gcc_rc=$?
+        gcc_version=$(printf '%s\n' "$gcc_out" | head -n1)
+        if [ "$gcc_rc" -ne 0 ] || [ -z "$gcc_version" ]; then
+            version_probe_failed "g++"
+        else
+            log_success "g++ is installed ($gcc_version)"
+        fi
     fi
 
     # 检查ASC编译器
@@ -756,8 +789,14 @@ check_dependencies() {
         log_error "ASC compiler (bisheng) is not installed"
         missing_deps=$((missing_deps + 1))
     else
-        local asc_version=$(bisheng --version | head -n1)
-        log_success "bisheng compiler is installed ($asc_version)"
+        local asc_out="" asc_rc=0 asc_version=""
+        asc_out=$(bisheng --version 2>/dev/null) || asc_rc=$?
+        asc_version=$(printf '%s\n' "$asc_out" | head -n1)
+        if [ "$asc_rc" -ne 0 ] || [ -z "$asc_version" ]; then
+            version_probe_failed bisheng
+        else
+            log_success "bisheng compiler is installed ($asc_version)"
+        fi
     fi
 
     # 检查Python (用于测试脚本)
@@ -768,8 +807,13 @@ check_dependencies() {
         if ! command -v python3 &> /dev/null; then
             python_cmd="python"
         fi
-        local python_version=$($python_cmd --version 2>&1)
-        log_success "Python is installed ($python_version)"
+        local python_version=""
+        if python_version=$($python_cmd --version 2>&1) && [ -n "$python_version" ]; then
+            log_success "Python is installed ($python_version)"
+        else
+            log_error "Python is installed but '$python_cmd --version' failed or printed nothing: $python_version"
+            missing_deps=$((missing_deps + 1))
+        fi
     fi
 
     if [ $missing_deps -gt 0 ]; then
