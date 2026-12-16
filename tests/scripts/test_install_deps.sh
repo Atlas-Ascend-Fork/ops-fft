@@ -121,3 +121,68 @@ grep -q 'Installing pigz' "${tmp_dir}/pigz_enter.txt"
 grep -q 'sudo yum install -y pigz' "${tmp_dir}/pigz_cmd.log"
 
 echo "test_install_deps (pigz prompt): PASS"
+
+# A cmake binary whose --version fails (wrapper script / unconfigured toolchain)
+# must not abort the whole dependency install: the probe pipeline runs under
+# `set -euo pipefail`, and an unguarded failing substitution kills install_cmake
+# (and with it every later dependency) with no diagnostic — worse than cmake
+# being absent, which normally reaches the install branch. The probe must drop
+# the failure and follow the designed path: attempt the install, then report
+# the still-failing check and exit 1.
+broken_cmake_bin="${tmp_dir}/cmakebin"
+mkdir -p "${broken_cmake_bin}"
+cat > "${broken_cmake_bin}/cmake" <<'BROKEN_CMAKE'
+#!/usr/bin/env bash
+exit 1
+BROKEN_CMAKE
+chmod +x "${broken_cmake_bin}/cmake"
+set +e
+(
+    # production shape: install_deps.sh runs install_cmake under set -euo pipefail
+    set -e
+    export PATH="${broken_cmake_bin}:${PATH}"
+    run_command() { printf 'run_command: %s\n' "$*"; }
+    OS="debian"
+    PKG_MANAGER="apt"
+    install_cmake
+    echo "CMAKE_STEP_DONE"
+) > "${tmp_dir}/cmake_broken.log" 2>&1
+cmake_broken_status=$?
+set -e
+[[ "${cmake_broken_status}" == "1" ]]
+grep -q 'Installing CMake...' "${tmp_dir}/cmake_broken.log"
+grep -q 'run_command: sudo apt install -y cmake make' "${tmp_dir}/cmake_broken.log"
+grep -q "CMake version still doesn't meet requirements" "${tmp_dir}/cmake_broken.log"
+if grep -q 'CMAKE_STEP_DONE' "${tmp_dir}/cmake_broken.log"; then
+    echo "install_cmake did not take the designed post-install rejection path"
+    cat "${tmp_dir}/cmake_broken.log"
+    exit 1
+fi
+
+echo "test_install_deps (broken cmake probe): PASS"
+
+# The same hidden failure shape for the GCC probe: a compiler that exists but
+# whose --version/-dumpfullversion fails (wrapper / unconfigured toolchain) must
+# not kill its caller. Unguarded, the ver=$(...) pipe fails under
+# `set -euo pipefail`, and any shell with errexit active (e.g. a direct call
+# instead of a command substitution) aborts silently with no diagnostic. The
+# || true guard makes the probe total: it always returns a version string
+# (0.0.0 on total probe failure), so the designed fallback always runs.
+broken_gcc_bin="${tmp_dir}/gccbin"
+mkdir -p "${broken_gcc_bin}"
+cat > "${broken_gcc_bin}/gcc" <<'BROKEN_GCC'
+#!/usr/bin/env bash
+exit 1
+BROKEN_GCC
+chmod +x "${broken_gcc_bin}/gcc"
+set +e
+(
+    set -e
+    parse_gcc_version "${broken_gcc_bin}/gcc"
+) > "${tmp_dir}/gcc_broken.log" 2>&1
+gcc_broken_status=$?
+set -e
+[[ "${gcc_broken_status}" == "0" ]]
+[[ "$(cat "${tmp_dir}/gcc_broken.log")" == "0.0.0" ]]
+
+echo "test_install_deps (broken gcc probe): PASS"

@@ -51,13 +51,16 @@ version_lt() {
 # 品牌串字段位——Ubuntu 格式“gcc (品牌) 11.4.0 ...”第 4 段为版本，RHEL 格式
 # “gcc (GCC) 8.3.1 20190507 ...”第 4 段为日期、无日期后缀时为空串，取错值后
 # version_ge 误判触发安装分支。改为对首行提取首个 x.y.z 版本串，无 x.y.z 时
-# 回退 -dumpfullversion（GCC 7+ 恒输出完整版本），仍无则回 0.0.0 走安装分支
+# 回退 -dumpfullversion（GCC 7+ 恒输出完整版本），仍无则回 0.0.0 走安装分支。
+# 两处探测管道统一 `|| true` 兜底（对齐 python/pigz/cmake 探测口径）：编译器
+# 存在但 --version 失败时，裸管道在 set -euo pipefail 下会静默终止调用方，
+# 丢弃失败后空版本落入下方 -dumpfullversion / 0.0.0 回退走设计路径
 parse_gcc_version() {
     local compiler="$1"
     local ver
-    ver=$("$compiler" --version 2>/dev/null | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)
+    ver=$("$compiler" --version 2>/dev/null | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || true)
     if [ -z "$ver" ]; then
-        ver=$("$compiler" -dumpfullversion 2>/dev/null | head -n 1)
+        ver=$("$compiler" -dumpfullversion 2>/dev/null | head -n 1 || true)
     fi
     if [ -z "$ver" ]; then
         ver="0.0.0"
@@ -297,7 +300,11 @@ install_cmake() {
     local curr_ver=""
 
     if command -v cmake &> /dev/null; then
-        curr_ver=$(cmake --version | awk '/^cmake/ {print $3}')
+        # 探测失败不得终止整个依赖安装（对齐 python/pigz 探测的 || true 口径）：
+        # cmake 存在但 --version 失败（包装器/工具链未配置）时，裸管道在
+        # set -euo pipefail 下令子壳直接退出——无安装尝试、无终态诊断，且跳过
+        # 后续全部依赖；丢弃失败后空版本自然落入下方安装分支走设计路径
+        curr_ver=$(cmake --version 2>/dev/null | awk '/^cmake/ {print $3}' || true)
         echo "Current CMake version: $curr_ver"
         if cmake_meets_minimum "$curr_ver" "$req_ver"; then
             echo "CMake meets requirements"
@@ -342,7 +349,8 @@ install_cmake() {
     esac
 
     if command -v cmake &> /dev/null; then
-        curr_ver=$(cmake --version | awk '/^cmake/ {print $3}')
+        # 同前置探测：安装后复探失败同样不得裸退（空版本走下方拒绝分支）
+        curr_ver=$(cmake --version 2>/dev/null | awk '/^cmake/ {print $3}' || true)
         if cmake_meets_minimum "$curr_ver" "$req_ver"; then
             echo "CMake installed successfully ($curr_ver)"
         else
