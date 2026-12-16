@@ -101,7 +101,10 @@ static bool GetFft2Factors(uint32_t n, int &n1, int &n2)
 static aclError AclfftRfft1DR2CFft2Inner(float *x, float *y, uint32_t n,
                                      uint32_t batches, int isForward, void *stream)
 {
+    // 输入输出指针校验（对齐 r2c_fft3_1 入口口径）：六个幂次直连入口中
+    // fft/fft5/fft3_1/fft3_2 均已自带该防护，fft2/fft4 为遗漏面
     if (x == nullptr || y == nullptr) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft2: input/output pointer is null" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     // n==0/batches==0 与 batch*(n+2) 上界门禁（issue #239，防直连绕过 exec 层）

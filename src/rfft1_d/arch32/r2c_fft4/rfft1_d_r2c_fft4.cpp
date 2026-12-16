@@ -107,7 +107,8 @@ static void GenerateTiling(
         RfftHost::GenerateBlockedTwiddle(n, row, col, blockNum, stepN, l2Step, twiddleBuf);
         {
 
-            auto buf = reinterpret_cast<float *>(twiddleBuf + static_cast<uint64_t>(blockNum * l2Blocks + 1) * col * sizeof(float) * 2);
+            auto buf = reinterpret_cast<float *>(twiddleBuf +
+                static_cast<uint64_t>(blockNum * l2Blocks + 1) * col * sizeof(float) * 2);
             RfftHost::GenerateDft<>(buf, n1);
 
             buf += n1 * n1 * 3;
@@ -147,6 +148,7 @@ static aclError ExecuteFft4(RfftHost::DeviceBuffers &dev, uint32_t coreNum, void
 
 static aclError ValidateFft4Entry(uint32_t n, uint32_t batches, int isForward)
 {
+    // n==0/batches==0 与 batch*(n+2) 上界门禁（issue #239，防直连绕过 exec 层）
     CHECK_ACL(RfftHost::ValidateR2CPowerOfTwoEntry("aclfftRfft1DR2CFft4", n, batches, isForward));
     constexpr uint32_t kMinFft4N = 2097152u;
     constexpr uint32_t kMaxFft4N = 33554432u;
@@ -167,7 +169,8 @@ static aclError RunFft4Device(float *x, float *y, uint32_t n, uint32_t batches,
     size_t inputSize = static_cast<size_t>(batches) * static_cast<size_t>(fftN) * sizeof(float);
     size_t outputSize = static_cast<size_t>(batches) * static_cast<size_t>(halfN + 1) * sizeof(float) * 2;
     size_t twiddleSize =
-        static_cast<size_t>(col) * (1 + static_cast<size_t>(coreNum) * static_cast<size_t>(l2Blocks)) * sizeof(float) * 2 +
+        static_cast<size_t>(col) * (1 + static_cast<size_t>(coreNum) * static_cast<size_t>(l2Blocks)) *
+            sizeof(float) * 2 +
         (static_cast<size_t>(n1) * n1 + static_cast<size_t>(n3) * n3) * sizeof(float) * 3 +
         (static_cast<size_t>(n2) * n2 * n1 + static_cast<size_t>(n4) * n4 * n3) * sizeof(float) * 3;
     size_t workSize = static_cast<size_t>(fftN) * (static_cast<size_t>(batches) + 2) * sizeof(float);
@@ -193,6 +196,12 @@ static aclError RunFft4Device(float *x, float *y, uint32_t n, uint32_t batches,
 static aclError AclfftRfft1DR2CFft4Inner(float *x, float *y, uint32_t n,
                                          uint32_t batches, int isForward, void *stream)
 {
+    // 输入输出指针校验（对齐 r2c_fft3_1 入口口径）：六个幂次直连入口中
+    // fft/fft5/fft3_1/fft3_2 均已自带该防护，fft2/fft4 为遗漏面
+    if (x == nullptr || y == nullptr) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft4: input/output pointer is null" << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
     CHECK_ACL(ValidateFft4Entry(n, batches, isForward));
     int n1 = 0, n2 = 0, n3 = 0, n4 = 0;
     if (!GetFft4Factors(n, n1, n2, n3, n4)) return ACL_ERROR_INVALID_PARAM;
