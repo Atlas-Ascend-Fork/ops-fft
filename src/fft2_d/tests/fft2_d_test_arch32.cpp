@@ -165,7 +165,8 @@ namespace Fft2DApiIntegrationTest {
         if (aclfftFft2DDd(&dummy, &dummy, 64, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (all_ok) {
             TEST_CASE_PASS_DETAIL(stats, "fft2dd_entry_reject",
-                                   "aclfftFft2DDd rejects null/isForward=2/batches=0/batches>INT32_MAX/fftX=0/fftY=0 with ACL_ERROR_INVALID_PARAM");
+                                  "aclfftFft2DDd rejects null/isForward=2/batches=0/batches>INT32_MAX/fftX=0/fftY=0 "
+                                  "with ACL_ERROR_INVALID_PARAM");
         } else {
             TEST_CASE_FAIL_DETAIL(stats, "fft2dd_entry_reject",
                                    "some aclfftFft2DDd reject path missing or wrong error code (see build log)");

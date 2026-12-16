@@ -192,7 +192,8 @@ static aclError RunFft2DDdDevice(float *x, float *y, void *stream, uint32_t core
     tilingData.fftY = fftY;
     tilingData.batchNumsPerLoop = batchNumsPerLoop;
 
-    CHECK_ACL(aclrtMemcpy(dev_tiling, sizeof(Fft2DTilingData), &tilingData, sizeof(Fft2DTilingData), ACL_MEMCPY_HOST_TO_DEVICE));
+    CHECK_ACL(aclrtMemcpy(dev_tiling, sizeof(Fft2DTilingData), &tilingData, sizeof(Fft2DTilingData),
+                          ACL_MEMCPY_HOST_TO_DEVICE));
 
     uint8_t *sync = nullptr;
     CHECK_ACL(aclrtGetHardwareSyncAddr((void **)&sync));
