@@ -27,7 +27,7 @@ set -euo pipefail
 log_info() { echo "[INFO] $*"; }
 log_success() { echo "[SUCCESS] $*"; }
 log_error() { echo "[ERROR] $*"; }
-cpack() { return 0; }
+cpack() { return "${CPACK_RESULT:-0}"; }
 BUILD_DIR="${TMP_DIR}/build"
 SCRIPT_DIR="${TMP_DIR}"
 mkdir -p "${BUILD_DIR}"
@@ -44,6 +44,22 @@ touch -d '2021-01-01 00:00:00' "${tmp_dir}/build/cann-950-ops-fft_9.0.0_linux-aa
 env TMP_DIR="${tmp_dir}" bash "${tmp_dir}/harness.sh" > "${tmp_dir}/out.txt" 2>&1
 grep 'Package file:' "${tmp_dir}/out.txt" | grep -q 'cann-950-ops-fft' \
     || { echo "reported a stale archive:"; grep 'Package file:' "${tmp_dir}/out.txt"; exit 1; }
+
+# a cpack failure must abort loudly (issue #109's failure prompt); a stale archive
+# sitting in the build dir must not be reported as a successful package instead
+set +e
+env TMP_DIR="${tmp_dir}" CPACK_RESULT=1 bash "${tmp_dir}/harness.sh" > "${tmp_dir}/out_fail.txt" 2>&1
+status=$?
+set -e
+[[ "${status}" == "1" ]]
+grep -q 'Package creation failed' "${tmp_dir}/out_fail.txt"
+# an explicit if, not `! grep -q`: set -e exempts commands inverted with ! from
+# exiting, so a stale "Package file:" report would sail through to PASS
+if grep -q 'Package file:' "${tmp_dir}/out_fail.txt"; then
+    echo "reported a package on cpack failure:"
+    grep 'Package file:' "${tmp_dir}/out_fail.txt"
+    exit 1
+fi
 
 # no archive at all is still an error
 rm -f "${tmp_dir}"/build/*.run
