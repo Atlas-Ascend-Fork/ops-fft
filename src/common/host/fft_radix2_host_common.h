@@ -12,6 +12,7 @@
 #define FFT_RADIX2_HOST_COMMON_H
 
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 #include "fft_common_core.h"
@@ -19,39 +20,53 @@
 // radix-2 族（fft_b/fft_n）host 侧 W/T 矩阵生成公共实现（!131 codecheck 重复代码收敛：
 // 两入口原各持一份逐字重复实现，仅注释与换行差异；!102 codecheck 跨文件同构块收敛先例）
 
+inline bool ComputeWMatrixTotalPairs(uint32_t radix, size_t& totalPairs)
+{
+    if (radix == 0) {
+        return false;
+    }
+    const size_t r = static_cast<size_t>(radix);
+    if (r > std::numeric_limits<size_t>::max() / r) {
+        return false;
+    }
+    totalPairs = r * r;
+    if (totalPairs > std::numeric_limits<size_t>::max() / 4ULL ||
+        totalPairs > static_cast<size_t>(std::numeric_limits<int64_t>::max())) {
+        return false;
+    }
+    return true;
+}
+
+inline void FillWMatrixRadix2(
+    std::vector<float>& matrix, uint32_t radix, bool forward, bool isLastIter, size_t totalPairs)
+{
+    const double sign = forward ? -1.0 : 1.0;
+    const size_t r = static_cast<size_t>(radix);
+    for (size_t k = 0; k < totalPairs; ++k) {
+        const size_t i = k / r;
+        const size_t j = k % r;
+        const size_t row0 = isLastIter ? i : (2 * i);
+        const size_t row1 = isLastIter ? (i + r) : (2 * i + 1);
+        const double negAngle = -1.0 * K_2PI / static_cast<double>(r) * static_cast<double>(i) * static_cast<double>(j);
+        const float cosVal = static_cast<float>(cos(negAngle));
+        matrix[row0 * 2 * r + j] = cosVal;
+        matrix[row0 * 2 * r + r + j] = static_cast<float>(sin(negAngle) * sign);
+        matrix[row1 * 2 * r + j] = static_cast<float>(sin(-negAngle) * sign);
+        matrix[row1 * 2 * r + r + j] = cosVal;
+    }
+}
+
 // W 矩阵（radix-2 点级旋转矩阵）：isLastIter 区分末级（row i / i+radix 布局）与非末级
 // （row 2*i / 2*i+1 布局）；forward 翻转 sin 项符号，方向语义由 kernel 按 fftDirection 消费
 inline std::vector<float> InitWMatrixRadix2(uint32_t radix, bool forward, bool isLastIter)
 {
-    size_t size = 4ULL * static_cast<size_t>(radix) * static_cast<size_t>(radix);
-    std::vector<float> matrix(size, 0.f);
-    const int64_t totalPairs = static_cast<int64_t>(radix) * static_cast<int64_t>(radix);
-
-    if (isLastIter) {
-        // Last iteration: layout with row i and row i+radix
-        for (int64_t k = 0; k < totalPairs; ++k) {
-            int64_t i = k / (radix ? radix : 1);
-            int64_t j = k % (radix ? radix : 1);
-            matrix[i * 2 * radix + j] = cos(-1.0 * K_2PI / (radix ? radix : 1) * i * j);
-            matrix[i * 2 * radix + radix + j] =
-                sin(-1.0 * K_2PI / (radix ? radix : 1) * i * j) * (forward ? (-1.0) : (1.0));
-            matrix[(i + radix) * 2 * radix + j] =
-                sin(1.0 * K_2PI / (radix ? radix : 1) * i * j) * (forward ? (-1.0) : (1.0));
-            matrix[(i + radix) * 2 * radix + radix + j] = cos(-1.0 * K_2PI / (radix ? radix : 1) * i * j);
-        }
-    } else {
-        // Non-last iteration: layout with row 2*i and row 2*i+1
-        for (int64_t k = 0; k < totalPairs; ++k) {
-            int64_t i = k / (radix ? radix : 1);
-            int64_t j = k % (radix ? radix : 1);
-            matrix[2 * i * 2 * radix + j] = cos(-1.0 * K_2PI / (radix ? radix : 1) * i * j);
-            matrix[2 * i * 2 * radix + radix + j] =
-                sin(-1.0 * K_2PI / (radix ? radix : 1) * i * j) * (forward ? (-1.0) : (1.0));
-            matrix[(2 * i + 1) * 2 * radix + j] =
-                sin(1.0 * K_2PI / (radix ? radix : 1) * i * j) * (forward ? (-1.0) : (1.0));
-            matrix[(2 * i + 1) * 2 * radix + radix + j] = cos(-1.0 * K_2PI / (radix ? radix : 1) * i * j);
-        }
+    size_t totalPairs = 0;
+    if (!ComputeWMatrixTotalPairs(radix, totalPairs)) {
+        return {};
     }
+    const size_t size = 4ULL * totalPairs;
+    std::vector<float> matrix(size, 0.f);
+    FillWMatrixRadix2(matrix, radix, forward, isLastIter, totalPairs);
     return matrix;
 }
 
@@ -69,9 +84,16 @@ inline std::vector<float> InitTMatrix(const std::vector<uint32_t>& radixVec, uin
         if (radixVec[j] == 0) {
             return {};
         }
-        tempCol *= static_cast<size_t>(radixVec[j]);
+        const size_t nextRadix = static_cast<size_t>(radixVec[j]);
+        if (tempCol > std::numeric_limits<size_t>::max() / nextRadix) {
+            return {};
+        }
+        tempCol *= nextRadix;
     }
 
+    if (radix > std::numeric_limits<size_t>::max() / 2 || (radix * 2) > std::numeric_limits<size_t>::max() / tempCol) {
+        return {};
+    }
     const size_t size = radix * 2 * tempCol;
     std::vector<float> matrix(size, 0.f);
 
