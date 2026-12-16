@@ -30,9 +30,9 @@ endmacro()
 
 # 1. 检查 ASCEND 路径
 macro(_check_ascend)
-    if(NOT EXISTS "${ASCEND_HOME_PATH}")
+    if(NOT IS_DIRECTORY "${ASCEND_HOME_PATH}")
         message(FATAL_ERROR
-            "✗ ASCEND_HOME_PATH not found: ${ASCEND_HOME_PATH}\n"
+            "✗ ASCEND_HOME_PATH is not a directory: ${ASCEND_HOME_PATH}\n"
             "  Fix: source /usr/local/Ascend/cann/set_env.sh"
         )
     endif()
