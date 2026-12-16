@@ -250,7 +250,7 @@ aclfftResult aclfftExecC2R(aclfftHandle     plan,
 - aclfftPlan1d
   - 对横向FFT：
       - fftSize需保证不超过$2^{27}$且分解质因数后不包含超过47的质因子（与分芯片表格及 RADIX_MIX 实现一致）。
-      - batchSize 取值需 >0 且 ≤ $2^{31}-1$（INT32_MAX），并受存储空间及下方各芯片表格中的内核复合上限约束（如 910B C2C FFTN 要求 `batch*2*nx ≤ 2^31`，910B R2C 幂次要求 `batch*(nx+2) ≤ 2^31`）。
+      - batchSize 取值需 >0 且 ≤ $2^{31}-1$（INT32_MAX），并受存储空间及下方各芯片表格中的内核复合上限约束（如 910B C2C FFTN 要求实际分块跨度 `repeatBatchSize*2*nx ≤ 2^31`：n ≤ 5242880 时按 L2 预算自动分块、单块跨度约 ≤ 10M float，大 batch 不受 `batch*2*nx` 限制；n > 5242880 时回退整批下发，跨度即 `batch*2*nx`。910B R2C 幂次要求 `batch*(nx+2) ≤ 2^31`）。
       - 输入的元素个数理论支持[1，$2^{30}$]。
       - 当前功能实现所限，横向FFT输入长度（fftSize）大于等于32768且为2的幂的时候，会修改输入数据，需提前做好备份。
   - 对纵向FFT：
@@ -266,11 +266,11 @@ aclfftResult aclfftExecC2R(aclfftHandle     plan,
 | 算子 | Kernel（接口） | 触发条件 | fftSize(nx) | batch | 横向/纵向 | 前向/后向 | 输入类型 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | C2C | FFTB（`aclfftFft1DB`） | radix==2 | 2 的幂，256 < nx < 32768 | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | 前向+后向 | 复数（aclfftComplex） |
-| C2C | FFTN（`aclfftFft1DN`） | radix==2 | 2 的幂，32768 ≤ nx ≤ $2^{27}$ | >0 且 ≤ $2^{31}-1$（INT32_MAX），且 batch*2*nx ≤ $2^{31}$ | 横向 | 前向+后向 | 复数（aclfftComplex） |
+| C2C | FFTN（`aclfftFft1DN`） | radix==2 | 2 的幂，32768 ≤ nx ≤ $2^{27}$ | >0 且 ≤ $2^{31}-1$（INT32_MAX），且实际分块跨度 repeatBatchSize*2*nx ≤ $2^{31}$（n ≤ 5242880 时按 L2 预算自动分块，跨度约 ≤ 10M float，大 batch 不受 batch*2*nx 限制；n > 5242880 时整批下发，跨度为 batch*2*nx） | 横向 | 前向+后向 | 复数（aclfftComplex） |
 | C2C | Stride（`aclfftFft1DStride`） | stride>1 | 2 的幂，256 ≤ nx ≤ 262144 | 8 的整数倍，且 nx*batch ≤ $2^{30}$ | **纵向** | 前向+后向 | 复数（aclfftComplex） |
 | C2C | DFT（`aclfftFft1DDft`） | 表内/默认/兜底 | 任意正整数，n≤256（受 batch 影响，见选核说明） | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | 前向+后向 | 复数（aclfftComplex） |
 | C2C | Mix（`aclfftFft1DMix`） | radix==mix | 256 < nx ≤ $2^{27}$，质因子 ⊆ {2,3,5,7,11,13,17,19,23,29,31,37,41,43,47} | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | 前向+后向 | 复数（aclfftComplex） |
-| R2C | DFT（`aclfftRfft1DDft`） | n ≤ 1024 | 任意正整数，1 ≤ nx ≤ 1024 | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | **仅前向** | 实数（aclfftReal） |
+| R2C | DFT（`aclfftRfft1DDft`） | n 非 2 的幂（或 n==1），且 n ≤ 1024 | 任意正整数，1 ≤ nx ≤ 1024 | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | **仅前向** | 实数（aclfftReal） |
 | R2C | 幂次（`aclfftRfft1DR2CFft1/2/31/32/4/5`） | n 为 2 的幂（n>1） | 2 ≤ nx ≤ $2^{29}$，按区间路由：≤128→Fft1、≤16384→Fft2、≤65536→Fft31、≤$2^{21}$→Fft32、≤$2^{25}$→Fft4、其余→Fft5 | >0 且 batch*(nx+2) ≤ $2^{31}$ | 横向 | **仅前向** | 实数（aclfftReal） |
 | R2C | R2C FFT（`aclfftRfft1DR2CFft`） | radix==mix | 1024 < nx ≤ $2^{27}$，质因子 ⊆ {2,3,5,7,11,13,17,19,23,29,31,37,41,43,47} | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | **仅前向** | 实数（aclfftReal） |
 | C2R | DFT（`aclfftIrfft1DDft`） | n ≤ 1024 | 任意正整数，1 ≤ nx ≤ 1024 | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | **仅后向** | 复数（aclfftComplex） |
@@ -278,7 +278,7 @@ aclfftResult aclfftExecC2R(aclfftHandle     plan,
 
 > 表中 R2C 幂次路径的 $2^{29}$ 是内核入口的长度上限。使用 `aclfftPlan1d` 或 `aclfftMakePlan1d` 配置横向一维 R2C 时，`nx` 超过 $2^{27}$ 会返回 `ACLFFT_INVALID_SIZE`。
 >
-> 各内核入口的 batch 门禁为执行期校验：`aclfftPlan1d` 或 `aclfftMakePlan1d` 的 `batch` 形参为 `int`，`batch ≤ 0` 在创建期即返回 `ACLFFT_INVALID_SIZE` 且 `int` 不会超过 `INT32_MAX`（`batch == 0` / `batch > INT32_MAX` 门禁仅在直连内核入口时触发 `ACL_ERROR_INVALID_PARAM`）；而 `batch*2*nx > 2^31`（910B C2C FFTN）与 `batch*(nx+2) > 2^31`（910B R2C 幂次）在 plan 创建期可通过，执行期返回 `ACLFFT_NOT_IMPLEMENTED`（issue #462/#119/#336/#513）。
+> 各内核入口的 batch 门禁为执行期校验：`aclfftPlan1d` 或 `aclfftMakePlan1d` 的 `batch` 形参为 `int`，`batch ≤ 0` 在创建期即返回 `ACLFFT_INVALID_SIZE` 且 `int` 不会超过 `INT32_MAX`（`batch == 0` / `batch > INT32_MAX` 门禁仅在直连内核入口时触发 `ACL_ERROR_INVALID_PARAM`）；而 `repeatBatchSize*2*nx > 2^31`（910B C2C FFTN 分块跨度门禁，n > 5242880 回退整批时跨度即 `batch*2*nx`，如 n=32768、batch=100000 分块后跨度约 10.5M 可正常执行）与 `batch*(nx+2) > 2^31`（910B R2C 幂次）在 plan 创建期可通过，执行期返回 `ACLFFT_NOT_IMPLEMENTED`（内核直连入口返回 `ACL_ERROR_INVALID_PARAM`，plan 执行链路统一翻译为 `ACLFFT_NOT_IMPLEMENTED`；issue #462/#119/#336/#513）。
 
 ### Ascend 950（arch35）
 
