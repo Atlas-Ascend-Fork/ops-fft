@@ -1209,7 +1209,9 @@ extern "C" __global__ __vector__ void fft_c2c_arch35_mix_multi_core(
 
     int64_t blockIdx64 = AscendC::GetBlockIdx();
     int64_t blockNum64 = AscendC::GetBlockNum();
-    if (batchSize64 <= 0 || batchSize64 > INT32_MAX || blockNum64 <= 0) {
+    if (batchSize64 <= 0 || batchSize64 > INT32_MAX || fftN <= 0 || fftN > INT32_MAX || blockNum64 <= 0 ||
+        blockIdx64 < 0 || blockIdx64 >= blockNum64 || radixListLen <= 0 || radixListLen > MAX_FFT_STAGES_TILING ||
+        (transpose != 0 && outer <= 0)) {
         return;
     }
 
@@ -1240,6 +1242,9 @@ extern "C" __global__ __vector__ void fft_c2c_arch35_mix_multi_core(
 
     for (int32_t stage = 0; stage < radixListLen; ++stage) {
         int64_t radix = radixList[stage];
+        if (radix <= 0 || len > fftN / radix) {
+            return;
+        }
 
         int64_t prev = len;
         len *= radix;
