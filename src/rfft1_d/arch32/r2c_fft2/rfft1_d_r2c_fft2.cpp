@@ -51,6 +51,8 @@
 #include "../rfft1_d_r2c_host_common.h"
 #include <complex>
 #include <cmath>
+#include <exception>
+#include <new>
 
 namespace RfftHost = Rfft1DR2CCommonHost;
 constexpr int TILE_LENGTH = RfftHost::TILE_LENGTH;
@@ -96,9 +98,12 @@ static bool GetFft2Factors(uint32_t n, int &n1, int &n2)
     return true;
 }
 
-extern "C" aclError aclfftRfft1DR2CFft2(float *x, float *y, uint32_t n,
+static aclError AclfftRfft1DR2CFft2Inner(float *x, float *y, uint32_t n,
                                      uint32_t batches, int isForward, void *stream)
 {
+    if (x == nullptr || y == nullptr) {
+        return ACL_ERROR_INVALID_PARAM;
+    }
     // n==0/batches==0 与 batch*(n+2) 上界门禁（issue #239，防直连绕过 exec 层）
     CHECK_ACL(RfftHost::ValidateR2CPowerOfTwoEntry("aclfftRfft1DR2CFft2", n, batches, isForward));
     // fft2 档位域校验（issue #294）：与 exec 分发层一致（DispatchPowerOfTwoR2C 将
@@ -166,4 +171,17 @@ extern "C" aclError aclfftRfft1DR2CFft2(float *x, float *y, uint32_t n,
     );
 
     return RfftHost::CompleteFft(dev, y, outputSize, stream);
+}
+
+extern "C" aclError aclfftRfft1DR2CFft2(float* x, float* y, uint32_t n, uint32_t batches, int isForward, void* stream)
+{
+    try {
+        return AclfftRfft1DR2CFft2Inner(x, y, n, batches, isForward, stream);
+    } catch (const std::bad_alloc& e) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft2: host memory allocation failed: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (const std::exception& e) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft2: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 }
