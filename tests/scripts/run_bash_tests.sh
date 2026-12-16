@@ -9,11 +9,12 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------
 set -euo pipefail
-# 依次执行 tests/scripts 下的全部 bash 回归脚本（文件名匹配 test_*.sh），任一失败则以非零码退出。
+# 依次执行 tests/scripts 与 tests/ci 下的全部 bash 回归脚本（文件名匹配 test_*.sh；
+# tests/ci 是 CI 门禁脚本的宿主自测），任一失败则以非零码退出。
 # 须在仓库根目录下执行：pre-commit hook 从仓库根目录调用，路径按相对路径解析。
 
 status=0
-for script in tests/scripts/test_*.sh; do
+for script in tests/scripts/test_*.sh tests/ci/test_*.sh; do
     bash "$script" || status=1
 done
 exit "${status}"
