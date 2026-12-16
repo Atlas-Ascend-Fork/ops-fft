@@ -244,6 +244,24 @@ private:
     int64_t localBatchSize_;
 };
 
+__aicore__ inline bool ValidateC2CTilingParams(
+    int64_t batchSize,
+    int64_t fftN,
+    int32_t radixListLen,
+    __gm__ int32_t * __restrict__ gmRadixArr,
+    __gm__ int64_t * __restrict__ gmMArr)
+{
+    if (batchSize <= 0 || fftN <= 0 || radixListLen <= 0 || radixListLen > MAX_FFT_STAGES) {
+        return false;
+    }
+    for (int32_t step = 0; step < radixListLen; step++) {
+        if (gmRadixArr[step] <= 0 || gmMArr[step] <= 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 __aicore__ inline void FftC2CKernelMultiCore::Init(
     __gm__ float * __restrict__ gm_input,
     __gm__ float * __restrict__ gm_dft_matrix_array,
@@ -271,6 +289,12 @@ __aicore__ inline void FftC2CKernelMultiCore::Init(
     gm_dft_offset_arr_ = (__gm__ int64_t *)((__gm__ uint8_t *)tiling_buf + baseOffset + MAX_FFT_STAGES * 4 + MAX_FFT_STAGES * 8);
     gm_tw_offset_arr_ = (__gm__ int64_t *)((__gm__ uint8_t *)tiling_buf + baseOffset + MAX_FFT_STAGES * 4 + MAX_FFT_STAGES * 8 * 2);
 
+    if (!ValidateC2CTilingParams(batchSize_, fftN_, radixListLen_, gm_radix_arr_, gm_M_arr_)) {
+        batchStart_ = 0;
+        localBatchSize_ = 0;
+        return;
+    }
+
     blockIdx_ = static_cast<int64_t>(GetBlockIdx());
     blockNum_ = static_cast<int64_t>(GetBlockNum());
     if (blockNum_ <= 0) {
@@ -280,7 +304,7 @@ __aicore__ inline void FftC2CKernelMultiCore::Init(
     int64_t batchesPerCore = batchSize_ / blockNum_;
     int64_t extraBatches = batchSize_ % blockNum_;
 
-    if (blockIdx_ < 0 || blockIdx_ >= blockNum_ || batchSize_ <= 0 || fftN_ <= 0) {
+    if (blockIdx_ < 0 || blockIdx_ >= blockNum_) {
         batchStart_ = 0;
         localBatchSize_ = 0;
     } else if (blockIdx_ < extraBatches) {
