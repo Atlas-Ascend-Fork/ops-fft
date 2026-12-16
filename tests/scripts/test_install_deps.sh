@@ -113,4 +113,11 @@ pigz_answer_case "Y" "${tmp_dir}/pigz_yes.txt"
 grep -q 'Installing pigz' "${tmp_dir}/pigz_yes.txt"
 grep -q 'sudo yum install -y pigz' "${tmp_dir}/pigz_cmd.log"
 
+# a bare Enter (empty REPLY) must take the documented [Y/n] default (yes) and
+# attempt the install, not silently skip like an explicit "n"
+: > "${tmp_dir}/pigz_cmd.log"
+pigz_answer_case "" "${tmp_dir}/pigz_enter.txt"
+grep -q 'Installing pigz' "${tmp_dir}/pigz_enter.txt"
+grep -q 'sudo yum install -y pigz' "${tmp_dir}/pigz_cmd.log"
+
 echo "test_install_deps (pigz prompt): PASS"

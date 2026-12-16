@@ -379,7 +379,8 @@ install_pigz() {
         return
     fi
     echo
-    if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+    # [Y/n] 语义：直接回车（REPLY 为空）取默认 yes 走安装；仅显式回答非 Y/y 才跳过
+    if [[ -n "${REPLY}" && ! "${REPLY}" =~ ^[Yy]$ ]]; then
         echo "Skipping pigz installation"
         return
     fi
