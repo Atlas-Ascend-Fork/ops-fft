@@ -204,8 +204,7 @@ static aclError AclfftRfft1DR2CFftInner(
     GenABTable(fftN, parity, isForward != 0, aTable, bTable);
 
     OpsFft::FftAllMixTilingData tilingData{};
-    FftMixHostCommon::FillMixFftTiling(tilingData, fftN, batchSize, radixListLen, parity, 0, wsIn, wsOut, wsSync,
-                                       wsC2c);
+    FftMixHostCommon::FillMixFftTiling(tilingData, fftN, batchSize, radixListLen, 0, wsIn, wsOut, wsSync, wsC2c);
     int64_t totalWs = wsIn + wsOut + wsSync + wsC2c + wsAux;
 
     // 7. Allocate & copy

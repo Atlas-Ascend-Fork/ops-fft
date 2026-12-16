@@ -37,15 +37,8 @@ static aclError SetMixTilingData(
     t.outer = 1;
     t.scaleOut = 0;
     t.transpose = 0;
-    t.isOddN = 0;
     for (int i = 0; i < 5; i++) {
         t.workspaceOffsets[i] = 0;
-    }
-    for (int i = 0; i < OpsFft::MAX_FFT_STAGES_TILING; i++) {
-        t.radix_arr[i] = 0;
-        t.M_arr[i] = 0;
-        t.dft_offset_arr[i] = 0;
-        t.tw_offset_arr[i] = 0;
     }
 
     radixList.clear();

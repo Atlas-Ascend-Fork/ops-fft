@@ -95,7 +95,7 @@ inline aclError BuildMixFftHostData(int64_t fftN, int64_t batchSize, int64_t par
 
 // tiling 填充（isInverse：R2C 0 / C2R 1）
 inline void FillMixFftTiling(OpsFft::FftAllMixTilingData &tilingData, int64_t fftN, int64_t batchSize,
-                             int64_t radixListLen, int64_t parity, int32_t isInverse,
+                             int64_t radixListLen, int32_t isInverse,
                              int64_t wsIn, int64_t wsOut, int64_t wsSync, int64_t wsC2c)
 {
     tilingData.batchSize = batchSize;
@@ -107,7 +107,6 @@ inline void FillMixFftTiling(OpsFft::FftAllMixTilingData &tilingData, int64_t ff
     tilingData.workspaceOffsets[2] = wsIn + wsOut;
     tilingData.workspaceOffsets[3] = wsIn + wsOut + wsSync;
     tilingData.workspaceOffsets[4] = wsIn + wsOut + wsSync + wsC2c;
-    tilingData.isOddN = (int32_t)parity;
 }
 
 // 设备缓冲分配：守卫与 malloc 交错（issue #120）的失败自动释放语义由成员 unique_ptr

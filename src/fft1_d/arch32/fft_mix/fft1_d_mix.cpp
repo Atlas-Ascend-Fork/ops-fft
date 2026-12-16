@@ -222,8 +222,8 @@ static aclError AclfftFft1DMixInner(float *x, float *y, uint32_t n, int32_t norm
     CHECK_ACL(BuildFft1DMixHostData(fftN, batchSize, forward, radixVec, dftHost, twHost, radixListHost,
                                     wsIn, wsOut, wsSync, wsC2c, wsAux, radixListLen));
 
-    // 值初始化：结构体含大量 arch35 路径才填充的 "Precomputed plan data" 字段，
-    // 整体 memcpy 上设备前清零，避免宿主栈上未初始化内存进入设备（issue #117）
+    // 值初始化：清零填充字节与仅 arch35 C2C Mix 路径读取的 outer/scaleOut/transpose，
+    // 整体 memcpy 上设备前避免宿主栈未初始化内存进入设备（issue #117）
     OpsFft::FftAllMixTilingData tilingData{};
     tilingData.batchSize = batchSize;
     tilingData.fftN = fftN;

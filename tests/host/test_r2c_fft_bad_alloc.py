@@ -89,7 +89,7 @@ inline aclError BuildMixFftHostData(
     return ACL_SUCCESS;
 }
 inline void FillMixFftTiling(OpsFft::FftAllMixTilingData&, int64_t, int64_t,
-                             int64_t, int64_t, int64_t, int64_t, int64_t,
+                             int64_t, int64_t, int64_t, int64_t,
                              int64_t, int64_t) {}
 inline aclError AllocMixFftDevBuffers(MixFftDevBuffers&, size_t, size_t, size_t,
                                       size_t, size_t, size_t, size_t, size_t,
