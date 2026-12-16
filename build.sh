@@ -665,8 +665,11 @@ parse_arguments() {
                     log_error "non-integer argument: $THREAD_NUM"
                     exit 1
                 fi
-                if [ "$THREAD_NUM" -lt 1 ]; then
-                    log_error "Thread number must be >= 1, got: $THREAD_NUM"
+                # 8583bbc 同款口径：全数字但超出 shell 整数范围时，[ 会使条件为假
+                # 而静默绕过校验（stderr 泄漏 integer expression expected），须以
+                # 反向比较 + 丢弃 stderr 显式兜底（与 --test-timeout 修复对齐）
+                if ! [ "$THREAD_NUM" -gt 0 ] 2>/dev/null; then
+                    log_error "Thread number must be a positive integer within the shell's range, got: $THREAD_NUM"
                     exit 1
                 fi
                 ;;
