@@ -373,7 +373,10 @@ ACLFFT_API aclfftResult aclfftExecR2C(aclfftHandle plan,
 /*! @brief Execute a (float) complex-to-real FFT.
  *
  *  @details If the input and output buffers are equal, an in-place
- *  transform is performed.
+ *  transform is performed. For an in-place transform, the complex input
+ *  buffer already provides sufficient storage for the real output: at least
+ *  `2 * (nx / 2 + 1) * batch` floats, which always covers the
+ *  `nx * batch` real output.
  *
  *  @param[in] plan The FFT plan.
  *  @param[in] idata Input data.
