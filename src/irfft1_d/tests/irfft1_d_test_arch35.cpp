@@ -12,6 +12,38 @@
 #include "irfft1_d_test.h"
 
 namespace Irfft1DApiIntegrationTest {
+    static bool RunC2R(aclrtStream stream, std::vector<aclfftComplex>& input, std::vector<float>& output)
+    {
+        const int n = static_cast<int>(output.size());
+        aclfftHandle plan = nullptr;
+        if (aclfftPlan1d(&plan, n, ACLFFT_C2R, 1, ACLFFT_HORIZONTAL) != ACLFFT_SUCCESS) {
+            return false;
+        }
+        bool ok = aclfftSetStream(plan, stream) == ACLFFT_SUCCESS &&
+                  aclfftExecC2R(plan, input.data(), output.data()) == ACLFFT_SUCCESS;
+        aclfftDestroy(plan);
+        return ok;
+    }
+
+    static bool CheckC2RQuarterTurn(aclrtStream stream)
+    {
+        constexpr int n = 2048;
+        constexpr float amplitude = 0x1p70f;
+        std::vector<aclfftComplex> input(n / 2 + 1);
+        std::vector<float> output(n);
+        input[n / 4].x = amplitude;
+        if (!RunC2R(stream, input, output)) {
+            return false;
+        }
+        constexpr float expected[] = {2 * amplitude, 0.0f, -2 * amplitude, 0.0f};
+        for (int i = 0; i < n; ++i) {
+            if (output[i] != expected[i % 4]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // The five-point inverse is scale * {-1, -1, 1, -1, 1}, repeated 256 times.
     // For sample 3 the first four terms overflow before the final cancellation.
     static bool CheckC2RPartialSum(aclrtStream stream)
@@ -25,14 +57,7 @@ namespace Irfft1DApiIntegrationTest {
         input[2 * n / period] = {-0.2f * scale, 0.615536707f * scale};
 
         std::vector<float> output(n);
-        aclfftHandle plan = nullptr;
-        if (aclfftPlan1d(&plan, n, ACLFFT_C2R, 1, ACLFFT_HORIZONTAL) != ACLFFT_SUCCESS) {
-            return false;
-        }
-        bool ok = aclfftSetStream(plan, stream) == ACLFFT_SUCCESS &&
-                  aclfftExecC2R(plan, input.data(), output.data()) == ACLFFT_SUCCESS;
-        aclfftDestroy(plan);
-        if (!ok) {
+        if (!RunC2R(stream, input, output)) {
             return false;
         }
         for (int i = 0; i < n; ++i) {
@@ -52,6 +77,13 @@ namespace Irfft1DApiIntegrationTest {
         };
         OpsFftTest::RunBatchTests(stream, stats, "irfft1_d", cases, run_c2r_case);
         run_c2r_vertical_layout_reject_test(stream, stats);
+        TEST_CASE_BEGIN("c2r_quarter_turn");
+        if (CheckC2RQuarterTurn(stream)) {
+            TEST_CASE_PASS_DETAIL(stats, "c2r_quarter_turn", "exact quarter-turn components");
+        } else {
+            TEST_CASE_FAIL_DETAIL(stats, "c2r_quarter_turn", "incorrect quarter-turn components");
+        }
+
         TEST_CASE_BEGIN("c2r_partial_sum");
         if (CheckC2RPartialSum(stream)) {
             TEST_CASE_PASS_DETAIL(stats, "c2r_partial_sum", "finite radix-5 output preserved");

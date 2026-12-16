@@ -14,6 +14,7 @@
 
 #include "../irfft1_d.h"
 #include "fft_common_core.h"
+#include "fft_real_root.h"
 #include "irfft1_d_fft_tilingdata.h"
 #include "irfft1_d_fft_kernel.h"
 
@@ -36,13 +37,10 @@ static std::vector<float> GeneratefftMatrixHost(int32_t radix, int32_t isInverse
     int64_t cols = radix;
     std::vector<float> fft(2 * rows * cols, 0.0f);
     double sign = (isInverse == 0) ? -1.0 : 1.0;
-    constexpr double K_2PI = 2.0 * K_PI;
 
     for (int64_t u = 0; u < rows; u++) {
         for (int64_t v = 0; v < cols; v++) {
-            double angle = sign * K_2PI * u * v / (radix ? radix : 1);
-            fft[(2 * u) * radix + v] = static_cast<float>(cos(angle));
-            fft[(2 * u + 1) * radix + v] = static_cast<float>(sin(angle));
+            RealFftRoot(u * v, radix, sign, fft[(2 * u) * radix + v], fft[(2 * u + 1) * radix + v]);
         }
     }
 
@@ -57,14 +55,11 @@ static std::vector<float> GenerateTwiddleFactorsHost(int32_t radix, int64_t M, i
     int64_t totalElements = 2 * static_cast<int64_t>(radix) * M;
     std::vector<float> tw(totalElements, 0.0f);
     double sign = (isInverse == 0) ? -1.0 : 1.0;
-    constexpr double K_2PI = 2.0 * K_PI;
     int64_t tempN = static_cast<int64_t>(radix) * M;
 
     for (int64_t u = 0; u < radix; u++) {
         for (int64_t n2 = 0; n2 < M; n2++) {
-            double angle = sign * K_2PI * u * n2 / tempN;
-            tw[(2 * u) * M + n2] = static_cast<float>(cos(angle));
-            tw[(2 * u + 1) * M + n2] = static_cast<float>(sin(angle));
+            RealFftRoot(u * n2, tempN, sign, tw[(2 * u) * M + n2], tw[(2 * u + 1) * M + n2]);
         }
     }
 

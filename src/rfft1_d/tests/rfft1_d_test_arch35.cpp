@@ -113,6 +113,33 @@ namespace Rfft1DApiIntegrationTest {
         }
     }
 
+    static bool CheckR2CQuarterTurn(aclrtStream stream)
+    {
+        constexpr int n = 2048;
+        constexpr float amplitude = 0x1p70f;
+        std::vector<float> input(n, 0.0f);
+        std::vector<aclfftComplex> output(n / 2 + 1);
+        input[n / 4] = amplitude;
+        aclfftHandle plan = nullptr;
+        if (aclfftPlan1d(&plan, n, ACLFFT_R2C, 1, ACLFFT_HORIZONTAL) != ACLFFT_SUCCESS) {
+            return false;
+        }
+        bool ok = aclfftSetStream(plan, stream) == ACLFFT_SUCCESS &&
+                  aclfftExecR2C(plan, input.data(), output.data()) == ACLFFT_SUCCESS;
+        aclfftDestroy(plan);
+        if (!ok) {
+            return false;
+        }
+        constexpr float real[] = {amplitude, 0.0f, -amplitude, 0.0f};
+        constexpr float imag[] = {0.0f, -amplitude, 0.0f, amplitude};
+        for (int i = 0; i <= n / 2; ++i) {
+            if (output[i].x != real[i % 4] || output[i].y != imag[i % 4]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     static bool CheckFastDftBatchRows(aclrtStream stream, int batches)
     {
         constexpr int n = 256;
@@ -164,6 +191,13 @@ namespace Rfft1DApiIntegrationTest {
         run_entry_reject_regression_test(stats);
         run_r2c_vertical_layout_reject_test(stream, stats);
         run_fast_dft_last_bin_test(stream, stats);
+        TEST_CASE_BEGIN("r2c_quarter_turn");
+        if (CheckR2CQuarterTurn(stream)) {
+            TEST_CASE_PASS_DETAIL(stats, "r2c_quarter_turn", "exact quarter-turn components");
+        } else {
+            TEST_CASE_FAIL_DETAIL(stats, "r2c_quarter_turn", "incorrect quarter-turn components");
+        }
+
         TEST_CASE_BEGIN("fast_dft_batch_rows");
         if (CheckFastDftBatchRows(stream, 3) && CheckFastDftBatchRows(stream, 65)) {
             TEST_CASE_PASS_DETAIL(stats, "fast_dft_batch_rows", "all batch rows have their own spectrum");

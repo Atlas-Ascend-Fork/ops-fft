@@ -103,6 +103,7 @@ inline bool run_c2c_case(aclrtStream stream, const C2CTestCase& tc) {
     // issue #714（PR 检视修正）：直连 fft_b 入口执行，发射/同步后与 plan/exec 分发路径
     // 输出落盘格式一致（交错复数 float 对），golden 与容差复用同一套比对基建
     if (tc.direct_fft_b) {
+#ifdef OPS_FFT_TEST_DIRECT_FFT_B
         int isForward = (tc.direction == ACLFFT_BACKWARD) ? 0 : 1;
         aclError res = aclfftFft1DB(reinterpret_cast<float*>(input.data()), reinterpret_cast<float*>(output.data()),
                                     tc.n, 0, tc.batch, isForward, stream);
@@ -110,6 +111,10 @@ inline bool run_c2c_case(aclrtStream stream, const C2CTestCase& tc) {
             std::cerr << "  [ERROR] " << tc.name << ": aclfftFft1DB direct exec failed, ret=" << res << std::endl;
             return false;
         }
+#else
+        // Only arch32 exports the direct fft_b entry point.
+        return false;
+#endif
     } else if (!exec_c2c_plan_exec(tc, input, output, total_complex)) {
         return false;
     }

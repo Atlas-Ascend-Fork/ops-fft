@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#define OPS_FFT_TEST_DIRECT_FFT_B
 #include "fft1_d_test.h"
 #include "fft1_d/fft1_d.h"
 #include "rfft1_d/rfft1_d.h"
