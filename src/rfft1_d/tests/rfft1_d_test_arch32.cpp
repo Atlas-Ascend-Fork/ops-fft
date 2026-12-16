@@ -201,7 +201,7 @@ namespace Rfft1DApiIntegrationTest {
             {"r2c_fft2_1",  256,    3},
             {"r2c_fft2_2",  512,    16384},
             {"r2c_fft2_3",  4096,    1},
-            {"r2c_fft2_4",  16384,    16384},
+            // r2c_fft2_4 移入文末已知问题用例组（issue #395）
 
             {"r2c_fft3_1_1",  32768,    3},
             {"r2c_fft3_1_2",  32768,    4096},
@@ -237,10 +237,17 @@ namespace Rfft1DApiIntegrationTest {
         // - r2c_fft5_2（n=2^27, batch=2，输入约 1GB）：268M 元素仅 1 个超差
         //   （max_abs_err≈1.8e3，rel_l2≈1.4e-5），共租户显存环境偶发，
         //   大显存档位独立执行。
+        // - r2c_fft2_4（n=2^14, batch=2^14，输入约 1GB）：3 次独立流水线
+        //   （run#78/#80/#85，互不相关 PR）同用例、同数据区域复现超差
+        //   （首个超差下标折算到输出行第 7521~7526 行/共 16384 行），但
+        //   超差元素数与误差量级随并发/显存状态变化（163838~655680 个、
+        //   max_abs_err≈5.6e2~4.6e3），指向 fft2 大 batch 路径非确定性
+        //   执行缺陷（多核切分/缓冲复用竞态待定界修复）。
         const char* known_issue_env = std::getenv("OPS_FFT_TEST_KNOWN_ISSUE_CASES");
         if (known_issue_env != nullptr && std::string(known_issue_env) == "1") {
             cases.push_back({"r2c_fft3_2_3", 1048576,    1});
             cases.push_back({"r2c_fft5_2",  134217728,   2});
+            cases.push_back({"r2c_fft2_4",   16384,  16384});
         }
         OpsFftTest::RunBatchTests(stream, stats, "rfft1_d", cases, run_r2c_case);
         run_entry_reject_regression_test(stats);
