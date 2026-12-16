@@ -50,7 +50,17 @@ case "$(echo "${SOC_VERSION}" | tr '[:upper:]' '[:lower:]')" in
         exit 1
         ;;
 esac
-NPU_ARCH=$(cmake -DSOC_NAME="${ASCEND_SOC}" -P "${ROOT_PATH}/cmake/soc_map.cmake" 2>/dev/null | tail -n 1)
+# 查询失败与「SoC 无映射」分开归因（set -euo pipefail 下裸赋值的静默死亡）：
+# cmake 本身失败（未安装/损坏）时管道经 pipefail 呈非零，命令替换赋值直接终止
+# 脚本且 cmake stderr 被 2>/dev/null 吞掉——零诊断退出；soc_map 对未知 SoC 则
+# 在 stdout 回传 UNSUPPORTED_SOC 哨兵。两种失败必须给出不同报错。
+npu_query_status=0
+NPU_ARCH=$(cmake -DSOC_NAME="${ASCEND_SOC}" -P "${ROOT_PATH}/cmake/soc_map.cmake" \
+    2>/dev/null | tail -n 1) || npu_query_status=$?
+if [ "${npu_query_status}" -ne 0 ]; then
+    echo "[ERROR] cmake failed to query the SoC arch mapping (is cmake installed and working?)" >&2
+    exit 1
+fi
 if [ -z "${NPU_ARCH}" ] || [ "${NPU_ARCH}" = "UNSUPPORTED_SOC" ]; then
     echo "[ERROR] SoC '${SOC_VERSION}' has no NPU arch mapping (see cmake/soc_map.cmake)" >&2
     exit 1
