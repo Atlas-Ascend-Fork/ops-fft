@@ -94,7 +94,8 @@ static aclError BuildFft1DMixHostData(int64_t fftN, int64_t batchSize, bool forw
     // InitAiVSplitWay 取 radixVec[-1] 越界读；部分分解（如 65498=2x32749）会按
     // 错误级数启动内核输出垃圾结果。两类均属不支持域，返回参数错误
     if (!IsMixRadixValid(radixVec, fftN)) {
-        std::cerr << "[ops-fft] aclfftFft1DMix: unsupported fftN " << fftN << " (factorization incomplete)" << std::endl;
+        std::cerr << "[ops-fft] aclfftFft1DMix: unsupported fftN " << fftN
+                  << " (factorization incomplete)" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
     radixListLen = (int64_t)radixVec.size();

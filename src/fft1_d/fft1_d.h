@@ -44,12 +44,14 @@ aclfftFft1DN(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int
  * 纵向（stride>1）C2C FFT。当前版本仅支持单矩阵（batches=1）：内核与 host 缓冲均按
  * 单个 n*stride 矩阵处理，batches>1 返回 ACL_ERROR_INVALID_PARAM（issue #86）。
  */
-ACLFFT_API aclError
-aclfftFft1DStride(float* x, float* y, uint32_t n, int32_t norm, uint32_t stride, uint32_t batches, int isForward, void* stream);
+ACLFFT_API aclError aclfftFft1DStride(float* x, float* y, uint32_t n, int32_t norm, uint32_t stride, uint32_t batches,
+                                      int isForward, void* stream);
 
-ACLFFT_API aclError aclfftFft1DB(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream);
+ACLFFT_API aclError aclfftFft1DB(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward,
+                                 void* stream);
 
-ACLFFT_API aclError aclfftFft1DMix(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream);
+ACLFFT_API aclError aclfftFft1DMix(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward,
+                                   void* stream);
 
 ACLFFT_API aclError
 aclfftFft1DC2C(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream);

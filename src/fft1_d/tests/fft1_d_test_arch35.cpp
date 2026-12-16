@@ -123,12 +123,24 @@ namespace Fft1DApiIntegrationTest {
         bool all_ok = true;
         if (aclfftFft1DC2C(&dummy, &dummy, 512, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftFft1DC2C(&dummy, &dummy, 512, 0, 0xFFFFFFFFu, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
-        if (aclfftFft1DC2CMix(&dummy, &dummy, 420, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
-        if (aclfftFft1DC2CMix(&dummy, &dummy, 420, 0, 0xFFFFFFFFu, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
-        if (aclfftRfft1DFft(&dummy, &dummy, 512, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
-        if (aclfftRfft1DFft(&dummy, &dummy, 512, 0, 0xFFFFFFFFu, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
-        if (aclfftIrfft1DFft(&dummy, &dummy, 512, 0, 0x80000000u, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
-        if (aclfftIrfft1DFft(&dummy, &dummy, 512, 0, 0xFFFFFFFFu, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftFft1DC2CMix(&dummy, &dummy, 420, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) {
+            all_ok = false;
+        }
+        if (aclfftFft1DC2CMix(&dummy, &dummy, 420, 0, 0xFFFFFFFFu, 1, nullptr) != ACL_ERROR_INVALID_PARAM) {
+            all_ok = false;
+        }
+        if (aclfftRfft1DFft(&dummy, &dummy, 512, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) {
+            all_ok = false;
+        }
+        if (aclfftRfft1DFft(&dummy, &dummy, 512, 0, 0xFFFFFFFFu, 1, nullptr) != ACL_ERROR_INVALID_PARAM) {
+            all_ok = false;
+        }
+        if (aclfftIrfft1DFft(&dummy, &dummy, 512, 0, 0x80000000u, 0, nullptr) != ACL_ERROR_INVALID_PARAM) {
+            all_ok = false;
+        }
+        if (aclfftIrfft1DFft(&dummy, &dummy, 512, 0, 0xFFFFFFFFu, 0, nullptr) != ACL_ERROR_INVALID_PARAM) {
+            all_ok = false;
+        }
         if (aclfftRfft1D(&dummy, &dummy, 512, 0, 0x80000000u, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftRfft1D(&dummy, &dummy, 512, 0, 0xFFFFFFFFu, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (all_ok) {

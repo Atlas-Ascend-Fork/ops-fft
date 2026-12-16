@@ -182,8 +182,12 @@ namespace Fft1DApiIntegrationTest {
         if (aclfftFft1DB(&dummy, &dummy, 512, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         //    mix 族三入口补齐（issue #590，对齐 #462/#119 口径）：直连调用超界值统一拒绝
         if (aclfftFft1DMix(&dummy, &dummy, 210, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
-        if (aclfftRfft1DR2CFft(&dummy, &dummy, 210, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
-        if (aclfftIrfft1DC2RFft(&dummy, &dummy, 210, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftRfft1DR2CFft(&dummy, &dummy, 210, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) {
+            all_ok = false;
+        }
+        if (aclfftIrfft1DC2RFft(&dummy, &dummy, 210, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) {
+            all_ok = false;
+        }
         // 5) isForward 非法值拒绝（issue #147/#167/#168/#169）
         if (aclfftFft1DDft(&dummy, &dummy, 256, 0, 1, 2, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftIrfft1DDft(&dummy, &dummy, 256, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
@@ -199,7 +203,9 @@ namespace Fft1DApiIntegrationTest {
         if (aclfftFft1DStride(&dummy, &dummy, 256, 0, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         // 9) n*stride 乘积上界拒绝（issue #234）：n=2^16、stride=2^15，乘积 2^31 > 2^30，
         // kernel 侧 int32 GM 偏移会回绕，入口须显式拒绝而非静默下发
-        if (aclfftFft1DStride(&dummy, &dummy, 65536, 0, 32768, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftFft1DStride(&dummy, &dummy, 65536, 0, 32768, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) {
+            all_ok = false;
+        }
         // 10) fft_b 三级分解档位拒绝（issue #296）：n>=32768 的 3 元素 radixVec
         //     放行后内核仅计算第一级且跨核同步计数失衡，直连须显式拒绝
         if (aclfftFft1DB(&dummy, &dummy, 32768, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
@@ -240,7 +246,8 @@ namespace Fft1DApiIntegrationTest {
         if (aclfftFft1DB(&dummy, &dummy, 0, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (all_ok) {
             TEST_CASE_PASS_DETAIL(stats, "norm_gate_reject",
-                                  "norm!=0 rejected with ACL_ERROR_INVALID_PARAM on fft_b/fft_mix/fft_stride/R2C MIX/C2R MIX");
+                                  "norm!=0 rejected with ACL_ERROR_INVALID_PARAM on "
+                                  "fft_b/fft_mix/fft_stride/R2C MIX/C2R MIX");
         } else {
             TEST_CASE_FAIL_DETAIL(stats, "norm_gate_reject",
                                   "some path accepted norm!=0 or wrong error code (see build log)");
@@ -260,7 +267,8 @@ namespace Fft1DApiIntegrationTest {
         if (aclfftFft1DN(&dummy, &dummy, 32768, 0, 1, 2, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (all_ok) {
             TEST_CASE_PASS_DETAIL(stats, "isforward_domain_reject",
-                                  "isForward=2 rejected with ACL_ERROR_INVALID_PARAM on fft_b/fft_mix/fft_stride/fft_n");
+                                  "isForward=2 rejected with ACL_ERROR_INVALID_PARAM "
+                                  "on fft_b/fft_mix/fft_stride/fft_n");
         } else {
             TEST_CASE_FAIL_DETAIL(stats, "isforward_domain_reject",
                                   "some entry accepted isForward=2 or wrong error code (see build log)");
