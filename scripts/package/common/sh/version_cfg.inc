@@ -230,7 +230,7 @@ unset_package_version() {
         return 1
     fi
 
-    while read line || [ -n "${line}" ]; do
+    while read -r line || [ -n "$line" ]; do
         parse_cfg_line "cfg_items" "${line}"
         [ "${cfg_items}" = "" ] && continue
 
@@ -335,7 +335,7 @@ set_running_package_version() {
     fi
 
     touch "${filepath}"
-    while read line || [ -n "${line}" ]; do
+    while read -r line || [ -n "$line" ]; do
         parse_cfg_line "cfg_items" "${line}"
         [ "${cfg_items}" = "" ] && continue
 
@@ -440,7 +440,7 @@ set_upgrade_package_version() {
     fi
 
     touch "${filepath}"
-    while read line || [ -n "${line}" ]; do
+    while read -r line || [ -n "$line" ]; do
         parse_cfg_line "cfg_items" "${line}"
         [ "${cfg_items}" = "" ] && continue
 
@@ -574,7 +574,7 @@ add_installed_package_version() {
     pack_versions "version_str" "${version}:${version_dir}"
 
     touch "${filepath}"
-    while read line || [ -n "${line}" ]; do
+    while read -r line || [ -n "$line" ]; do
         parse_cfg_line "cfg_items" "${line}"
         [ "${cfg_items}" = "" ] && continue
 
@@ -634,7 +634,7 @@ del_installed_package_version() {
         return 1
     fi
 
-    while read line || [ -n "${line}" ]; do
+    while read -r line || [ -n "$line" ]; do
         parse_cfg_line "cfg_items" "${line}"
         [ "${cfg_items}" = "" ] && continue
 
@@ -861,7 +861,7 @@ get_running_packages() {
         return 1
     fi
 
-    while read _line || [ -n "${_line}" ]; do
+    while read -r _line || [ -n "$_line" ]; do
         parse_cfg_line "_cfg_items" "${_line}"
         [ "${_cfg_items}" = "" ] && continue
 
@@ -899,7 +899,7 @@ get_version_by_version_dir() {
         return 1
     fi
 
-    while read _line || [ -n "${_line}" ]; do
+    while read -r _line || [ -n "$_line" ]; do
         parse_cfg_line "_cfg_items" "${_line}"
         [ "${_cfg_items}" = "" ] && continue
 
@@ -943,7 +943,7 @@ get_installed_packages_by_version_version_dir() {
         return 1
     fi
 
-    while read _line || [ -n "${_line}" ]; do
+    while read -r _line || [ -n "$_line" ]; do
         parse_cfg_line "_cfg_items" "${_line}"
         [ "${_cfg_items}" = "" ] && continue
 
@@ -984,7 +984,7 @@ get_installed_packages() {
         return 1
     fi
 
-    while read _line || [ -n "${_line}" ]; do
+    while read -r _line || [ -n "$_line" ]; do
         parse_cfg_line "_cfg_items" "${_line}"
         [ "${_cfg_items}" = "" ] && continue
 
