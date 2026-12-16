@@ -87,6 +87,8 @@ STUB_HEADERS = {
         "constexpr int ACL_MEM_MALLOC_HUGE_FIRST = 0;\n"
         "constexpr int ACL_MEMCPY_HOST_TO_DEVICE = 0;\n"
         "constexpr int ACL_MEMCPY_DEVICE_TO_HOST = 1;\n"
+        "constexpr int ACL_RT_THREAD_LEVEL = 0;\n"
+        "inline aclError aclrtGetLastError(int) { return ACL_SUCCESS; }\n"
         "inline std::unordered_map<void*, size_t> g_allocations;\n"
         "inline size_t g_workspace_size = 0;\n"
         "inline aclError aclrtMalloc(void** p, size_t n, int) {\n"

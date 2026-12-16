@@ -106,6 +106,9 @@ STUB_HEADERS = {
         "    *addr = reinterpret_cast<void*>(0x1);\n"
         "    return ACL_SUCCESS;\n"
         "}\n"
+        # issue #715: launch-status consumption via thread-level error read
+        "constexpr int ACL_RT_THREAD_LEVEL = 0;\n"
+        "inline aclError aclrtGetLastError(int) { return ACL_SUCCESS; }\n"
     ),
 }
 
@@ -213,17 +216,18 @@ def _prepare_host_tu(src_text: str) -> str:
         "namespace RfftHost = Rfft1DR2CCommonHost;",
         "extern int g_kernel_launches;\nnamespace RfftHost = Rfft1DR2CCommonHost;",
     )
-    # fft3_1/fft3_2: kernel launch inside the RunFft3 launch lambda
+    # fft3_1/fft3_2: kernel launch inside the RunFft3 launch lambda; issue #715
+    # adds drain/read lines around the launch, so only the launch statement
+    # itself is stubbed and the surrounding launch-status code stays in the TU
     pattern3 = re.compile(
-        r"Rfft1DR2CFft\w+Kernel::fft3_[12]_r2c<<<.*?>>>\(.*?\);\s*\}",
+        r"Rfft1DR2CFft\w+Kernel::fft3_[12]_r2c<<<.*?>>>\(.*?\);",
         re.DOTALL,
     )
     stub3 = (
         "(void)coreNum;\n"
         "            (void)stream;\n"
         "            (void)dev;\n"
-        "            ++g_kernel_launches;\n"
-        "        }"
+        "            ++g_kernel_launches;"
     )
     # fft4/fft5: kernel launch inside the static launch helper
     pattern45 = re.compile(

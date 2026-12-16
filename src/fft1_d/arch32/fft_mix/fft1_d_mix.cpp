@@ -190,9 +190,15 @@ static aclError LaunchFft1DMixKernel(int64_t fftN, std::vector<int64_t> &radixVe
     void *dRadix = dev.radix.get();
     void *dWs = dev.ws.get();
     void *dTil = dev.til.get();
-#define LAUNCH_MIX(IDX) FFT1DMixKernel::fft_mix_##IDX<<<needCoreNum, nullptr, stream>>>( \
-        (__gm__ uint8_t*)sync, (__gm__ float*)dIn, (__gm__ float*)dDft, (__gm__ float*)dTw, \
-        (__gm__ int32_t*)dRadix, (__gm__ float*)dOut, (__gm__ float*)dWs, (__gm__ uint8_t*)dTil)
+// 发射状态检查（issue #715）：宏内发射前预清线程残留错误，发射为独立语句，
+// 经 CHECK_ACL(FftReadLaunchStatus()) 消费发射状态，失败带日志直接返回（对齐 ops-blas #1788/#1789 口径）
+#define LAUNCH_MIX(IDX) do {                                                                           \
+    (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);                                                     \
+    FFT1DMixKernel::fft_mix_##IDX<<<needCoreNum, nullptr, stream>>>(                                  \
+        (__gm__ uint8_t*)sync, (__gm__ float*)dIn, (__gm__ float*)dDft, (__gm__ float*)dTw,           \
+        (__gm__ int32_t*)dRadix, (__gm__ float*)dOut, (__gm__ float*)dWs, (__gm__ uint8_t*)dTil);     \
+    CHECK_ACL(FftReadLaunchStatus());                                                                        \
+} while (0)
     switch (aivSplitWay) {
         case 1: LAUNCH_MIX(1); break;
         case 2: LAUNCH_MIX(2); break;

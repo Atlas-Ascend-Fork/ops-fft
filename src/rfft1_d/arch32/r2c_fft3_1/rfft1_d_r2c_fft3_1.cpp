@@ -77,12 +77,15 @@ static aclError AclfftRfft1DR2CFft31Inner(float* x, float* y, uint32_t n, uint32
         return ACL_ERROR_INVALID_PARAM;
     }
     // isForward 死形参删除（issue #284）：校验已在 ValidateR2CPowerOfTwoEntry 统一完成
+    // 发射状态消费（issue #715）：launch 回调透传内核发射错误码，失败不再退化为同步期笼统失败码
     return RfftHost::RunFft3<Rfft1DR2CFftTilingData>(
-        x, y, n, batches, stream, [](uint32_t coreNum, void* stream, RfftHost::DeviceBuffers& dev) {
+        x, y, n, batches, stream, [](uint32_t coreNum, void* stream, RfftHost::DeviceBuffers& dev) -> aclError {
+            (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);
             Rfft1DR2CFft31Kernel::fft3_1_r2c<<<coreNum, nullptr, stream>>>(
                 (__gm__ uint8_t*)dev.input.get(), (__gm__ uint8_t*)dev.output.get(),
                 (__gm__ uint8_t*)dev.workspace.get(), (__gm__ uint8_t*)dev.twiddle.get(),
                 (__gm__ uint8_t*)dev.gather.get(), (__gm__ uint8_t*)dev.tiling.get());
+            return aclrtGetLastError(ACL_RT_THREAD_LEVEL);
         });
 }
 

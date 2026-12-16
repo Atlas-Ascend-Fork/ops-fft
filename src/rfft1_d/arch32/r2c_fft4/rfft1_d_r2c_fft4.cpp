@@ -135,15 +135,13 @@ static void GenerateTiling(
 static aclError ExecuteFft4(RfftHost::DeviceBuffers &dev, uint32_t coreNum, void *stream,
                             float *y, size_t outputSize)
 {
+    // 发射状态检查（issue #715）：预清线程残留错误，发射后经 CHECK_ACL(FftReadLaunchStatus()) 消费发射状态
+    (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);
     Rfft1DR2CFft4Kernel::fft4_r2c<<<coreNum, nullptr, stream>>>(
-        (__gm__ uint8_t *)dev.input.get(),
-        (__gm__ uint8_t *)dev.output.get(),
-        (__gm__ uint8_t *)dev.workspace.get(),
-        (__gm__ uint8_t *)dev.twiddle.get(),
-        (__gm__ uint8_t *)dev.gather.get(),
-        (__gm__ uint8_t *)dev.eye.get(),
-        (__gm__ uint8_t *)dev.tiling.get()
-    );
+        (__gm__ uint8_t *)dev.input.get(), (__gm__ uint8_t *)dev.output.get(), (__gm__ uint8_t *)dev.workspace.get(),
+        (__gm__ uint8_t *)dev.twiddle.get(), (__gm__ uint8_t *)dev.gather.get(), (__gm__ uint8_t *)dev.eye.get(),
+        (__gm__ uint8_t *)dev.tiling.get());
+    CHECK_ACL(FftReadLaunchStatus());
     return dev.CopyOutput(y, outputSize, stream);
 }
 

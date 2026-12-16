@@ -52,6 +52,39 @@ constexpr int LOGN_25 = 25;
 constexpr int LOGN_26 = 26;
 constexpr int LOGN_27 = 27;
 
+// n 为 2^13~2^17、2^19~2^23、2^25~2^27 等特殊档位时跳过通用幂区间分解，
+// 直接采用经过性能调优验证的固定 radix 分解表（issue #111 系列回归口径）
+static void SetRadixVecForSpecialLogN(int64_t logN, std::vector<uint32_t>& radixVec)
+{
+    if (logN == LOGN_13) {
+        radixVec = {8, 16, 64};
+    } else if (logN == LOGN_14) {
+        radixVec = {16, 16, 64};
+    } else if (logN == LOGN_15) {
+        radixVec = {32, 16, 64};
+    } else if (logN == LOGN_16) {
+        radixVec = {32, 32, 64};
+    } else if (logN == LOGN_17) {
+        radixVec = {64, 32, 64};
+    } else if (logN == LOGN_19) {
+        radixVec = {2, 64, 64, 64};
+    } else if (logN == LOGN_20) {
+        radixVec = {32, 16, 32, 64};
+    } else if (logN == LOGN_21) {
+        radixVec = {16, 32, 64, 64};
+    } else if (logN == LOGN_22) {
+        radixVec = {16, 64, 64, 64};
+    } else if (logN == LOGN_23) {
+        radixVec = {64, 32, 64, 64};
+    } else if (logN == LOGN_25) {
+        radixVec = {32, 32, 8, 64, 64};
+    } else if (logN == LOGN_26) {
+        radixVec = {64, 32, 16, 32, 64};
+    } else if (logN == LOGN_27) {
+        radixVec = {64, 64, 16, 32, 64};
+    }
+}
+
 static void InitRadix(uint32_t n, std::vector<uint32_t>& radixVec)
 {
     int64_t minRadix = 8;
@@ -95,33 +128,7 @@ static void InitRadix(uint32_t n, std::vector<uint32_t>& radixVec)
             radixVec[4 - idx % 5] *= 2;
         }
     }
-    if (logN == LOGN_13) {
-        radixVec = {8, 16, 64};
-    } else if (logN == LOGN_14) {
-        radixVec = {16, 16, 64};
-    } else if (logN == LOGN_15) {
-        radixVec = {32, 16, 64};
-    } else if (logN == LOGN_16) {
-        radixVec = {32, 32, 64};
-    } else if (logN == LOGN_17) {
-        radixVec = {64, 32, 64};
-    } else if (logN == LOGN_19) {
-        radixVec = {2, 64, 64, 64};
-    } else if (logN == LOGN_20) {
-        radixVec = {32, 16, 32, 64};
-    } else if (logN == LOGN_21) {
-        radixVec = {16, 32, 64, 64};
-    } else if (logN == LOGN_22) {
-        radixVec = {16, 64, 64, 64};
-    } else if (logN == LOGN_23) {
-        radixVec = {64, 32, 64, 64};
-    } else if (logN == LOGN_25) {
-        radixVec = {32, 32, 8, 64, 64};
-    } else if (logN == LOGN_26) {
-        radixVec = {64, 32, 16, 32, 64};
-    } else if (logN == LOGN_27) {
-        radixVec = {64, 64, 16, 32, 64};
-    }
+    SetRadixVecForSpecialLogN(logN, radixVec);
 }
 static void InitTilingArgs(
     uint32_t n, uint32_t iterCount, std::vector<uint32_t>& aicInputAddr, std::vector<uint32_t>& aivOutputAddr,
@@ -339,13 +346,14 @@ static aclError RunFft1DNDevice(
         dev_tiling, sizeof(Fft1DNTilingData), &tilingData, sizeof(Fft1DNTilingData), ACL_MEMCPY_HOST_TO_DEVICE));
     uint8_t* sync = nullptr;
     CHECK_ACL(aclrtGetHardwareSyncAddr((void**)&sync));
+    // 发射状态检查（issue #715）：预清线程残留错误，发射后经 CHECK_ACL(FftReadLaunchStatus()) 消费发射状态
+    (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);
     FFT1DNKernel::fft_n<<<coreNum, nullptr, stream>>>(
         (__gm__ uint8_t*)sync, (__gm__ float*)dev_input, (__gm__ float*)dev_wMatrix, (__gm__ float*)dev_tMatrix,
         (__gm__ int32_t*)dev_index, (__gm__ float*)dev_output, (__gm__ float*)dev_workspace,
         (__gm__ uint8_t*)dev_tiling);
-    CHECK_ACL(aclrtSynchronizeStream(stream));
-    CHECK_ACL(aclrtMemcpy(y, outputSize, dev_output, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
-    return ACL_SUCCESS;
+    CHECK_ACL(FftReadLaunchStatus());
+    return FftSyncCopyOutput(stream, y, dev_output, outputSize);
 }
 
 static aclError AclfftFft1DNInner(

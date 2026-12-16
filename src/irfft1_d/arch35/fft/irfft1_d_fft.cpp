@@ -242,14 +242,15 @@ static aclError RunIrfft1DFftDevice(
         dev_input, dev_fft_matrix, dev_tw_matrix, dev_tiling, x, inputSize, fftMatrixSize, twSize,
         allfftMatrices, allTwiddleFactors, tilingData));
 
+    // 发射状态检查（issue #715）：预清线程残留错误，发射后经 CHECK_ACL(FftReadLaunchStatus()) 消费发射状态
+    (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);
     fft_c2r_multi_core<<<coreNum, nullptr, stream>>>(
         (__gm__ float*)dev_input, (__gm__ float*)dev_fft_matrix, (__gm__ float*)dev_tw_matrix,
         nullptr,  // radix_list：内核不消费（issue #149），传 nullptr 占位
         (__gm__ float*)dev_output, (__gm__ float*)dev_workspace, (__gm__ uint8_t*)dev_tiling);
+    CHECK_ACL(FftReadLaunchStatus());
 
-    CHECK_ACL(aclrtSynchronizeStream(stream));
-    CHECK_ACL(aclrtMemcpy(y, outputSize, dev_output, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
-    return ACL_SUCCESS;
+    return FftSyncCopyOutput(stream, y, dev_output, outputSize);
 }
 
 static aclError AclfftIrfft1DFftInner(

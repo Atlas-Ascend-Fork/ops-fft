@@ -319,7 +319,9 @@ template<typename Launch>
 inline aclError ExecuteFft3(DeviceBuffers &dev, float *y, size_t outputSize, void *stream,
                             uint32_t coreNum, Launch launch)
 {
-    launch(coreNum, stream, dev);
+    // 发射状态消费（issue #715）：launch 回调透传内核发射错误码，发射失败即返，
+    // 不再继续执行同步与输出回拷（避免回拷未初始化输出）
+    CHECK_ACL(launch(coreNum, stream, dev));
     return dev.CopyOutput(y, outputSize, stream);
 }
 

@@ -153,12 +153,18 @@ static aclError LaunchR2CFftKernel(int64_t fftN, std::vector<int64_t> &radixVec,
     CHECK_ACL(aclrtGetHardwareSyncAddr((void**)&sync));
     const int idx = (aivSplitWay >= 1 && aivSplitWay <= 3) ? aivSplitWay : 1;
     const int variant = (parity == 1) ? idx : idx + 16;
+// 发射状态检查（issue #715）：宏内发射前预清线程残留错误，发射为独立语句，
+// 经 CHECK_ACL(FftReadLaunchStatus()) 消费发射状态，失败带日志直接返回（对齐 ops-blas #1788/#1789 口径）
 #define LAUNCH_R2C_VARIANT(NAME, IDX)                                                                              \
-    FFT1DR2CFftKernel::fft_r2c_##IDX##NAME<<<needCoreNum, nullptr, stream>>>(                                      \
-        (__gm__ uint8_t*)sync, (__gm__ float*)dev.in.get(), (__gm__ uint32_t*)dev.inIdx.get(),                     \
-        (__gm__ float*)dev.a.get(), (__gm__ float*)dev.b.get(), (__gm__ uint32_t*)dev.outIdx.get(),                \
-        (__gm__ float*)dev.dft.get(), (__gm__ float*)dev.tw.get(), (__gm__ int32_t*)dev.radix.get(),               \
-        (__gm__ float*)dev.out.get(), (__gm__ float*)dev.ws.get(), (__gm__ uint8_t*)dev.til.get())
+    do {                                                                                                           \
+        (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);                                                              \
+        FFT1DR2CFftKernel::fft_r2c_##IDX##NAME<<<needCoreNum, nullptr, stream>>>(                                  \
+            (__gm__ uint8_t*)sync, (__gm__ float*)dev.in.get(), (__gm__ uint32_t*)dev.inIdx.get(),                 \
+            (__gm__ float*)dev.a.get(), (__gm__ float*)dev.b.get(), (__gm__ uint32_t*)dev.outIdx.get(),            \
+            (__gm__ float*)dev.dft.get(), (__gm__ float*)dev.tw.get(), (__gm__ int32_t*)dev.radix.get(),           \
+            (__gm__ float*)dev.out.get(), (__gm__ float*)dev.ws.get(), (__gm__ uint8_t*)dev.til.get());            \
+        CHECK_ACL(FftReadLaunchStatus());                                                                  \
+    } while (0)
     switch (variant) {
         case 1: LAUNCH_R2C_VARIANT(_odd, 1); break;
         case 2: LAUNCH_R2C_VARIANT(_odd, 2); break;

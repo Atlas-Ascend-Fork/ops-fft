@@ -161,14 +161,12 @@ static aclError AclfftRfft1DR2CFft2Inner(float *x, float *y, uint32_t n,
     // 输出含未初始化内存；对齐 fft1 路径 issue #215 的清零口径
     CHECK_ACL(aclrtMemset(dev.output.get(), outputSize, 0, outputSize));
 
+    // 发射状态检查（issue #715）：预清线程残留错误，发射后经 CHECK_ACL(FftReadLaunchStatus()) 消费发射状态
+    (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);
     Rfft1DR2CFft2Kernel::fft2_r2c<<<coreNum, nullptr, stream>>>(
-        (__gm__ uint8_t *)dev.input.get(),
-        (__gm__ uint8_t *)dev.output.get(),
-        (__gm__ uint8_t *)dev.workspace.get(),
-        (__gm__ uint8_t *)dev.twiddle.get(),
-        (__gm__ uint8_t *)dev.gather.get(),
-        (__gm__ uint8_t *)dev.tiling.get()
-    );
+        (__gm__ uint8_t *)dev.input.get(), (__gm__ uint8_t *)dev.output.get(), (__gm__ uint8_t *)dev.workspace.get(),
+        (__gm__ uint8_t *)dev.twiddle.get(), (__gm__ uint8_t *)dev.gather.get(), (__gm__ uint8_t *)dev.tiling.get());
+    CHECK_ACL(FftReadLaunchStatus());
 
     return RfftHost::CompleteFft(dev, y, outputSize, stream);
 }

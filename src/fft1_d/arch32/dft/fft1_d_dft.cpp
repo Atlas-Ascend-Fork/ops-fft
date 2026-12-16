@@ -244,15 +244,13 @@ static aclError RunFft1DDftDevice(float* x, float* y, void* stream, uint32_t cor
 
     // Call host-side launcher (must be implemented to actually launch kernel)
 
+    // 发射状态检查（issue #715）：预清线程残留错误，发射后经 CHECK_ACL(FftReadLaunchStatus()) 消费发射状态
+    (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);
     dft<<<coreNum, nullptr, stream>>>(
         (__gm__ float*)dev_a, (__gm__ float*)dev_b, (__gm__ float*)dev_c, (__gm__ uint8_t*)workspace_ptr, tilingData);
+    CHECK_ACL(FftReadLaunchStatus());
 
-    CHECK_ACL(aclrtSynchronizeStream(stream));
-
-    // Copy device output back to host
-    CHECK_ACL(aclrtMemcpy(y, outputSize, dev_c, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
-
-    return ACL_SUCCESS;
+    return FftSyncCopyOutput(stream, y, dev_c, outputSize);
 }
 
 extern "C" aclError aclfftFft1DDft(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward, void* stream)

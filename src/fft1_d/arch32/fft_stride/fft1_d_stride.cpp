@@ -222,13 +222,14 @@ static aclError RunFft1DStrideDevice(
     uint8_t* sync = nullptr;
     CHECK_ACL(aclrtGetHardwareSyncAddr((void**)&sync));
 
+    // 发射状态检查（issue #715）：预清线程残留错误，发射后经 CHECK_ACL(FftReadLaunchStatus()) 消费发射状态
+    (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);
     FFT1DStrideKernel::fft_stride<<<coreNum, nullptr, stream>>>(
         (__gm__ uint8_t*)sync, (__gm__ float*)dev_input, (__gm__ float*)dev_s_matrix, (__gm__ float*)dev_output,
         (__gm__ float*)dev_workspace, (__gm__ uint8_t*)dev_tiling);
+    CHECK_ACL(FftReadLaunchStatus());
 
-    CHECK_ACL(aclrtSynchronizeStream(stream));
-    CHECK_ACL(aclrtMemcpy(y, outputSize, dev_output, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
-    return ACL_SUCCESS;
+    return FftSyncCopyOutput(stream, y, dev_output, outputSize);
 }
 
 static aclError AclfftFft1DStrideInner(

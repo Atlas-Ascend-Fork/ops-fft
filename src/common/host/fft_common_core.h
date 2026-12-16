@@ -49,6 +49,30 @@ constexpr double K_2PI = 2 * K_PI;
         }                                                                                            \
     } while (0)
 
+// 直调内核发射状态读取（issue #715）：aicore 编译器限制 <<<>>> 发射表达式不可作
+// 右值，发射必须保持独立语句，无法用 CHECK_ACL 直接包裹；统一口径为发射前由调用方
+// (void)FftReadLaunchStatus() 预清线程残留错误（避免误吞历史失败），发射后经
+// CHECK_ACL(FftReadLaunchStatus()) 消费发射状态，失败带 [ops-fft] 日志并返回真实
+// 发射错误码，调用方不再进入同步/回拷阶段（对齐 ops-blas #1788/#1789 整改口径）。
+// 以 inline 函数而非函数式宏承载失败分支（宏内 return 属禁用形态）
+inline aclError FftReadLaunchStatus()
+{
+    aclError status = aclrtGetLastError(ACL_RT_THREAD_LEVEL);
+    if (status != ACL_SUCCESS) {
+        std::cerr << "[ops-fft] kernel launch failed: " << status << std::endl;
+    }
+    return status;
+}
+
+// 设备侧收尾公共助手（issue #715 配套收敛）：同步流 + D2H 回拷输出，供直调发射点
+// 所在设备阶段函数以单行调用替代尾部 sync/copy 二段式，收敛触碰函数规模
+inline aclError FftSyncCopyOutput(void* stream, void* y, const void* devOutput, size_t outputSize)
+{
+    CHECK_ACL(aclrtSynchronizeStream(stream));
+    CHECK_ACL(aclrtMemcpy(y, outputSize, devOutput, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
+    return ACL_SUCCESS;
+}
+
 // 自定义删除器，安全处理空指针
 struct AclrtFreeDeleter {
     void operator()(void* ptr) const

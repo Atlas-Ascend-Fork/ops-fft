@@ -25,12 +25,15 @@
 #include "kernel_tiling/kernel_tiling.h"
 #include "../../rfft1_d.h"
 #include "../../rfft1_d_size_utils.h"
+// 发射状态消费（issue #715）与收敛助手（FftReadLaunchStatus/FftSyncCopyOutput）来自
+// fft_common_core.h；本文件原 INIT_VALUE/CHECK_ACL/AclrtFreeDeleter 三处本地重复
+// 定义与该头逐字相同（#93 同款），一并收敛删除
+#include "fft_common_core.h"
 
 static const uint32_t COMPLEX_PART = 2;
-static const double INIT_VALUE = 0.;
 static const uint32_t DFT_BORDER_VALUE = 4096;
 static const uint32_t RFFT_SYMMETRY_DIVISOR = 2;
-// 归一化值域与 rfft1_d.h 文档对齐：0=BACKWARD（不缩放）、1=ORTHO（1/sqrt(n)）、2=FORWARD（1/n）（issue #82）
+// 归一化值域与 rfft1_d.h 文档对齐（0=BACKWARD（不缩放）、1=ORTHO（1/sqrt(n)）、2=FORWARD（1/n））（issue #82）
 static const uint32_t BACKWARD = 0;
 static const uint32_t FORWARD = 2;
 
@@ -44,24 +47,8 @@ static inline size_t DftMatrPadLen(size_t n)
     return n + (Pad - n % Pad);
 }
 
-// ACL 错误检查宏：失败时返回真实 aclError 而非魔数 1（issue #93，与 fft_common_core.h 同款）
-#define CHECK_ACL(call)                                                                              \
-    do {                                                                                             \
-        aclError err = (call);                                                                       \
-        if (err != ACL_SUCCESS) {                                                                    \
-            std::cerr << "ACL error: " << err << " at " << __FILE__ << ":" << __LINE__ << std::endl; \
-            return err;                                                                              \
-        }                                                                                            \
-    } while (0)
-
-struct AclrtFreeDeleter {
-    void operator()(void* ptr) const
-    {
-        if (ptr != nullptr) {
-            aclrtFree(ptr);
-        }
-    }
-};
+// CHECK_ACL 宏与 AclrtFreeDeleter 删除器不再本地重复定义（issue #715 收敛）：
+// 与 fft_common_core.h 逐字同款（#93），统一消费该头定义
 
 // CalcCooleyTukeyFactors / CalcBluesteinFactors 已删除（issue #99/#272/#407）：
 // 前者仅在不可达分支写入 factors（issue #99）；后者产物 factors/prevRadices 等
@@ -235,13 +222,14 @@ static aclError RunRfft1DFastDftDevice(
         return ret;
     }
 
+    // 发射状态检查（issue #715）：预清线程残留错误，发射后经 CHECK_ACL(FftReadLaunchStatus()) 消费发射状态
+    (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);
     rfft1_d_fast_dft<<<coreNum, nullptr, stream>>>(
         (__gm__ uint8_t*)dev_x, (__gm__ uint8_t*)dev_dft, (__gm__ uint8_t*)dev_y, (__gm__ uint8_t*)workspace_ptr,
         tilingData);
+    CHECK_ACL(FftReadLaunchStatus());
 
-    CHECK_ACL(aclrtSynchronizeStream(stream));
-    CHECK_ACL(aclrtMemcpy(y, outputSize, dev_y, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
-    return ACL_SUCCESS;
+    return FftSyncCopyOutput(stream, y, dev_y, outputSize);
 }
 
 static aclError AclfftRfft1DInner(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, void* stream)

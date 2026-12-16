@@ -28,6 +28,8 @@ constexpr int ACL_SUCCESS = 0;
 constexpr int ACL_ERROR_INVALID_PARAM = 100000;
 constexpr int ACL_ERROR_INTERNAL_ERROR = 500000;
 constexpr int ACL_MEMCPY_DEVICE_TO_HOST = 1;
+constexpr int ACL_RT_THREAD_LEVEL = 0;
+inline aclError aclrtGetLastError(int) { return ACL_SUCCESS; }
 inline aclError aclrtGetHardwareSyncAddr(void**) { return ACL_SUCCESS; }
 inline aclError aclrtSynchronizeStream(void*) { return ACL_SUCCESS; }
 inline aclError aclrtMemcpy(void*, size_t, const void*, size_t, int) {

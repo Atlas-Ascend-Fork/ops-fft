@@ -266,14 +266,15 @@ static aclError AclfftFft1DBInner(float *x, float *y, uint32_t n, int32_t norm,
 
     uint8_t *sync = nullptr;
     CHECK_ACL(aclrtGetHardwareSyncAddr((void **)&sync));
+    // 发射状态检查（issue #715）：预清线程残留错误，发射后经 CHECK_ACL(FftReadLaunchStatus()) 消费发射状态
+    (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);
     FFT1DBKernel::fft_b<<<needCoreNum, nullptr, stream>>>(
         (__gm__ uint8_t *)sync, (__gm__ float *)dev.input.get(), (__gm__ float *)dev.wMatrix.get(),
         (__gm__ float *)dev.tMatrix.get(), (__gm__ int32_t *)dev.index.get(), (__gm__ float *)dev.output.get(),
         (__gm__ float *)dev.workspace.get(), (__gm__ uint8_t *)dev.tiling.get());
+    CHECK_ACL(FftReadLaunchStatus());
 
-    CHECK_ACL(aclrtSynchronizeStream(stream));
-    CHECK_ACL(aclrtMemcpy(y, outputSize, dev.output.get(), outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
-    return ACL_SUCCESS;
+    return FftSyncCopyOutput(stream, y, dev.output.get(), outputSize);
 }
 
 extern "C" aclError aclfftFft1DB(float *x, float *y, uint32_t n, int32_t norm,

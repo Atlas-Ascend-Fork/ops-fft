@@ -61,6 +61,10 @@ STUB_HEADERS = {
         "    return ACL_SUCCESS;\n"
         "}\n"
         "inline aclError aclrtSynchronizeStream(void*) { return ACL_SUCCESS; }\n"
+        # issue #715：fft_common_core.h 的 FftReadLaunchStatus/FftSyncCopyOutput 内联
+        # 助手引用线程级错误码 API，stub 补声明保证 TU 可解析
+        "constexpr int ACL_RT_THREAD_LEVEL = 0;\n"
+        "inline aclError aclrtGetLastError(int) { return ACL_SUCCESS; }\n"
         "inline aclError aclrtGetHardwareSyncAddr(void** addr) {\n"
         "    *addr = reinterpret_cast<void*>(0x1);\n"
         "    return ACL_SUCCESS;\n"

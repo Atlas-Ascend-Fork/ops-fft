@@ -235,9 +235,12 @@ static aclError RunRfft1DR2CFft5Device(
     RfftHost::BufferSizes sizes{inputSize, outputSize, workSize, twiddleSize, gatherSize, tilingSize, 0};
     CHECK_ACL(dev.Prepare(sizes, x, host.twiddle.get(), host.gather.get(), &tilingData));
 
+    // 发射状态检查（issue #715）：预清线程残留错误，发射后经 CHECK_ACL(FftReadLaunchStatus()) 消费发射状态
+    (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);
     Rfft1DR2CFft5Kernel::fft5_r2c<<<coreNum, nullptr, stream>>>(
         (__gm__ uint8_t*)dev.input.get(), (__gm__ uint8_t*)dev.output.get(), (__gm__ uint8_t*)dev.workspace.get(),
         (__gm__ uint8_t*)dev.twiddle.get(), (__gm__ uint8_t*)dev.gather.get(), (__gm__ uint8_t*)dev.tiling.get());
+    CHECK_ACL(FftReadLaunchStatus());
 
     return RfftHost::CompleteFft(dev, y, outputSize, stream);
 }

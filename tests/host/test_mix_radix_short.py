@@ -29,6 +29,14 @@ STUB_HEADERS = {
         "constexpr aclError ACL_SUCCESS = 0;\n"
         "inline aclError aclrtFree(void*) { return ACL_SUCCESS; }\n"
         "inline aclError aclrtFreeHost(void*) { return ACL_SUCCESS; }\n"
+        # issue #715：fft_common_core.h 新增 FftSyncCopyOutput/FftReadLaunchStatus
+        # 内联助手引用同步/回拷/线程级错误码 API，stub 须提供声明保证 TU 可解析
+        # （对齐 test_r2c_fft3_entry_n_range 口径）
+        "constexpr int ACL_RT_THREAD_LEVEL = 0;\n"
+        "inline aclError aclrtGetLastError(int) { return ACL_SUCCESS; }\n"
+        "inline aclError aclrtSynchronizeStream(void*) { return ACL_SUCCESS; }\n"
+        "inline aclError aclrtMemcpy(void*, size_t, const void*, size_t, int) { return ACL_SUCCESS; }\n"
+        "constexpr int ACL_MEMCPY_DEVICE_TO_HOST = 1;\n"
     ),
 }
 

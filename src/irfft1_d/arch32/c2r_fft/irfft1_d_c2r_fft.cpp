@@ -20,63 +20,75 @@
 
 /* ======================== C2R-specific: InitInputOutputIndex + InitABTable ======================== */
 
-static void GenInputIndex(int64_t fftN, int parity, std::vector<uint32_t>& inputIndex)
+// parity == 1（奇序列）分支：前半段回序偶对 + 尾部余量 gather 下标
+static void GenInputIndexOdd(int64_t fftN, std::vector<uint32_t>& inputIndex)
 {
-    int64_t n = fftN * 2;
-    inputIndex.assign(BIASC_SIZE * 4, 0);
-    if (parity == 1) {
-        if ((fftN / 2 * 2 > BIASC_SIZE)) {
-            uint32_t idx_size = BIASC_SIZE;
-            for (uint32_t i = 0; i < idx_size / 2; i++) {
-                inputIndex[i * 2] = (uint32_t)((idx_size - i * 2) * sizeof(float));
-                inputIndex[i * 2 + 1] = (uint32_t)((idx_size - i * 2 + 1) * sizeof(float));
-            }
-            for (uint32_t i = 0; i < idx_size / 2; i++) {
-                inputIndex[idx_size + i * 2] = (uint32_t)((idx_size - i * 2 - 2) * sizeof(float));
-                inputIndex[idx_size + i * 2 + 1] = (uint32_t)((idx_size - i * 2 - 1) * sizeof(float));
-            }
-            uint32_t idx_remain = (uint32_t)((fftN / 2 * 2) % BIASC_SIZE);
-            for (uint32_t i = 0; i < idx_remain / 2; i++) {
-                inputIndex[idx_size * 2 + i * 2] = (uint32_t)((idx_remain - i * 2 - 2) * sizeof(float));
-                inputIndex[idx_size * 2 + i * 2 + 1] = (uint32_t)((idx_remain - i * 2 - 1) * sizeof(float));
-            }
-        } else {
-            uint32_t idx_size = (uint32_t)(fftN / 2) * 2;
-            for (uint32_t i = 0; i < idx_size / 2; i++) {
-                inputIndex[i * 2] = (uint32_t)((idx_size + 2 - i * 2 - 2) * sizeof(float));
-                inputIndex[i * 2 + 1] = (uint32_t)((idx_size + 2 - i * 2 - 1) * sizeof(float));
-            }
+    if ((fftN / 2 * 2 > BIASC_SIZE)) {
+        uint32_t idx_size = BIASC_SIZE;
+        for (uint32_t i = 0; i < idx_size / 2; i++) {
+            inputIndex[i * 2] = (uint32_t)((idx_size - i * 2) * sizeof(float));
+            inputIndex[i * 2 + 1] = (uint32_t)((idx_size - i * 2 + 1) * sizeof(float));
+        }
+        for (uint32_t i = 0; i < idx_size / 2; i++) {
+            inputIndex[idx_size + i * 2] = (uint32_t)((idx_size - i * 2 - 2) * sizeof(float));
+            inputIndex[idx_size + i * 2 + 1] = (uint32_t)((idx_size - i * 2 - 1) * sizeof(float));
+        }
+        uint32_t idx_remain = (uint32_t)((fftN / 2 * 2) % BIASC_SIZE);
+        for (uint32_t i = 0; i < idx_remain / 2; i++) {
+            inputIndex[idx_size * 2 + i * 2] = (uint32_t)((idx_remain - i * 2 - 2) * sizeof(float));
+            inputIndex[idx_size * 2 + i * 2 + 1] = (uint32_t)((idx_remain - i * 2 - 1) * sizeof(float));
         }
     } else {
-        int64_t indexSize = (n >= BIASC_SIZE) ? BIAS_SIZE : ((n / 2 + 63) / 64) * 64;
-        if (indexSize == BIAS_SIZE) {
-            if (n > BIASC_SIZE) {
-                for (uint32_t i = 0; i < (uint32_t)indexSize; i++)
-                    inputIndex[i] = (uint32_t)((BIAS_SIZE - 1 - i) * sizeof(float));
-                uint32_t remainSize = (uint32_t)((n + 2) % BIASC_SIZE);
-                for (uint32_t i = 0; i < remainSize / 2; i++)
-                    inputIndex[indexSize + i] = (uint32_t)((remainSize / 2 - 1 - i) * sizeof(float));
-            } else {
-                if (n == BIASC_SIZE) {
-                    for (int i = 0; i < (n / 2); i++)
-                        inputIndex[i] = (uint32_t)((n / 2 - i - 1) * sizeof(float));
-                } else {
-                    for (int i = 0; i < (n / 2); i++)
-                        inputIndex[i] = (uint32_t)((n / 2 - i) * sizeof(float));
-                }
-                int32_t gather_num = (int32_t)(n + 2);
-                int32_t index_size_padding = ((gather_num / 2 + 63) / 64) * 64;
-                for (int i = (n / 2); i < index_size_padding; i++)
-                    inputIndex[i] = 0;
-            }
+        uint32_t idx_size = (uint32_t)(fftN / 2) * 2;
+        for (uint32_t i = 0; i < idx_size / 2; i++) {
+            inputIndex[i * 2] = (uint32_t)((idx_size + 2 - i * 2 - 2) * sizeof(float));
+            inputIndex[i * 2 + 1] = (uint32_t)((idx_size + 2 - i * 2 - 1) * sizeof(float));
+        }
+    }
+}
+
+// parity != 1（偶序列）分支：n 为实序列点数（fftN * 2）
+static void GenInputIndexEven(int64_t n, std::vector<uint32_t>& inputIndex)
+{
+    int64_t indexSize = (n >= BIASC_SIZE) ? BIAS_SIZE : ((n / 2 + 63) / 64) * 64;
+    if (indexSize == BIAS_SIZE) {
+        if (n > BIASC_SIZE) {
+            for (uint32_t i = 0; i < (uint32_t)indexSize; i++)
+                inputIndex[i] = (uint32_t)((BIAS_SIZE - 1 - i) * sizeof(float));
+            uint32_t remainSize = (uint32_t)((n + 2) % BIASC_SIZE);
+            for (uint32_t i = 0; i < remainSize / 2; i++)
+                inputIndex[indexSize + i] = (uint32_t)((remainSize / 2 - 1 - i) * sizeof(float));
         } else {
-            for (int i = 0; i < (n / 2); i++)
-                inputIndex[i] = (uint32_t)((n / 2 - i) * sizeof(float));
+            if (n == BIASC_SIZE) {
+                for (int i = 0; i < (n / 2); i++)
+                    inputIndex[i] = (uint32_t)((n / 2 - i - 1) * sizeof(float));
+            } else {
+                for (int i = 0; i < (n / 2); i++)
+                    inputIndex[i] = (uint32_t)((n / 2 - i) * sizeof(float));
+            }
             int32_t gather_num = (int32_t)(n + 2);
             int32_t index_size_padding = ((gather_num / 2 + 63) / 64) * 64;
             for (int i = (n / 2); i < index_size_padding; i++)
                 inputIndex[i] = 0;
         }
+    } else {
+        for (int i = 0; i < (n / 2); i++)
+            inputIndex[i] = (uint32_t)((n / 2 - i) * sizeof(float));
+        int32_t gather_num = (int32_t)(n + 2);
+        int32_t index_size_padding = ((gather_num / 2 + 63) / 64) * 64;
+        for (int i = (n / 2); i < index_size_padding; i++)
+            inputIndex[i] = 0;
+    }
+}
+
+static void GenInputIndex(int64_t fftN, int parity, std::vector<uint32_t>& inputIndex)
+{
+    int64_t n = fftN * 2;
+    inputIndex.assign(BIASC_SIZE * 4, 0);
+    if (parity == 1) {
+        GenInputIndexOdd(fftN, inputIndex);
+    } else {
+        GenInputIndexEven(n, inputIndex);
     }
 }
 
@@ -185,12 +197,18 @@ static aclError LaunchC2RFftKernel(int64_t fftN, std::vector<int64_t> &radixVec,
     CHECK_ACL(aclrtGetHardwareSyncAddr((void**)&sync));
     const int idx = (aivSplitWay >= 1 && aivSplitWay <= 3) ? aivSplitWay : 1;
     const int variant = (parity == 1) ? idx : idx + 16;
+// 发射状态检查（issue #715）：宏内发射前预清线程残留错误，发射为独立语句，
+// 经 CHECK_ACL(FftReadLaunchStatus()) 消费发射状态，失败带日志直接返回（对齐 ops-blas #1788/#1789 口径）
 #define LAUNCH_C2R_VARIANT(NAME, IDX)                                                                              \
-    FFT1DC2RFftKernel::fft_c2r_##IDX##NAME<<<needCoreNum, nullptr, stream>>>(                                      \
-        (__gm__ uint8_t*)sync, (__gm__ float*)dev.in.get(), (__gm__ uint32_t*)dev.inIdx.get(),                     \
-        (__gm__ float*)dev.a.get(), (__gm__ float*)dev.b.get(), (__gm__ uint32_t*)dev.outIdx.get(),                \
-        (__gm__ float*)dev.dft.get(), (__gm__ float*)dev.tw.get(), (__gm__ int32_t*)dev.radix.get(),               \
-        (__gm__ float*)dev.out.get(), (__gm__ float*)dev.ws.get(), (__gm__ uint8_t*)dev.til.get())
+    do {                                                                                                           \
+        (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);                                                              \
+        FFT1DC2RFftKernel::fft_c2r_##IDX##NAME<<<needCoreNum, nullptr, stream>>>(                                  \
+            (__gm__ uint8_t*)sync, (__gm__ float*)dev.in.get(), (__gm__ uint32_t*)dev.inIdx.get(),                 \
+            (__gm__ float*)dev.a.get(), (__gm__ float*)dev.b.get(), (__gm__ uint32_t*)dev.outIdx.get(),            \
+            (__gm__ float*)dev.dft.get(), (__gm__ float*)dev.tw.get(), (__gm__ int32_t*)dev.radix.get(),           \
+            (__gm__ float*)dev.out.get(), (__gm__ float*)dev.ws.get(), (__gm__ uint8_t*)dev.til.get());            \
+        CHECK_ACL(FftReadLaunchStatus());                                                                  \
+    } while (0)
     switch (variant) {
         case 1: LAUNCH_C2R_VARIANT(_odd, 1); break;
         case 2: LAUNCH_C2R_VARIANT(_odd, 2); break;

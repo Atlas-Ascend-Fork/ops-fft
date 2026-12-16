@@ -250,14 +250,15 @@ static aclError RunFft1DC2CDevice(
     // radix_list 死代码移除（issue #149）：内核仅从 tiling_buf 读取 radix 信息
     // （radixListLen_ / radix_arr 均在 tiling 内），radix_list 参数从未被解引用，
     // 不再分配/构表/H2D 拷贝，传 nullptr 占位保持 kernel 参数签名不变
+    // 发射状态检查（issue #715）：预清线程残留错误，发射后经 CHECK_ACL(FftReadLaunchStatus()) 消费发射状态
+    (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);
     fft_c2c_arch35_multi_core<<<coreNum, nullptr, stream>>>(
         (__gm__ float*)dev_input, (__gm__ float*)dev_dft_matrix, (__gm__ float*)dev_tw_matrix,
         nullptr,  // radix_list：内核不消费（issue #149），传 nullptr 占位
         (__gm__ float*)dev_output, (__gm__ float*)dev_workspace, (__gm__ uint8_t*)dev_tiling);
+    CHECK_ACL(FftReadLaunchStatus());
 
-    CHECK_ACL(aclrtSynchronizeStream(stream));
-    CHECK_ACL(aclrtMemcpy(y, outputSize, dev_output, outputSize, ACL_MEMCPY_DEVICE_TO_HOST));
-    return ACL_SUCCESS;
+    return FftSyncCopyOutput(stream, y, dev_output, outputSize);
 }
 
 static aclError AclfftFft1DC2CInner(

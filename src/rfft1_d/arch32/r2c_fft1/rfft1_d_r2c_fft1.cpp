@@ -139,9 +139,12 @@ static aclError RunRfft1DR2CFft1Device(
     // 旧 DFT 路径曾显式写 0）。启动前将输出缓冲清零，保证该槽位确定性为 0。
     CHECK_ACL(aclrtMemset(dev.output.get(), outputSize, 0, outputSize));
 
+    // 发射状态检查（issue #715）：预清线程残留错误，发射后经 CHECK_ACL(FftReadLaunchStatus()) 消费发射状态
+    (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);
     Rfft1DR2CFft1Kernel::fft1_r2c<<<coreNum, nullptr, stream>>>(
         (__gm__ uint8_t*)dev.input.get(), (__gm__ uint8_t*)dev.output.get(), (__gm__ uint8_t*)dev.twiddle.get(),
         (__gm__ uint8_t*)dev.gather.get(), (__gm__ uint8_t*)dev.tiling.get());
+    CHECK_ACL(FftReadLaunchStatus());
 
     CHECK_ACL(dev.CopyOutput(y, outputSize, stream));
 
