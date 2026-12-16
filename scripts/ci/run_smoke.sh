@@ -55,7 +55,8 @@ if [ $# -eq 0 ] || { [ $# -eq 1 ] && [ "$1" = all ]; }; then
     reason=all
 elif [ $# -eq 1 ] && [ -f "$1" ]; then
     filelist=$(realpath "$1")
-    if [ ! -s "${filelist}" ]; then
+    # A blank-only list must not be mistaken for a documentation-only change.
+    if ! LC_ALL=C grep -q '[^[:space:]]' -- "${filelist}"; then
         echo "[ERROR] PR changed-file list is empty: ${filelist}" >&2
         exit 2
     fi
