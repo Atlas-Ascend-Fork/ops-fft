@@ -206,9 +206,11 @@ __aicore__ __inline__ __attribute__((always_inline)) void matrix_dot_kernel(
 
         WaitFlagDev(static_cast<int64_t>(flag) + 4);
 
-        int64_t data_in_index = (static_cast<int64_t>(group_id) * 2 + static_cast<int64_t>(flag)) * batch_len * tile_M0 * tile_N0 + tile_N1_idx * tile_N0;
-        copy_gm2ubuf(buf_tmp_real, workspace_tensor[data_in_index], batch_actual, N1_per_aiv * tile_N0, tile_M0 * tile_N0,
-                     N1_per_aiv * tile_N0);
+        int64_t data_in_index =
+            (static_cast<int64_t>(group_id) * 2 + static_cast<int64_t>(flag)) * batch_len * tile_M0 * tile_N0 +
+            tile_N1_idx * tile_N0;
+        copy_gm2ubuf(buf_tmp_real, workspace_tensor[data_in_index], batch_actual, N1_per_aiv * tile_N0,
+                     tile_M0 * tile_N0, N1_per_aiv * tile_N0);
 
         FftsCrossCoreSync<PIPE_MTE2, 2>(flag + 2);
 
@@ -223,7 +225,8 @@ __aicore__ __inline__ __attribute__((always_inline)) void matrix_dot_kernel(
                     out_N1_idx * tile_M0 * tile_N0 + N2_idx * 2 * N1 * tile_N0 + tile_N1_idx * tile_N0;
                 copy_gm2ubuf(buf_tw_matrix_real[tile_N0], gm_tw_matrix_tensor[data_tw_matrix_index + 2 * tile_N0],
                              N1_per_aiv / 2 - 1, tile_N0, 2 * tile_N0, tile_N0);
-                copy_gm2ubuf(buf_tw_matrix_imag[tile_N0], gm_tw_matrix_tensor[data_tw_matrix_index + tile_N0 + 2 * tile_N0],
+                copy_gm2ubuf(buf_tw_matrix_imag[tile_N0],
+                             gm_tw_matrix_tensor[data_tw_matrix_index + tile_N0 + 2 * tile_N0],
                              N1_per_aiv / 2 - 1, tile_N0, 2 * tile_N0, tile_N0);
 
                 SET_FLAG(MTE2, V, tw_event_id);
@@ -236,8 +239,8 @@ __aicore__ __inline__ __attribute__((always_inline)) void matrix_dot_kernel(
                     out_N1_idx * tile_M0 * tile_N0 + N2_idx * 2 * N1 * tile_N0 + tile_N1_idx * tile_N0;
                 copy_gm2ubuf(buf_tw_matrix_real, gm_tw_matrix_tensor[data_tw_matrix_index], N1_per_aiv / 2, tile_N0,
                              2 * tile_N0, tile_N0);
-                copy_gm2ubuf(buf_tw_matrix_imag, gm_tw_matrix_tensor[data_tw_matrix_index + tile_N0], N1_per_aiv / 2, tile_N0,
-                             2 * tile_N0, tile_N0);
+                copy_gm2ubuf(buf_tw_matrix_imag, gm_tw_matrix_tensor[data_tw_matrix_index + tile_N0], N1_per_aiv / 2,
+                             tile_N0, 2 * tile_N0, tile_N0);
 
                 SET_FLAG(MTE2, V, tw_event_id);
                 WAIT_FLAG(MTE2, V, tw_event_id);
@@ -310,9 +313,11 @@ __aicore__ __inline__ __attribute__((always_inline)) void matrix_dot_kernel(
             is_vec_padding) {  // 需要将数据排布成(batch, N0, 2 * N1, ROUND(N2, tile_N0))，该条件中 ROUND(N2, tile_N0)=tile_N0
             PIPE_BARRIER(V);
             AscendC::DataCopy(buf_input_real, buf_tmp_real,
-                AscendC::DataCopyParams(batch_actual * half_M0, tile_N0 / C0_SIZE, 0, (2 * tile_N0 - tile_N0) / C0_SIZE));
+                AscendC::DataCopyParams(batch_actual * half_M0, tile_N0 / C0_SIZE, 0,
+                                        (2 * tile_N0 - tile_N0) / C0_SIZE));
             AscendC::DataCopy(buf_input_real[tile_N0], buf_tmp_imag,
-                AscendC::DataCopyParams(batch_actual * half_M0, tile_N0 / C0_SIZE, 0, (2 * tile_N0 - tile_N0) / C0_SIZE));
+                AscendC::DataCopyParams(batch_actual * half_M0, tile_N0 / C0_SIZE, 0,
+                                        (2 * tile_N0 - tile_N0) / C0_SIZE));
             SET_FLAG(V, MTE3, event_id);
             WAIT_FLAG(V, MTE3, event_id);
 
@@ -361,9 +366,11 @@ __aicore__ __inline__ __attribute__((always_inline)) void matrix_dot_kernel(
                        step_len - 3) {  // 需要将数据排布成(batch, N0, 2 * N1, ROUND(N2, tile_N0))
             PIPE_BARRIER(V);
             AscendC::DataCopy(buf_input_real, buf_tmp_real,
-                AscendC::DataCopyParams(batch_actual * half_M0, tile_N0 / C0_SIZE, 0, (2 * tile_N0 - tile_N0) / C0_SIZE));
+                AscendC::DataCopyParams(batch_actual * half_M0, tile_N0 / C0_SIZE, 0,
+                                        (2 * tile_N0 - tile_N0) / C0_SIZE));
             AscendC::DataCopy(buf_input_real[tile_N0], buf_tmp_imag,
-                AscendC::DataCopyParams(batch_actual * half_M0, tile_N0 / C0_SIZE, 0, (2 * tile_N0 - tile_N0) / C0_SIZE));
+                AscendC::DataCopyParams(batch_actual * half_M0, tile_N0 / C0_SIZE, 0,
+                                        (2 * tile_N0 - tile_N0) / C0_SIZE));
             SET_FLAG(V, MTE3, event_id);
             WAIT_FLAG(V, MTE3, event_id);
             int64_t N2_padding_add_16 = (next_N1 * ROUND(next_N2, next_tile_N0));
@@ -485,9 +492,11 @@ __aicore__ __inline__ __attribute__((always_inline)) void matrix_dot_kernel(
             } else if (step_index != step_len - 2 && step_index == 0) {
                 PIPE_BARRIER(V);
                 AscendC::DataCopy(buf_input_real, buf_tmp_real,
-                    AscendC::DataCopyParams(batch_actual * half_M0, tile_N0 / C0_SIZE, 0, (2 * tile_N0 - tile_N0) / C0_SIZE));
+                    AscendC::DataCopyParams(batch_actual * half_M0, tile_N0 / C0_SIZE, 0,
+                                        (2 * tile_N0 - tile_N0) / C0_SIZE));
                 AscendC::DataCopy(buf_input_real[tile_N0], buf_tmp_imag,
-                    AscendC::DataCopyParams(batch_actual * half_M0, tile_N0 / C0_SIZE, 0, (2 * tile_N0 - tile_N0) / C0_SIZE));
+                    AscendC::DataCopyParams(batch_actual * half_M0, tile_N0 / C0_SIZE, 0,
+                                        (2 * tile_N0 - tile_N0) / C0_SIZE));
                 SET_FLAG(V, MTE3, event_id);
                 WAIT_FLAG(V, MTE3, event_id);
                 int64_t data_out_index = (batch_len_idx * batch_len) * N1 * 2 * N2 +
@@ -506,10 +515,10 @@ __aicore__ __inline__ __attribute__((always_inline)) void matrix_dot_kernel(
                     int64_t data_out_index = batch_idx * N1 * N0 * N2_2_padding +
                                              (out_N1_idx * tile_M0 / 2 + tile_N1_idx / 2) * N0 * N2_2_padding +
                                              N0_idx * N2_2_padding + N2_idx * tile_N0;
-                    copy_ubuf2gm(gm_output_tensor[data_out_index], buf_tmp_real[j * half_M0 * tile_N0], half_M0, N2_actual,
-                                 N2_round, N0 * N2_2_padding);
-                    copy_ubuf2gm(gm_output_tensor[data_out_index + N2_2_padding / 2], buf_tmp_imag[j * half_M0 * tile_N0],
-                                 half_M0, N2_actual, N2_round, N0 * N2_2_padding);
+                    copy_ubuf2gm(gm_output_tensor[data_out_index], buf_tmp_real[j * half_M0 * tile_N0], half_M0,
+                                 N2_actual, N2_round, N0 * N2_2_padding);
+                    copy_ubuf2gm(gm_output_tensor[data_out_index + N2_2_padding / 2],
+                                 buf_tmp_imag[j * half_M0 * tile_N0], half_M0, N2_actual, N2_round, N0 * N2_2_padding);
                 }
             }
         }

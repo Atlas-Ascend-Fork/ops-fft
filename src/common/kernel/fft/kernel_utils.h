@@ -147,12 +147,14 @@ get_tile_N0(int32_t N1, int64_t N2, int32_t step_index, int32_t step_len, int32_
  * @param [in] int64_t srcStride：在GM中矩阵两行之间的距离（不需要对齐）
  * @param [in] int64_t dstStride：在UB中矩阵两行之间的距离（需要32B对齐）
  */
-__aicore__ __inline__ void copy_gm2ubuf(AscendC::LocalTensor<float> dst, AscendC::GlobalTensor<float> src, int32_t n_actual, int32_t m_actual,
-                                        int64_t srcStride, int64_t dstStride)
+__aicore__ __inline__ void copy_gm2ubuf(AscendC::LocalTensor<float> dst, AscendC::GlobalTensor<float> src,
+                                        int32_t n_actual, int32_t m_actual, int64_t srcStride, int64_t dstStride)
 {
     int32_t m_round = ROUND(m_actual, C0_SIZE);
     if (m_round == srcStride && m_round == dstStride) {
-        AscendC::DataCopyPad(dst, src, AscendC::DataCopyExtParams(1, static_cast<size_t>(n_actual) * static_cast<size_t>(m_round) * sizeof(float), 0, 0, 0),
+        AscendC::DataCopyPad(dst, src,
+            AscendC::DataCopyExtParams(1, static_cast<size_t>(n_actual) * static_cast<size_t>(m_round) * sizeof(float),
+                                       0, 0, 0),
             AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
         return;
     }
@@ -204,8 +206,8 @@ __aicore__ __inline__ void copy_gm2ubuf(AscendC::LocalTensor<float> dst, AscendC
  * @param [in] int64_t srcStride：在UB中矩阵两行之间的距离（需要32B对齐）
  * @param [in] int64_t dstStride：在GM中矩阵两行之间的距离（不需要对齐）
  */
-__aicore__ __inline__ void copy_ubuf2gm(AscendC::GlobalTensor<float> dst, AscendC::LocalTensor<float> src, int32_t n_actual, int32_t m_actual,
-                                        int64_t srcStride, int64_t dstStride)
+__aicore__ __inline__ void copy_ubuf2gm(AscendC::GlobalTensor<float> dst, AscendC::LocalTensor<float> src,
+                                        int32_t n_actual, int32_t m_actual, int64_t srcStride, int64_t dstStride)
 {
     int32_t m_round = ROUND(m_actual, C0_SIZE);
     if (m_round == srcStride && m_round == dstStride) {
@@ -233,7 +235,8 @@ __aicore__ __inline__ void copy_ubuf2gm(AscendC::GlobalTensor<float> dst, Ascend
         for (int32_t i = 0; i < (stride_SIZE_loop > 0 ? stride_SIZE : stride_SIZE_remain); i++) {
             AscendC::DataCopyPad(dst[i * dstStride], src[i * srcStride],
                 AscendC::DataCopyExtParams(stride_SIZE_loop + (i < stride_SIZE_remain), m_actual * sizeof(float),
-                (srcStride * stride_SIZE - m_round) / C0_SIZE,  (dstStride * stride_SIZE - m_actual) * sizeof(float), 0));
+                                           (srcStride * stride_SIZE - m_round) / C0_SIZE,
+                                           (dstStride * stride_SIZE - m_actual) * sizeof(float), 0));
         }
     } else {
         auto dst_inc = dst;
@@ -390,9 +393,8 @@ __aicore__ __inline__ void load_matrix_zZ_batched_fallback(AscendC::LocalTensor<
 // batch>1 场景：按 R0 分块循环搬运，批间矩阵跨度 matrix_stride（自 load_matrix_zZ
 // 拆出的独立实现，PR !285 触碰函数规模收敛；issue #473 增补 uint16 步长防护）
 __aicore__ __inline__ void load_matrix_zZ_batched(AscendC::LocalTensor<float> dst, AscendC::GlobalTensor<float> src,
-                                                  int32_t R, int32_t C,
-                                                  int32_t valid_row, int32_t valid_col, int64_t stride, int32_t batch_size,
-                                                  int64_t matrix_stride)
+                                                  int32_t R, int32_t C, int32_t valid_row, int32_t valid_col,
+                                                  int64_t stride, int32_t batch_size, int64_t matrix_stride)
 {
     constexpr int32_t R0 = 16;
 

@@ -93,7 +93,8 @@ ASCENDC_HOST_AICORE inline void FftGetTileParams(int64_t N1, int64_t N2, int64_t
         tileM0 = FftTileMin(tileM0, FftTileRoundUp(FFT_TILE_CALC_TWO * N1, FFT_TILE_R0_SIZE));
         tileN0 = FftTileMin(tileN0, FftTileRoundUp(N2, FFT_TILE_R0_SIZE));
     }
-    if (((stepLen <= FFT_TILE_STEP_LEN_THREE || stepIndex != stepLen - FFT_TILE_CALC_TWO)) && tileN0 > FFT_TILE_N1_MAX64) {
+    if (((stepLen <= FFT_TILE_STEP_LEN_THREE || stepIndex != stepLen - FFT_TILE_CALC_TWO)) &&
+        tileN0 > FFT_TILE_N1_MAX64) {
         if (tileK0 * FftTileRoundUp(tileN0, FFT_TILE_128) <= FFT_TILE_L0AB_PINGPONG * FFT_TILE_CALC_TWO)
             tileN0 = FftTileRoundUp(tileN0, FFT_TILE_128);
         else
