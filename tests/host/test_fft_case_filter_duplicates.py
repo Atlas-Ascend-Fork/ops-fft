@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+
 SOURCE = Path(__file__).resolve().parents[2] / "src/common/host/test_helper.py"
 
 
@@ -47,3 +49,27 @@ def test_compare_deduplicates_case_filter(tmp_path, monkeypatch, caplog):
     assert compared == ["batch_c", "batch_a"]
     assert caplog.text.count("[FAIL] unknown:") == 1
     assert "总测试数=3, 通过=2, 失败=1" in caplog.text
+
+
+@pytest.mark.parametrize("command", ["compare", "gen"])
+def test_case_and_cases_are_mutually_exclusive(command, tmp_path, monkeypatch, caplog):
+    helper = load_case_helper(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        sys, "argv", [command, "--case", "batch_a", "--cases", "batch_b"]
+    )
+    golden = tmp_path / "batch_a_golden.bin"
+    golden.write_bytes(b"test artifact")
+
+    def unexpected_call(*args, **kwargs):
+        pytest.fail("conflicting options reached case execution")
+
+    monkeypatch.setattr(helper, "compare_one", unexpected_call)
+    if command == "compare":
+        status = helper.compare_main(str(tmp_path), {"batch_a": {"atol": 0, "rtol": 0}})
+    else:
+        status = helper.gen_main([{"name": "batch_a"}], unexpected_call)
+
+    assert status == 2
+    assert "not allowed with argument --case" in caplog.text
+    assert golden.read_bytes() == b"test artifact"

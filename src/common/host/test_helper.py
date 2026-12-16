@@ -21,7 +21,7 @@ import sys
 import numpy as np
 import torch
 
-logging.basicConfig(stream=sys.stdout, level=logging.INFO, format='%(message)s')
+logging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
 
 
@@ -31,7 +31,9 @@ def read_comparison_file(path):
     with open(path, "rb") as stream:
         size = os.fstat(stream.fileno()).st_size
         if size % dtype.itemsize:
-            raise ValueError(f"{path}: {size} bytes do not form complete float32 values")
+            raise ValueError(
+                f"{path}: {size} bytes do not form complete float32 values"
+            )
         values = np.fromfile(stream, dtype=dtype)
     if not np.all(np.isfinite(values)):
         raise ValueError(f"{path}: nonfinite comparison values")
@@ -42,8 +44,10 @@ def comparison_details(output_np, golden_np, atol, rtol):
     # 0 字节比对文件（写盘被截断、磁盘满等）在此按明确失败返回（issue #361）：
     # 空张量直接进入 torch.max 会抛 RuntimeError 中断批量比对
     if len(golden_np) == 0 or len(output_np) == 0:
-        detail = (f"empty comparison data (golden={len(golden_np)}, output={len(output_np)}, "
-                  f"atol={atol}, rtol={rtol})")
+        detail = (
+            f"empty comparison data (golden={len(golden_np)}, output={len(output_np)}, "
+            f"atol={atol}, rtol={rtol})"
+        )
         return False, detail
     output = torch.from_numpy(output_np).to(torch.float64)
     golden = torch.from_numpy(golden_np).to(torch.float64)
@@ -58,13 +62,17 @@ def comparison_details(output_np, golden_np, atol, rtol):
     passed = True
     if mismatch_count > 0:
         first_idx = torch.where(diff > atol)[0][0].item()
-        detail = (f"{int(mismatch_count)}/{len(golden)} exceed atol={atol}, "
-                  f"max_abs_err={max_abs_error:.6e}, rel_l2={relative_l2:.6e}, "
-                  f"first at idx={first_idx}: "
-                  f"output={output[first_idx].item():.6f}, golden={golden[first_idx].item():.6f}")
+        detail = (
+            f"{int(mismatch_count)}/{len(golden)} exceed atol={atol}, "
+            f"max_abs_err={max_abs_error:.6e}, rel_l2={relative_l2:.6e}, "
+            f"first at idx={first_idx}: "
+            f"output={output[first_idx].item():.6f}, golden={golden[first_idx].item():.6f}"
+        )
         passed = False
     elif relative_l2 > rtol:
-        detail = f"rel_l2={relative_l2:.6e} > rtol={rtol}, max_abs_err={max_abs_error:.6e}"
+        detail = (
+            f"rel_l2={relative_l2:.6e} > rtol={rtol}, max_abs_err={max_abs_error:.6e}"
+        )
         passed = False
     else:
         detail = f"max_abs_err={max_abs_error:.6e}, rel_l2={relative_l2:.6e} (atol={atol}, rtol={rtol})"
@@ -79,7 +87,9 @@ def compare_one(curr_dir, name, atol, rtol, detail_only=False):
         # gen_data.py 从未成功产出数据时所有用例走此分支，批量比对可零校验
         # 报告全部通过；detail_only（单用例显式指定）分支已有独立 FAIL 语义
         if not detail_only:
-            logger.info(f"[FAIL] {name}: golden file not found (data generation failed?)")
+            logger.info(
+                f"[FAIL] {name}: golden file not found (data generation failed?)"
+            )
         return False
     if not os.path.exists(output_file):
         if not detail_only:
@@ -140,14 +150,31 @@ def parse_case_filter(raw):
     return list(dict.fromkeys(filter(None, names))) or None
 
 
+def add_case_selectors(parser):
+    parser.add_argument("--case", type=str, default=None)
+    parser.add_argument(
+        "--cases",
+        type=str,
+        default=None,
+        help="comma-separated case names to restrict the batch loop (issue #345)",
+    )
+
+
+def conflicting_case_selectors(args):
+    if args.case is None or args.cases is None:
+        return False
+    logger.error("argument --cases: not allowed with argument --case")
+    return True
+
+
 def compare_main(curr_dir, configs):
     parser = argparse.ArgumentParser()
     parser.add_argument("--atol", type=ordered_tolerance, default=None)
     parser.add_argument("--rtol", type=ordered_tolerance, default=None)
-    parser.add_argument("--case", type=str, default=None)
-    parser.add_argument("--cases", type=str, default=None,
-                        help="comma-separated case names to restrict the batch loop (issue #345)")
+    add_case_selectors(parser)
     args = parser.parse_args()
+    if conflicting_case_selectors(args):
+        return 2
     if args.case is not None:
         cfg = configs.get(args.case)
         if cfg is None:
@@ -156,7 +183,9 @@ def compare_main(curr_dir, configs):
         atol = args.atol if args.atol is not None else cfg["atol"]
         rtol = args.rtol if args.rtol is not None else cfg["rtol"]
         if not os.path.isfile(os.path.join(curr_dir, f"{args.case}_golden.bin")):
-            logger.info(f"[FAIL] {args.case}: explicitly selected golden file not found")
+            logger.info(
+                f"[FAIL] {args.case}: explicitly selected golden file not found"
+            )
             return 1
         ok = compare_one(curr_dir, args.case, atol, rtol, detail_only=True)
         cleanup_case(curr_dir, args.case)
@@ -192,10 +221,10 @@ def compare_main(curr_dir, configs):
 def gen_main(configs, gen_one_fn):
     parser = argparse.ArgumentParser()
     parser.add_argument("--seed", type=int, default=12345)
-    parser.add_argument("--case", type=str, default=None)
-    parser.add_argument("--cases", type=str, default=None,
-                        help="comma-separated case names to restrict the batch loop (issue #345)")
+    add_case_selectors(parser)
     args = parser.parse_args()
+    if conflicting_case_selectors(args):
+        return 2
     if args.case is not None:
         cfg = next((c for c in configs if c["name"] == args.case), None)
         if cfg is None:
