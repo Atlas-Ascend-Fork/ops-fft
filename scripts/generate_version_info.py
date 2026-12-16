@@ -15,6 +15,7 @@
 import argparse
 import logging
 import os
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from typing import Iterable, Iterator
@@ -33,7 +34,9 @@ def gen_version_info_content(version: str, deps: Iterable[str]) -> Iterator[str]
     if tag_info:
         tag_parts = tag_info.split("_")
         if len(tag_parts) >= 3:
-            timestamp = "_".join(tag_parts[-3:-1])
+            candidate = "_".join(tag_parts[-3:-1])
+            if re.fullmatch(r"[0-9]{8}_[0-9]{6}(?:[0-9]{3})?", candidate):
+                timestamp = candidate
     if not timestamp:
         timestamp = datetime.now(timezone(timedelta(hours=8))).strftime(
             "%Y%m%d_%H%M%S%f"
