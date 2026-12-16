@@ -90,7 +90,9 @@ check_version_file() {
 }
 
 check_opp_version_file() {
-  if [ -f "${_CURR_PATH}/../../version.info" ]; then
+  if [ -f "${_CURR_PATH}/../version.info" ]; then
+    ver_info="${_CURR_PATH}/../version.info"
+  elif [ -f "${_CURR_PATH}/../../version.info" ]; then
     ver_info="${_CURR_PATH}/../../version.info"
   # ops_fft/version.info -> ops_fft
   elif [ -f "${_DEFAULT_INSTALL_PATH}/ops_fft/version.info" ]; then
