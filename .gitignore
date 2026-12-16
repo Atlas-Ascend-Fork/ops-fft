@@ -59,9 +59,6 @@ ut_report.txt
 # ascend package download dir
 ascend_download
 
-# makeself
-# makeself
-
 # tbetoolkits log files
 tbetoolkits-*.log
 *_result.csv
