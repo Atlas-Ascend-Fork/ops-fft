@@ -355,7 +355,10 @@ __aicore__ inline void FftR2CKernelMultiCore::Init(
     int64_t batchesPerCore = batchSize_ / blockNum_;
     int64_t extraBatches = batchSize_ % blockNum_;
 
-    if (blockIdx_ < extraBatches) {
+    if (blockIdx_ < 0 || blockIdx_ >= blockNum_) {
+        batchStart_ = 0;
+        localBatchSize_ = 0;
+    } else if (blockIdx_ < extraBatches) {
         batchStart_ = blockIdx_ * (batchesPerCore + 1);
         localBatchSize_ = batchesPerCore + 1;
     } else {
@@ -363,10 +366,10 @@ __aicore__ inline void FftR2CKernelMultiCore::Init(
         localBatchSize_ = batchesPerCore;
     }
 
-    int64_t perBatchComplexBytes = fftPointCount * sizeof(float) * 2;
+    int64_t perBatchComplexBytes = fftPointCount * static_cast<int64_t>(sizeof(float)) * 2;
 
-    int64_t inputByteOffset = batchStart_ * fftN_ * sizeof(float);
-    int64_t outputByteOffset = batchStart_ * (fftN_ / 2 + 1) * sizeof(float) * 2;  // 输出始终是 N//2+1
+    int64_t inputByteOffset = batchStart_ * fftN_ * static_cast<int64_t>(sizeof(float));
+    int64_t outputByteOffset = batchStart_ * (fftN_ / 2 + 1) * static_cast<int64_t>(sizeof(float)) * 2;
 
     gm_input_core_ = (__gm__ float *)((__gm__ uint8_t *)gm_input + inputByteOffset);
     gm_output_core_ = (__gm__ float *)((__gm__ uint8_t *)gm_output + outputByteOffset);

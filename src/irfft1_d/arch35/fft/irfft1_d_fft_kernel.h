@@ -239,6 +239,24 @@ private:
     int64_t localBatchSize_;
 };
 
+__aicore__ inline bool ValidateC2RTilingParams(
+    int64_t batchSize,
+    int64_t fftN,
+    int32_t radixListLen,
+    __gm__ int32_t * __restrict__ gmRadixArr,
+    __gm__ int64_t * __restrict__ gmMArr)
+{
+    if (batchSize <= 0 || fftN <= 0 || radixListLen <= 0 || radixListLen > MAX_FFT_STAGES) {
+        return false;
+    }
+    for (int32_t step = 0; step < radixListLen; step++) {
+        if (gmRadixArr[step] <= 0 || gmMArr[step] <= 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 __aicore__ inline void FftC2RKernelMultiCore::Init(
     __gm__ float * __restrict__ gm_input,
     __gm__ float * __restrict__ gm_fft_matrix_array,
@@ -264,15 +282,9 @@ __aicore__ inline void FftC2RKernelMultiCore::Init(
     gm_fft_offset_arr_ = (__gm__ int64_t *)((__gm__ uint8_t *)tiling_buf + baseOffset + MAX_FFT_STAGES * 4 + MAX_FFT_STAGES * 8);
     gm_tw_offset_arr_ = (__gm__ int64_t *)((__gm__ uint8_t *)tiling_buf + baseOffset + MAX_FFT_STAGES * 4 + MAX_FFT_STAGES * 8 * 2);
 
-    if (batchSize_ <= 0 || fftN_ <= 0 || radixListLen_ <= 0 || radixListLen_ > MAX_FFT_STAGES) {
+    if (!ValidateC2RTilingParams(batchSize_, fftN_, radixListLen_, gm_radix_arr_, gm_M_arr_)) {
         localBatchSize_ = 0;
         return;
-    }
-    for (int32_t step = 0; step < radixListLen_; step++) {
-        if (gm_radix_arr_[step] <= 0 || gm_M_arr_[step] <= 0) {
-            localBatchSize_ = 0;
-            return;
-        }
     }
 
     blockIdx_ = static_cast<int64_t>(GetBlockIdx());
@@ -284,7 +296,10 @@ __aicore__ inline void FftC2RKernelMultiCore::Init(
     int64_t batchesPerCore = batchSize_ / blockNum_;
     int64_t extraBatches = batchSize_ % blockNum_;
 
-    if (blockIdx_ < extraBatches) {
+    if (blockIdx_ < 0 || blockIdx_ >= blockNum_) {
+        batchStart_ = 0;
+        localBatchSize_ = 0;
+    } else if (blockIdx_ < extraBatches) {
         batchStart_ = blockIdx_ * (batchesPerCore + 1);
         localBatchSize_ = batchesPerCore + 1;
     } else {
@@ -292,10 +307,10 @@ __aicore__ inline void FftC2RKernelMultiCore::Init(
         localBatchSize_ = batchesPerCore;
     }
 
-    int64_t perBatchComplexBytes = fftN_ * sizeof(float) * 2;  // One batch: fftN complex numbers
+    int64_t perBatchComplexBytes = fftN_ * static_cast<int64_t>(sizeof(float)) * 2;
 
-    int64_t inputByteOffset = batchStart_ * (fftN_ / 2 + 1) * sizeof(float) * 2;
-    int64_t outputByteOffset = batchStart_ * fftN_ * sizeof(float);
+    int64_t inputByteOffset = batchStart_ * (fftN_ / 2 + 1) * static_cast<int64_t>(sizeof(float)) * 2;
+    int64_t outputByteOffset = batchStart_ * fftN_ * static_cast<int64_t>(sizeof(float));
 
     gm_input_core_ = (__gm__ float *)((__gm__ uint8_t *)gm_input + inputByteOffset);
     gm_output_core_ = (__gm__ float *)((__gm__ uint8_t *)gm_output + outputByteOffset);
