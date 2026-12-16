@@ -280,7 +280,7 @@ static aclError AclfftFft1DStrideInner(
     return RunFft1DStrideDevice(x, y, stream, coreNum, n, stride, s0, sysWorkspaceSize, tilingData, *sMatrixHost);
 }
 
-aclError aclfftFft1DStride(
+extern "C" aclError aclfftFft1DStride(
     float* x, float* y, uint32_t n, int32_t norm, uint32_t stride, uint32_t batches, int isForward, void* stream)
 {
     try {
