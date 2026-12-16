@@ -29,6 +29,8 @@
 // fft_common_core.h；本文件原 INIT_VALUE/CHECK_ACL/AclrtFreeDeleter 三处本地重复
 // 定义与该头逐字相同（#93 同款），一并收敛删除
 #include "fft_common_core.h"
+// RealFftRoot 精确象限根判定（issue #792，与 7b69d84 real Stockham 路径共用）
+#include "fft_real_root.h"
 
 static const uint32_t COMPLEX_PART = 2;
 static const uint32_t DFT_BORDER_VALUE = 4096;
@@ -101,9 +103,15 @@ static std::vector<float> Rfft1DDftGen(int64_t fftLength, int64_t norm)
     for (int64_t i = 0; i < fftLength; ++i) {
         size_t k = static_cast<size_t>(i) * rowStride;
         for (size_t j = 0; j < trigBins; ++j) {
-            double param = -2. * M_PI * i * j / double(fftLength);
-            dftNd[k] = normParam * cos(param);
-            dftNd[k + 1] = normParam * sin(param);
+            // 三角列精确象限根（issue #792，对齐 7b69d84 real Stockham 口径）：整数相位
+            // 判定 4*ij 与 fftLength 同余 0/1/4/2/3/4 时精确置 ±normParam/0，消除
+            // double cos/sin 象限相位 ~6.1e-17/1.22e-16 残留（#717/#818 同症状：
+            // 大幅脉冲下理论零分量被残留污染）；同函数 Nyquist 列此前已精确处理
+            float rootReal = 0.0f;
+            float rootImag = 0.0f;
+            RealFftRoot(i * static_cast<int64_t>(j), fftLength, -1.0, rootReal, rootImag);
+            dftNd[k] = normParam * rootReal;
+            dftNd[k + 1] = normParam * rootImag;
             k += COMPLEX_PART;
         }
         if (hasNyquist) {
