@@ -30,7 +30,7 @@ PARALLEL_FIFO="none"
 COPY_COMMAND="cp -rf"
 MOVE_COMMAND="mv -f"
 
-curpath="$(dirname $(readlink -f "${BASH_SOURCE:-$0}"))"
+curpath="$(dirname -- "$(readlink -f -- "${BASH_SOURCE:-$0}")")"
 
 # 导入公共库
 common_func_v2_path="${curpath}/common_func_v2.inc"

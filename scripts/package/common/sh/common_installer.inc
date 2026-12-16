@@ -15,7 +15,7 @@ notify_latest_manager_create_version_softlink() {
 
     set_comm_log "Notifier"
 
-    curpath="$(dirname $(readlink -f "${BASH_SOURCE:-$0}"))"
+    curpath="$(dirname -- "$(readlink -f -- "${BASH_SOURCE:-$0}")")"
     install_path="$(readlink -f "$curpath/..")"
     version_dir="$(basename "$curpath")"
     var_path="$install_path/$LATEST_DIR/var"
@@ -38,7 +38,7 @@ notify_latest_manager_remove_latest_softlink() {
 
     set_comm_log "Notifier"
 
-    curpath="$(dirname $(readlink -f "${BASH_SOURCE:-$0}"))"
+    curpath="$(dirname -- "$(readlink -f -- "${BASH_SOURCE:-$0}")")"
     install_path="$(readlink -f "$curpath/..")"
     var_path="$install_path/$LATEST_DIR/var"
 
