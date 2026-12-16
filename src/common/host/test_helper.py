@@ -92,7 +92,11 @@ def compare_one(curr_dir, name, atol, rtol, detail_only=False):
             )
         return False
     if not os.path.exists(output_file):
-        if not detail_only:
+        # detail_only 分支同样要给出诊断：compare_main 单例路径只对 golden 缺失
+        # 预检打日志，output 缺失若在此静默，调用方将以零输出退出 1，无从定位
+        if detail_only:
+            logger.info(f"{name}: output file not found")
+        else:
             logger.info(f"[FAIL] {name}: output file not found")
         return False
     try:

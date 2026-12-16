@@ -89,7 +89,8 @@ class TestComparisonArtifacts(unittest.TestCase):
                 self._check_cli(operator, case, "valid")
 
     def test_four_real_clis_reject_invalid_artifacts(self):
-        for operator, corruption in itertools.product(CLI_CASES, ("nan", "tail")):
+        corruptions = ("nan", "tail", "nooutput")
+        for operator, corruption in itertools.product(CLI_CASES, corruptions):
             with self.subTest(operator=operator, corruption=corruption):
                 self._check_cli(operator, CLI_CASES[operator], corruption)
 
@@ -135,6 +136,8 @@ class TestComparisonArtifacts(unittest.TestCase):
                 np.array([np.nan, -2.0, 0.0, 4.0], dtype=np.float32).tofile(output)
             elif corruption == "tail":
                 output.write_bytes(output.read_bytes() + b"x")
+            elif corruption == "nooutput":
+                output.unlink()
             result = subprocess.run(
                 [sys.executable, str(script), "--case", case],
                 cwd=root,
@@ -146,6 +149,9 @@ class TestComparisonArtifacts(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             else:
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            if corruption == "nooutput":
+                # 单例模式失败必须给出可定位的诊断，不得零输出退出
+                self.assertIn("output file not found", result.stdout)
             self.assertFalse(list(script.parent.glob("*.bin")))
 
 
