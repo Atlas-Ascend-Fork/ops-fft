@@ -10,7 +10,7 @@
 
 /*!
  * \file fft1_d_n.cpp
- * \brief
+ * \brief radix-2 large FFT host implementation (power of 2, 32768 <= n <= 2^27)
  */
 
 #include <exception>

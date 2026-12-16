@@ -8,6 +8,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+/*!
+ * \file fft1_d_b.cpp
+ * \brief radix-2 batched FFT host implementation (256 <= n <= 16384, batch >= 1)
+ */
+
 #include <exception>
 #include <limits>
 #include <new>

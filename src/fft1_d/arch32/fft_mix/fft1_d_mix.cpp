@@ -8,6 +8,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+/*!
+ * \file fft1_d_mix.cpp
+ * \brief mixed-radix FFT host implementation (arbitrary n <= 2^27 via prime-factor decomposition)
+ */
+
 #include <limits>
 #include <new>
 #include <stdexcept>

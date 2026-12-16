@@ -10,7 +10,7 @@
 
 /*!
  * \file fft1_d_stride.cpp
- * \brief
+ * \brief strided radix-2 FFT host implementation (power of 2 in [2^8, 2^18], configurable row stride)
  */
 
 #include <exception>
