@@ -79,6 +79,8 @@ def _normalize_path(path: str) -> str:
 
 def _is_harmless(path: str) -> bool:
     """Recognized host-only or documentation paths that cannot affect device tests."""
+    if path.endswith("CMakeLists.txt"):
+        return False
     return (
         path.startswith(HARMLESS_PREFIXES)
         or path in HARMLESS_FILES

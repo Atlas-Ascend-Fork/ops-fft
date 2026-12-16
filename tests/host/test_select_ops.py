@@ -33,3 +33,28 @@ def test_unmapped_change_keeps_full_smoke(tmp_path, other):
         timeout=30,
     )
     assert result.stdout.splitlines() == ["reason=all", "ops=fft1_d,irfft1_d"]
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        "src/CMakeLists.txt\n",
+        "lib/CMakeLists.txt\n",
+        "src/CMakeLists.txt\nsrc/fft1_d/tests/fft1_d_test_arch32.cpp\n",
+    ],
+)
+def test_build_entry_cmake_lists_keep_full_smoke(tmp_path, changed):
+    for op in ("fft1_d", "fft2_d", "irfft1_d", "rfft1_d"):
+        header = tmp_path / "src" / op / "tests" / f"{op}_test.h"
+        header.parent.mkdir(parents=True)
+        header.touch()
+    changes = tmp_path / "changed.txt"
+    changes.write_text(changed, encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), str(changes), "--root", str(tmp_path)],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    )
+    assert result.stdout.splitlines() == ["reason=all", "ops=fft1_d,fft2_d,irfft1_d,rfft1_d"]
