@@ -184,5 +184,11 @@ extern "C" aclError aclfftRfft1DR2CFft2(float* x, float* y, uint32_t n, uint32_t
     } catch (const std::exception& e) {
         std::cerr << "[ops-fft] aclfftRfft1DR2CFft2: unexpected exception: " << e.what() << std::endl;
         return ACL_ERROR_INTERNAL_ERROR;
+    } catch (...) {
+        // 非 std 派生异常兜底（issue #791，对齐 1de632d r2c_fft4 三段结构）：
+        // 非 std 派生异常逃逸时穿透 extern "C" 边界触发 std::terminate 进程崩溃，
+        // 统一记录日志并返回 ACL_ERROR_INTERNAL_ERROR
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft2: unknown exception" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
     }
 }
