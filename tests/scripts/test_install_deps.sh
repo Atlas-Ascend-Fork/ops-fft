@@ -71,9 +71,6 @@ cat > "${pigz_bin}/pigz" <<'PIGZ'
 echo "pigz 2.3.5"
 PIGZ
 chmod +x "${pigz_bin}/pigz"
-run_command() { echo "run_command: $*"; }
-OS="rhel"
-PKG_MANAGER="yum"
 set +e
 PATH="${pigz_bin}:${PATH}" bash -c 'source "$1"; install_pigz; echo "PIGZ_STEP_DONE"' _ "${repo_root}/install_deps.sh" \
     < /dev/null > "${tmp_dir}/pigz_eof.txt" 2>&1
@@ -84,10 +81,36 @@ grep -q 'Current pigz version: 2.3.5' "${tmp_dir}/pigz_eof.txt"
 grep -q 'Skipping pigz installation (non-interactive stdin)' "${tmp_dir}/pigz_eof.txt"
 grep -q 'PIGZ_STEP_DONE' "${tmp_dir}/pigz_eof.txt"
 
-# an explicit answer still decides whether pigz is installed
-PATH="${pigz_bin}:${PATH}" bash -c 'source "$1"; install_pigz; echo "PIGZ_STEP_DONE"' _ "${repo_root}/install_deps.sh" \
-    <<< "n" > "${tmp_dir}/pigz_no.txt" 2>&1
+# an explicit answer still decides whether pigz is installed. The recording stub
+# must live inside the subshell: functions do not cross the `bash -c` boundary
+# and sourcing install_deps.sh redefines run_command there, so a parent-shell
+# stub can never observe an install attempt (its negative grep stays true).
+pigz_answer_case() {
+    local answer="$1" log="$2"
+    set +e
+    PATH="${pigz_bin}:${PATH}" PIGZ_CMD_LOG="${tmp_dir}/pigz_cmd.log" bash -c '
+        source "$1"
+        run_command() { printf "run_command: %s\n" "$*" >> "$PIGZ_CMD_LOG"; }
+        OS="rhel"
+        PKG_MANAGER="yum"
+        install_pigz
+        echo "PIGZ_STEP_DONE"
+    ' _ "${repo_root}/install_deps.sh" <<< "${answer}" > "${log}" 2>&1
+    local case_status=$?
+    set -e
+    [[ "${case_status}" == "0" ]]
+    grep -q 'PIGZ_STEP_DONE' "${log}"
+}
+
+: > "${tmp_dir}/pigz_cmd.log"
+pigz_answer_case "n" "${tmp_dir}/pigz_no.txt"
 grep -q 'Skipping pigz installation' "${tmp_dir}/pigz_no.txt"
-! grep -q 'run_command: .*install.*pigz' "${tmp_dir}/pigz_no.txt"
+[[ ! -s "${tmp_dir}/pigz_cmd.log" ]]
+
+# answering Y must actually attempt the package install
+: > "${tmp_dir}/pigz_cmd.log"
+pigz_answer_case "Y" "${tmp_dir}/pigz_yes.txt"
+grep -q 'Installing pigz' "${tmp_dir}/pigz_yes.txt"
+grep -q 'sudo yum install -y pigz' "${tmp_dir}/pigz_cmd.log"
 
 echo "test_install_deps (pigz prompt): PASS"
