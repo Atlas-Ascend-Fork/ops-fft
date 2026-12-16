@@ -51,7 +51,9 @@
 #include "../rfft1_d_r2c_host_common.h"
 #include <complex>
 #include <cmath>
+#include <exception>
 #include <limits>
+#include <new>
 
 namespace RfftHost = Rfft1DR2CCommonHost;
 constexpr int TILE_LENGTH = RfftHost::TILE_LENGTH;
@@ -145,51 +147,24 @@ static aclError ExecuteFft4(RfftHost::DeviceBuffers &dev, uint32_t coreNum, void
     return dev.CopyOutput(y, outputSize, stream);
 }
 
-extern "C" aclError aclfftRfft1DR2CFft4(float *x, float *y, uint32_t n,
-                                     uint32_t batches, int isForward, void *stream)
+static aclError ValidateFft4Entry(uint32_t n, uint32_t batches, int isForward)
 {
-    // n==0/batches==0 与 batch*(n+2) 上界门禁（issue #239，防直连绕过 exec 层）
     CHECK_ACL(RfftHost::ValidateR2CPowerOfTwoEntry("aclfftRfft1DR2CFft4", n, batches, isForward));
-    // FFT_4 档位域收口（issue #652，对齐 Fft31/Fft32 区间门禁口径）：exec 分发层
-    // DispatchPowerOfTwoR2C 仅将 (2^21, 2^25] 路由至本档（n ≤ 2^21 走 Fft32、
-    // n ≤ 2^25 走 Fft4），跨档 n 直连时 row/col 排布脱离 dispatch 域推导绑定，
-    // 显式拒绝
-    constexpr uint32_t kMinFft4N = 2097152u;   // FFT_3_2，档位域下界（不含）
-    constexpr uint32_t kMaxFft4N = 33554432u;  // FFT_4，档位域上界（含）
+    constexpr uint32_t kMinFft4N = 2097152u;
+    constexpr uint32_t kMaxFft4N = 33554432u;
     if (n <= kMinFft4N || n > kMaxFft4N) {
         std::cerr << "[ops-fft] aclfftRfft1DR2CFft4: n=" << n
                   << " is not supported (2097152 < n <= 33554432)" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
-    int n1 = 0, n2 = 0, n3 = 0, n4 = 0;
-    if (!GetFft4Factors(n, n1, n2, n3, n4)) return ACL_ERROR_INVALID_PARAM;
-    // 平台管理器实例判空（issue #470）：实例为空时 GetCoreNum 返回 0，统一判 0
-    // 返回内部错误码，避免核数哨兵值继续下发 tiling 与核启动
-    uint32_t coreNum = RfftHost::GetCoreNum();
-    if (coreNum == 0) {
-        std::cerr << "[ops-fft] aclfftRfft1DR2CFft4: platform manager init failed" << std::endl;
-        return ACL_ERROR_INTERNAL_ERROR;
-    }
+    return ACL_SUCCESS;
+}
 
+static aclError RunFft4Device(float *x, float *y, uint32_t n, uint32_t batches,
+                              int n1, int n2, int n3, int n4, uint32_t coreNum, int l2Blocks, void *stream)
+{
     int64_t fftN = static_cast<int64_t>(n);
-
-    int row = n1 * n2;
     int col = n3 * n4;
-
-    int stepN = 128;
-    // l2Blocks==0 拒绝（issue #341）：row < stepN 时 twiddle 分块表为空、内核按
-    // l2Blocks 寻址越界，显式拒绝而非钳 1 静默放行；原 l2Step==0 检查位于钳 1
-    // 之后永不可达（防御意图落空）。当前 fft4 域分解后 row = n1*n2 >= 2^12，
-    // 该守卫仅防未来域放宽
-    if (row / stepN == 0) {
-        return ACL_ERROR_INVALID_PARAM;
-    }
-    int l2Step = std::min(row / stepN, 4194304 / 2 / col / stepN);
-    if (l2Step <= 0) {
-        l2Step = 1;
-    }
-    int l2Blocks = row / stepN / l2Step;
-
     int64_t halfN = fftN / 2;
     size_t inputSize = static_cast<size_t>(batches) * static_cast<size_t>(fftN) * sizeof(float);
     size_t outputSize = static_cast<size_t>(batches) * static_cast<size_t>(halfN + 1) * sizeof(float) * 2;
@@ -202,13 +177,8 @@ extern "C" aclError aclfftRfft1DR2CFft4(float *x, float *y, uint32_t n,
     size_t eyeSize = 32 * 32 * sizeof(float);
     uint32_t tilingSize = sizeof(Rfft1DR2CFftTilingData);
 
-    // 值初始化（issue #342，对齐 #338/#117 声明点值初始化口径）：整结构 memcpy
-    // 下发设备前清零，结构体日后新增无 NSDMI 字段时不携带未初始化栈内存
     Rfft1DR2CFftTilingData tilingData{};
     RfftHost::InitializeTiling<4>(tilingData, fftN, batches, n1, n2, n3, n4);
-
-    // host pinned 缓冲纳入 RAII（issue #223）：twiddle/gather/eye 三块缓冲任一
-    // CHECK_ACL 早退路径自动释放
     RfftHost::HostBuffers host;
     CHECK_ACL(host.Allocate(twiddleSize, gatherSize, eyeSize));
     GenerateTiling(fftN, n1, n2, n3, n4, coreNum, static_cast<uint8_t *>(host.twiddle.get()),
@@ -217,13 +187,54 @@ extern "C" aclError aclfftRfft1DR2CFft4(float *x, float *y, uint32_t n,
     RfftHost::DeviceBuffers dev;
     RfftHost::BufferSizes sizes{inputSize, outputSize, workSize, twiddleSize, gatherSize, tilingSize, eyeSize};
     CHECK_ACL(dev.Prepare(sizes, x, host.twiddle.get(), host.gather.get(), &tilingData, host.eye.get()));
-
-    // 输出缓冲清零（issue #293）：UnPack2 每行只覆盖前 N 个 float，Nyquist 实部由
-    // SetValueBatch 补写 +N 槽位，+N+1 槽位（Nyquist 虚部，实输入恒 0）无人写入，
-    // 输出含未初始化内存；对齐 fft1 路径 issue #215 的清零口径
     CHECK_ACL(aclrtMemset(dev.output.get(), outputSize, 0, outputSize));
-
     CHECK_ACL(ExecuteFft4(dev, coreNum, stream, y, outputSize));
-
     return ACL_SUCCESS;
+}
+
+static aclError AclfftRfft1DR2CFft4Inner(float *x, float *y, uint32_t n,
+                                         uint32_t batches, int isForward, void *stream)
+{
+    CHECK_ACL(ValidateFft4Entry(n, batches, isForward));
+    int n1 = 0, n2 = 0, n3 = 0, n4 = 0;
+    if (!GetFft4Factors(n, n1, n2, n3, n4)) return ACL_ERROR_INVALID_PARAM;
+    uint32_t coreNum = RfftHost::GetCoreNum();
+    if (coreNum == 0) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft4: platform manager init failed" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
+
+    int row = n1 * n2;
+    int col = n3 * n4;
+    int stepN = 128;
+    if (row / stepN == 0) {
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    const int l2Step = std::min(row / stepN, 4194304 / 2 / col / stepN);
+    if (l2Step == 0) {
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    const int l2Blocks = row / stepN / l2Step;
+    return RunFft4Device(x, y, n, batches, n1, n2, n3, n4, coreNum, l2Blocks, stream);
+}
+
+extern "C" aclError aclfftRfft1DR2CFft4(float *x, float *y, uint32_t n,
+                                     uint32_t batches, int isForward, void *stream)
+{
+    if (x == nullptr || y == nullptr) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft4: input/output pointer is null" << std::endl;
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    try {
+        return AclfftRfft1DR2CFft4Inner(x, y, n, batches, isForward, stream);
+    } catch (const std::bad_alloc& e) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft4: host memory allocation failed: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (const std::exception& e) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft4: unexpected exception: " << e.what() << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    } catch (...) {
+        std::cerr << "[ops-fft] aclfftRfft1DR2CFft4: unknown exception" << std::endl;
+        return ACL_ERROR_INTERNAL_ERROR;
+    }
 }
