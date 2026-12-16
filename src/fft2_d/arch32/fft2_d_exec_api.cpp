@@ -14,11 +14,13 @@
 // 校验两处口径易漂移，统一引用 fft_plan_validate.h 的单一事实源
 #include "fft_plan_validate.h"
 
-extern "C" {
-aclfftResult aclfftExecC2C_2D(aclfftHandle plan,
-                              aclfftComplex* idata,
-                              aclfftComplex* odata,
-                              int direction) {
+// 入口主体（issue #664 同族口径拆分）：ACLFFT_CHECK_PARAM 校验链与错误翻译逻辑
+// 保持不变，异常由 extern "C" 薄壳的公共包装统一捕获
+static aclfftResult AclfftExecC2C2DInner(aclfftHandle plan,
+                                         aclfftComplex* idata,
+                                         aclfftComplex* odata,
+                                         int direction)
+{
     aclfftHandle_t* impl = plan;
     ACLFFT_CHECK_PARAM(impl != nullptr && idata != nullptr && odata != nullptr, ACLFFT_INVALID_VALUE);
     // plan 初始化状态与类型校验（issue #191）：weak 符号可被直接调用，lib 层
@@ -60,5 +62,16 @@ aclfftResult aclfftExecC2C_2D(aclfftHandle plan,
     if (err == ACL_ERROR_INVALID_PARAM)
         return ACLFFT_NOT_IMPLEMENTED;
     return ACLFFT_EXEC_FAILED;
+}
+
+extern "C" {
+aclfftResult aclfftExecC2C_2D(aclfftHandle plan,
+                              aclfftComplex* idata,
+                              aclfftComplex* odata,
+                              int direction)
+{
+    // 宿主异常穿透防护（issue #664）：补齐 1D 五个 exec 入口同款公共包装，
+    // 2D 入口为六个 exec 入口中最后一个未设防的
+    return AclfftExecGuardExceptions("aclfftExecC2C_2D", [&] { return AclfftExecC2C2DInner(plan, idata, odata, direction); });
 }
 } // extern "C"
