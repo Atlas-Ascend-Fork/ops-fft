@@ -19,11 +19,22 @@ import sys
 from typing import List
 
 
+def _unique_fields(pairs):
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError(f'duplicate JSON key: {key!r}')
+        fields[key] = value
+    return fields
+
+
 def load_json_file(json_file: str):
     """加载json文件。"""
     with open(json_file, encoding='utf-8') as file:
-        json_content = json.load(file)
-    return json_content
+        try:
+            return json.load(file, object_pairs_hook=_unique_fields)
+        except ValueError as error:
+            raise ValueError(f'{json_file}: {error}') from error
 
 
 def save_json_file(output_file: str, content):
