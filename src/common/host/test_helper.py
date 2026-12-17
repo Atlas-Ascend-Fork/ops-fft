@@ -222,9 +222,17 @@ def compare_main(curr_dir, configs):
     return 0 if failed == 0 else 1
 
 
+def parse_seed(value):
+    seed = int(value)
+    # Validate torch.manual_seed's range before clearing any selected case.
+    if not -(2**63) <= seed < 2**64:
+        raise argparse.ArgumentTypeError("seed out of range for torch.manual_seed")
+    return seed
+
+
 def gen_main(configs, gen_one_fn):
     parser = argparse.ArgumentParser()
-    parser.add_argument("--seed", type=int, default=12345)
+    parser.add_argument("--seed", type=parse_seed, default=12345)
     add_case_selectors(parser)
     args = parser.parse_args()
     if conflicting_case_selectors(args):

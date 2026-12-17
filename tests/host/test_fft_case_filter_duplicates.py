@@ -10,6 +10,8 @@
 
 import importlib.util
 import logging
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -73,3 +75,42 @@ def test_case_and_cases_are_mutually_exclusive(command, tmp_path, monkeypatch, c
     assert status == 2
     assert "not allowed with argument --case" in caplog.text
     assert golden.read_bytes() == b"test artifact"
+
+
+@pytest.mark.parametrize("seed", [-(2**63) - 1, 2**64])
+def test_invalid_seed_keeps_previous_generation(tmp_path, seed):
+    root = SOURCE.parents[3]
+    relative = Path("src/fft2_d/tests/fft2_d_data/gen_data.py")
+    script = tmp_path / relative
+    script.parent.mkdir(parents=True)
+    shutil.copyfile(root / relative, script)
+    helper = tmp_path / SOURCE.relative_to(root)
+    helper.parent.mkdir(parents=True)
+    shutil.copyfile(SOURCE, helper)
+
+    case = "dd_32x32_forward"
+    golden = script.parent / f"{case}_golden.bin"
+    golden.write_bytes(b"previous")
+    result = subprocess.run(
+        [sys.executable, str(script), "--case", case, "--seed", str(seed)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 2, result.stderr
+    assert "seed out of range" in result.stderr
+    assert golden.read_bytes() == b"previous"
+
+
+@pytest.mark.parametrize("seed", [-(2**63), 2**64 - 1])
+def test_generator_accepts_seed_endpoints(tmp_path, monkeypatch, seed):
+    helper = load_case_helper(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["generate", "--seed", str(seed)])
+    received = []
+    assert (
+        helper.gen_main([{"name": "selected"}], lambda cfg, n: received.append(n)) == 0
+    )
+    assert received == [seed]
