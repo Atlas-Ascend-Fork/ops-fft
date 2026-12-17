@@ -652,24 +652,30 @@ create_softlink_by_relative_ln() {
     # 注意_src_path可能有通配符，处理流程中需要考虑通配场景。
     local _dst_path
     if [ -z "$_sub_dir_dst" ]; then
-        _sub_dir_dst=$(basename $_src_path)
+        _sub_dir_dst=$(basename "$_src_path")
     fi
     _dst_path="$_dst_dir/$_sub_dir_dst"
     if [ -L "${_dst_path}" ]; then
         rm -f "${_dst_path}"
     fi
-    ln -sr $_src_path $_dst_path
+    ln -sr "$_src_path" "$_dst_path"
 }
 
 # 如果源文件存在，则创建软链接
 create_softlink_if_exists() {
     local _src_dir="$1"
     local _sub_dir_src="$3"
-    local _src_path="$_src_dir/$_sub_dir_src"
+    local _matched
 
-    if [ -e $_src_path ]; then
-        create_softlink "$@"
-    fi
+    # _sub_dir_src 可能含通配符（由 create_softlink 逐项建链）；这里让 shell
+    # 展开通配符，但 _src_dir 保持引号，兼容含空格的路径。
+    for _matched in "${_src_dir}"/${_sub_dir_src}; do
+        if [ -e "${_matched}" ]; then
+            create_softlink "$@"
+            return $?
+        fi
+    done
+    return 0
 }
 
 # 目录是否为空
@@ -782,16 +788,16 @@ get_driver_install_path() {
     local _ldconfig_cnt
 
     if [ -d "${_install_path}/driver" ]; then
-        eval "${_outvar}=\$_install_path"
+        eval "${_outvar}=\"\$_install_path\""
         return 0
     fi
 
     # 第一种方案
-    if [ -f ${_install_info} ]; then
-        . ${_install_info}
-        if [ ! -z ${Driver_Install_Path_Param} ]; then
+    if [ -f "${_install_info}" ]; then
+        . "${_install_info}"
+        if [ ! -z "${Driver_Install_Path_Param}" ]; then
             _driver_install_path="${Driver_Install_Path_Param}"
-            eval "${_outvar}=\$_driver_install_path"
+            eval "${_outvar}=\"\$_driver_install_path\""
             return 0
         fi
     fi
