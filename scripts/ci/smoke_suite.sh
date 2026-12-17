@@ -78,12 +78,14 @@ TEST_BINARY="${ROOT_PATH}/build/tests/all_ops_test"
 if [ ! -x "${TEST_BINARY}" ]; then
     # tests/CMakeLists.txt skips operators without an arch directory for this
     # SoC; only that declared skip may explain a missing test binary.
-    if grep -q "Skipping tests for" "${LOG_DIR}/configure.log"; then
-        echo "[INFO] Selected operators declare no tests on ${SOC_VERSION}, skip execution."
-        exit 0
-    fi
-    echo "[ERROR] Expected test executable is missing: ${TEST_BINARY}" >&2
-    exit 1
+    for op in "$@"; do
+        if ! grep -Fq "Skipping tests for ${op} (no arch directory)" "${LOG_DIR}/configure.log"; then
+            echo "[ERROR] Expected test executable is missing: ${TEST_BINARY} (needed by ${op})" >&2
+            exit 1
+        fi
+    done
+    echo "[INFO] Selected operators declare no tests on ${SOC_VERSION}, skip execution."
+    exit 0
 fi
 
 # Suite registration names are CamelCase of the operator segments, e.g.

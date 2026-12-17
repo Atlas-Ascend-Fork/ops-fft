@@ -1,0 +1,69 @@
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+
+import os
+import shutil
+import sys
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.parametrize(
+    "skips,expected",
+    [("", 1), ("fft1_d", 1), ("rfft1_d", 1), ("fft1_d fft2_d", 0)],
+)
+def test_missing_binary_requires_all_selected_skips(tmp_path, skips, expected):
+    bash = shutil.which("bash")
+    if not bash:
+        pytest.skip("bash is required")
+    ci = Path("scripts/ci")
+    (tmp_path / ci).mkdir(parents=True)
+    for name in ("smoke_suite.sh", "select_ops.py"):
+        shutil.copyfile(ROOT / ci / name, tmp_path / ci / name)
+    for op in ("fft1_d", "fft2_d", "rfft1_d"):
+        tests = tmp_path / "src" / op / "tests"
+        tests.mkdir(parents=True)
+        (tests / f"{op}_test.h").touch()
+    cmake = tmp_path / "cmake"
+    cmake.write_bytes(
+        b"#!/bin/bash\n"
+        b'case "$1" in\n'
+        b"  -DSOC_NAME=*) echo dav-3510 ;;\n"
+        b'  -S) for op in $SKIPS; do echo "--   Skipping tests for $op (no arch directory)"; done ;;\n'
+        b"  --build) exit 0 ;;\n"
+        b"  *) exit 11 ;;\n"
+        b"esac\n"
+    )
+    cmake.chmod(0o755)
+    run = subprocess.run(
+        [bash, "scripts/ci/smoke_suite.sh", "fft1_d", "fft2_d"],
+        cwd=tmp_path,
+        env=dict(
+            os.environ,
+            PATH=str(tmp_path) + os.pathsep + os.environ["PATH"],
+            SOC_VERSION="ascend950",
+            DEVICE_ID="0",
+            PYTHON_BIN=sys.executable,
+            ASCEND_HOME_PATH=str(tmp_path),
+            SMOKE_TEST_TIMEOUT_SECONDS="420",
+            SKIPS=skips,
+        ),
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    assert run.returncode == expected, run.stdout + run.stderr
+    if expected:
+        assert "Expected test executable is missing" in run.stderr
+    else:
+        assert "skip execution" in run.stdout
