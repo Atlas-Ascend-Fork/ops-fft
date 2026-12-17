@@ -67,16 +67,16 @@ macro(_discover_operators)
     set(OPERATOR_DIRS "")
     set(BUILD_OPERATORS "")
 
-    # 扫描 src 目录
-    file(GLOB OPS RELATIVE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/*)
-    foreach(OP ${OPS})
-        # 仅收录含 CMakeLists.txt 的算子目录（issue #334）：src/common 等公共
-        # 目录混入候选集会让 --ops=common 通过校验却注册 0 个算子，产生
-        # "空测试假 SUCCESS"的空跑；默认全量 configure 也不再触发
-        # "Operator common missing CMakeLists.txt" 的 WARNING 噪音
-        if(IS_DIRECTORY ${CMAKE_SOURCE_DIR}/src/${OP} AND EXISTS ${CMAKE_SOURCE_DIR}/src/${OP}/CMakeLists.txt)
-            list(APPEND OPERATOR_DIRS ${OP})
-        endif()
+    # 跟踪算子入口的增删。脚本模式没有构建系统，不能使用 CONFIGURE_DEPENDS。
+    set(_op_glob_options "")
+    if(NOT CMAKE_SCRIPT_MODE_FILE)
+        set(_op_glob_options CONFIGURE_DEPENDS)
+    endif()
+    file(GLOB _op_entries LIST_DIRECTORIES FALSE RELATIVE "${CMAKE_SOURCE_DIR}/src"
+        ${_op_glob_options} "${CMAKE_SOURCE_DIR}/src/*/CMakeLists.txt")
+    foreach(_entry IN LISTS _op_entries)
+        get_filename_component(OP "${_entry}" DIRECTORY)
+        list(APPEND OPERATOR_DIRS "${OP}")
     endforeach()
     list(SORT OPERATOR_DIRS)
 

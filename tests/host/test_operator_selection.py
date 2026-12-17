@@ -57,3 +57,27 @@ def test_selection_with_usable_names_still_builds_them(tmp_path, selection):
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "SELECTED=rfft1_d" in result.stdout
+
+
+def test_incremental_operator_discovery(tmp_path):
+    cmake = shutil.which("cmake") or pytest.skip("cmake is required")
+    build = tmp_path / "build"
+    for name in ("first", "second"):
+        (tmp_path / "src" / name).mkdir(parents=True)
+    (tmp_path / "src/first/CMakeLists.txt").touch()
+    (tmp_path / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 3.16)\n"
+        "project(selection NONE)\n"
+        f'include("{ROOT.as_posix()}/cmake/init_env.cmake")\n'
+        "_discover_operators()\n"
+        'file(WRITE "${CMAKE_BINARY_DIR}/selected" "${BUILD_OPERATORS}")\n',
+        encoding="utf-8",
+    )
+    subprocess.run(
+        [cmake, "-S", str(tmp_path), "-B", str(build)], check=True, timeout=30
+    )
+    selected = build / "selected"
+    assert selected.read_text(encoding="utf-8") == "first"
+    (tmp_path / "src/second/CMakeLists.txt").touch()
+    subprocess.run([cmake, "--build", str(build)], check=True, timeout=30)
+    assert selected.read_text(encoding="utf-8") == "first;second"
