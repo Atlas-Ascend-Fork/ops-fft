@@ -231,9 +231,19 @@ install_python() {
             # 幂等追加（issue #331）：重复运行不再向 ~/.zshrc 叠加重复行；
             # 不在安装器进程内 source 用户 rc——bash 下执行 ~/.zshrc 的 zsh
             # 语法（compdef/setopt/oh-my-zsh 等）退出码常非零，set -e 会误判
-            # 安装失败中断流程，改为提示用户重开终端生效
-            if ! grep -qF 'export PATH="/usr/local/opt/python@3.9/bin:$PATH"' ~/.zshrc 2>/dev/null; then
-                echo 'export PATH="/usr/local/opt/python@3.9/bin:$PATH"' >> ~/.zshrc
+            # 安装失败中断流程，改为提示用户重开终端生效。
+            # 提示路径须按 keg 实际前缀写入：python@3.9 为 keg-only，无版本名的
+            # python3/pip3 符号链接在 keg/libexec/bin（brew info caveat 明示，
+            # keg/bin 只有 python3.9 等版本化名），且前缀不一定是 /usr/local
+            # （Apple Silicon 为 /opt/homebrew）；原硬编码 /usr/local/opt/
+            # python@3.9/bin 在两种架构下均不能让用户新终端解析到 python3
+            local py_keg_prefix
+            py_keg_prefix=$(brew --prefix python@3.9 2>/dev/null || true)
+            py_keg_prefix="${py_keg_prefix%/}"
+            if [ -n "$py_keg_prefix" ]; then
+                if ! grep -qF "export PATH=\"${py_keg_prefix}/libexec/bin:\$PATH\"" ~/.zshrc 2>/dev/null; then
+                    echo "export PATH=\"${py_keg_prefix}/libexec/bin:\$PATH\"" >> ~/.zshrc
+                fi
             fi
             echo "python@3.9 installed; open a new terminal (or run 'source ~/.zshrc') to take effect"
             ;;
@@ -304,12 +314,21 @@ install_gcc() {
             fi
             run_command brew install gcc@11
             brew_use_keg_gcc11
-            # 幂等追加（issue #331）：同 python 分支，不 source 用户 rc、不重复追加
-            if ! grep -qF 'export CC=/usr/local/bin/gcc-11' ~/.zshrc 2>/dev/null; then
-                echo 'export CC=/usr/local/bin/gcc-11' >> ~/.zshrc
-            fi
-            if ! grep -qF 'export CXX=/usr/local/bin/g++-11' ~/.zshrc 2>/dev/null; then
-                echo 'export CXX=/usr/local/bin/g++-11' >> ~/.zshrc
+            # 幂等追加（issue #331）：同 python 分支，不 source 用户 rc、不重复追加。
+            # gcc@11 为 keg-only、从不链接进任何 PATH 目录，/usr/local/bin/gcc-11
+            # 恒不存在（Apple Silicon 前缀为 /opt/homebrew，/usr/local 甚至不存在），
+            # 原硬编码 CC/CXX 指向不存在的文件，用户按提示重开终端后构建必然
+            # 找不到编译器；改为按 keg 实际前缀写入真实位置
+            local gcc_keg_prefix
+            gcc_keg_prefix=$(brew --prefix gcc@11 2>/dev/null || true)
+            gcc_keg_prefix="${gcc_keg_prefix%/}"
+            if [ -n "$gcc_keg_prefix" ]; then
+                if ! grep -qF "export CC=\"${gcc_keg_prefix}/bin/gcc-11\"" ~/.zshrc 2>/dev/null; then
+                    echo "export CC=\"${gcc_keg_prefix}/bin/gcc-11\"" >> ~/.zshrc
+                fi
+                if ! grep -qF "export CXX=\"${gcc_keg_prefix}/bin/g++-11\"" ~/.zshrc 2>/dev/null; then
+                    echo "export CXX=\"${gcc_keg_prefix}/bin/g++-11\"" >> ~/.zshrc
+                fi
             fi
             echo "gcc@11 installed; open a new terminal (or run 'source ~/.zshrc') to take effect"
             ;;

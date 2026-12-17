@@ -240,11 +240,26 @@ grep -q 'brew install gawk' "${macos_root}/brew.log"
 
 macos_installer install_python "${tmp_dir}/macos_python.log"
 grep -q 'Python installed successfully (3.9.7)' "${tmp_dir}/macos_python.log"
-grep -qF 'export PATH="/usr/local/opt/python@3.9/bin:$PATH"' "${macos_root}/home/.zshrc"
+# zshrc 提示必须指向 keg 实际位置：在干净沙箱 PATH 下 source 后 python3（libexec/bin
+# 的无版本名符号链接）须可解析。原断言固化的 /usr/local/opt/python@3.9/bin 在两种
+# 架构下均失效（keg/bin 只有版本化名；Apple Silicon 前缀为 /opt/homebrew）
+(
+    export PATH="${macos_root}/bin"
+    # shellcheck disable=SC1091
+    source "${macos_root}/home/.zshrc"
+    command -v python3 > /dev/null
+) || { echo "zshrc python hint does not resolve python3"; cat "${macos_root}/home/.zshrc"; exit 1; }
 
 macos_installer install_gcc "${tmp_dir}/macos_gcc.log"
 grep -q 'GCC installed successfully (11.5.0)' "${tmp_dir}/macos_gcc.log"
-grep -qF 'export CC=/usr/local/bin/gcc-11' "${macos_root}/home/.zshrc"
+# CC/CXX 必须指向真实存在的 keg 二进制；原 /usr/local/bin/gcc-11 恒不存在
+# （keg-only 不链接进 PATH），用户按提示重开终端后构建必然找不到编译器
+(
+    export PATH="${macos_root}/bin"
+    # shellcheck disable=SC1091
+    source "${macos_root}/home/.zshrc"
+    [ -n "${CC:-}" ] && [ -x "${CC}" ] && [ -n "${CXX:-}" ] && [ -x "${CXX}" ]
+) || { echo "zshrc gcc hint CC/CXX not executable"; cat "${macos_root}/home/.zshrc"; exit 1; }
 
 macos_installer install_cmake "${tmp_dir}/macos_cmake.log"
 grep -q 'CMake installed successfully (3.28.3)' "${tmp_dir}/macos_cmake.log"
