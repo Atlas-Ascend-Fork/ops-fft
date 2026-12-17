@@ -27,13 +27,16 @@ def test_soc_query_status_controls_configuration(tmp_path, status):
     bash = shutil.which("bash") or pytest.skip("bash is required")
     shutil.copyfile(ROOT / "build.sh", tmp_path / "build.sh")
     (tmp_path / "CMakeLists.txt").touch()
-    write_tool(tmp_path, "bisheng", "exit 0")
-    write_tool(tmp_path, "g++", "exit 0")
+    # 桩工具必须对 --version 回非空版本串：build.sh 依赖检查把「探测失败/输出
+    # 为空」计为缺失依赖（#787 口径），否则在 SoC 查询前即 exit 1，本用例恒红。
+    write_tool(tmp_path, "bisheng", 'echo "bisheng version 1.0"')
+    write_tool(tmp_path, "g++", 'echo "g++ (Ubuntu 11.4.0) 11.4.0"')
     write_tool(
         tmp_path,
         "cmake",
         """
 case "$1" in
+    --version) echo "cmake version 3.28.3" ;;
     -DSOC_NAME=*) echo dav-3510; exit "$QUERY_STATUS" ;;
     -DENABLED_OPERATORS=*) echo "$@" > "$CONFIGURE_LOG" ;;
 esac
