@@ -113,9 +113,15 @@ namespace Rfft1DApiIntegrationTest {
         }
     }
 
-    static bool CheckR2CQuarterTurn(aclrtStream stream)
+    // Exact quarter-turn impulse probe shared by both real-input paths:
+    // r2c_quarter_turn (real Stockham, n=2048) and fast_dft_quarter_turn
+    // (FastDFT domain, issue #792 acceptance gap — n<=1024 consumes the host
+    // DFT matrix from Rfft1DDftGen, whose quadrant roots must stay exact; a
+    // cos/sin regression turns the exact zeros below into ~A*6e-17 noise that
+    // the tolerance-based FastDFT cases cannot see). Impulse 2^70 at n/4 makes
+    // the output bins follow the exact four-phase cycle, asserted element-wise.
+    static bool CheckQuarterTurnImpulse(aclrtStream stream, int32_t n)
     {
-        constexpr int n = 2048;
         constexpr float amplitude = 0x1p70f;
         std::vector<float> input(n, 0.0f);
         std::vector<aclfftComplex> output(n / 2 + 1);
@@ -192,10 +198,21 @@ namespace Rfft1DApiIntegrationTest {
         run_r2c_vertical_layout_reject_test(stream, stats);
         run_fast_dft_last_bin_test(stream, stats);
         TEST_CASE_BEGIN("r2c_quarter_turn");
-        if (CheckR2CQuarterTurn(stream)) {
+        if (CheckQuarterTurnImpulse(stream, 2048)) {
             TEST_CASE_PASS_DETAIL(stats, "r2c_quarter_turn", "exact quarter-turn components");
         } else {
             TEST_CASE_FAIL_DETAIL(stats, "r2c_quarter_turn", "incorrect quarter-turn components");
+        }
+
+        TEST_CASE_BEGIN("fast_dft_quarter_turn");
+        // 1024 exercises the padded matrix branch (n%16==0), 1000 the dense branch
+        // (n%16==8); both stay in the FastDFT domain (n<=1024).
+        if (CheckQuarterTurnImpulse(stream, 1024) && CheckQuarterTurnImpulse(stream, 1000)) {
+            TEST_CASE_PASS_DETAIL(stats, "fast_dft_quarter_turn",
+                                  "exact quarter-turn components in the FastDFT domain");
+        } else {
+            TEST_CASE_FAIL_DETAIL(stats, "fast_dft_quarter_turn",
+                                  "incorrect quarter-turn components in the FastDFT domain");
         }
 
         TEST_CASE_BEGIN("fast_dft_batch_rows");
