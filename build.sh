@@ -193,6 +193,10 @@ check_ascend_env() {
         exit 1
     fi
 
+    # Keep the selected SDK relative to the caller, not the later build directory.
+    if [[ "${ASCEND_HOME_PATH}" != /* ]]; then
+        ASCEND_HOME_PATH="$(pwd -P)/${ASCEND_HOME_PATH}"
+    fi
     log_success "ASCEND_HOME_PATH: ${ASCEND_HOME_PATH}"
 }
 
