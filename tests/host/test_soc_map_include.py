@@ -43,9 +43,17 @@ def test_soc_map_include_leaves_parent_soc_name_alone(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "soc,expected", [("Ascend910B", "dav-2201"), ("unknown", "UNSUPPORTED_SOC")]
+    "soc,expected,rc_ok",
+    [
+        ("Ascend950", "dav-3510", True),
+        ("Ascend910B", "dav-2201", True),
+        ("Ascend910_93", "dav-2201", True),
+        ("Ascend910", "dav-2101", True),
+        ("Ascend310P", "dav-2101", True),
+        ("unknown", "UNSUPPORTED_SOC", False),
+    ],
 )
-def test_soc_map_direct_query(soc, expected):
+def test_soc_map_direct_query(soc, expected, rc_ok):
     result = run_cmake(f"-DSOC_NAME={soc}", "-P", str(MAPPING))
-    assert (result.returncode == 0) == (soc == "Ascend910B")
+    assert (result.returncode == 0) == rc_ok
     assert result.stdout.strip() == expected
