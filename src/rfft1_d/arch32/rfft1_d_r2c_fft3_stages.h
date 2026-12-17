@@ -88,7 +88,8 @@ __aicore__ inline void ProcessFft3DistributedDft1(
         opmm.SetMatrix(xGlobal[static_cast<int64_t>(j) * N + startB * 128],
                        xGlobal[static_cast<int64_t>(j) * N + startB * 128 + static_cast<int64_t>(N) * halfBatchCeil],
                        workGlobal[(static_cast<int64_t>(j) - nextI + o) * N + startB * 128],
-                       workGlobal[(static_cast<int64_t>(j) - nextI + o) * N + startB * 128 + static_cast<int64_t>(N) * halfBatchCeil],
+                       workGlobal[(static_cast<int64_t>(j) - nextI + o) * N + startB * 128 +
+                                  static_cast<int64_t>(N) * halfBatchCeil],
                        n1, n2 * n3, n2 * n3);
         opmm.Process(0, 0, 0, n1, compBatch * 128, n1);
         idx += compBatch;
@@ -102,7 +103,8 @@ __aicore__ inline void ProcessFft3DistributedDft1(
         {
             opmm.SetMatrix(xGlobal[static_cast<int64_t>(j) * N + startIdx * 128],
                            xGlobal[static_cast<int64_t>(j) * N + startIdx * 128],
-                           workGlobal[(static_cast<int64_t>(calcN) + o) * N + startIdx * 128], workGlobal3[startIdx * 128],
+                           workGlobal[(static_cast<int64_t>(calcN) + o) * N + startIdx * 128],
+                           workGlobal3[startIdx * 128],
                            n1, n2 * n3, n2 * n3);
             opmm.Process(0, 0, 0, n1, calcNum * 128, n1);
         }
@@ -156,7 +158,10 @@ __aicore__ inline void ProcessFft3DistributedDft2(
         for (int i1 = startIdx; i1 < startIdx + calcNum; ++i1) {
             opmm.CopyInAReside(twiddleGlobal[n1 * n1 * 3 + i1 * n2 * n2 * 3], n2, n2);
             {
-                opmm.SetMatrix(workGlobal[(static_cast<int64_t>(calcN) + o) * N + i1 * n2 * n3], workGlobal3[i1 * n2 * n3], workGlobal[(static_cast<int64_t>(calcN) + o) * N + i1 * n2 * n3], workGlobal3[i1 * n2 * n3], n2, n3, n3, N, N);
+                opmm.SetMatrix(workGlobal[(static_cast<int64_t>(calcN) + o) * N + i1 * n2 * n3],
+                               workGlobal3[i1 * n2 * n3],
+                               workGlobal[(static_cast<int64_t>(calcN) + o) * N + i1 * n2 * n3],
+                               workGlobal3[i1 * n2 * n3], n2, n3, n3, N, N);
                 opmm.Process(0, 0, 0, n2, n3, n2);
             }
             opmm.FreeAReside();
@@ -176,23 +181,34 @@ __aicore__ inline void ProcessFft3ResidentDft1(
     opmm.CopyInAReside(twiddleGlobal, n1, n1);
     for (int j = nextI + startIdx; j < nextI + startIdx + calcNum; ++j) {
         if (batch / 2 - nextI >= blockN || nextI / blockN < warmupIter + 2) {
-            opmm.SetMatrix(xGlobal[static_cast<int64_t>(j) * N], xGlobal[static_cast<int64_t>(j) * N + static_cast<int64_t>(N) * halfBatchCeil], workGlobal[(static_cast<int64_t>(j) - nextI + o) * N], workGlobal[(static_cast<int64_t>(j) - nextI + o) * N + static_cast<int64_t>(N) * halfBatchCeil], n1, n2 * n3, n2 * n3);
+            opmm.SetMatrix(xGlobal[static_cast<int64_t>(j) * N],
+                           xGlobal[static_cast<int64_t>(j) * N + static_cast<int64_t>(N) * halfBatchCeil],
+                           workGlobal[(static_cast<int64_t>(j) - nextI + o) * N],
+                           workGlobal[(static_cast<int64_t>(j) - nextI + o) * N +
+                                      static_cast<int64_t>(N) * halfBatchCeil],
+                           n1, n2 * n3, n2 * n3);
         } else {
             // 尾部回环分块需对齐各核真实起始 startIdx（calcN 按核均分），避免误用 blockN/blockNum 踩踏邻核缓冲
             auto workGlobalTmp = workGlobal[static_cast<int64_t>(o) * N + static_cast<int64_t>(startIdx) * N];
             int t = j - nextI - startIdx;
-            opmm.SetMatrix(xGlobal[static_cast<int64_t>(j) * N], xGlobal[static_cast<int64_t>(j) * N + static_cast<int64_t>(N) * halfBatchCeil], workGlobalTmp[static_cast<int64_t>(t) * N], workGlobalTmp[static_cast<int64_t>(t) * N + static_cast<int64_t>(N) * halfBatchCeil], n1, n2 * n3, n2 * n3);
+            opmm.SetMatrix(xGlobal[static_cast<int64_t>(j) * N],
+                           xGlobal[static_cast<int64_t>(j) * N + static_cast<int64_t>(N) * halfBatchCeil],
+                           workGlobalTmp[static_cast<int64_t>(t) * N],
+                           workGlobalTmp[static_cast<int64_t>(t) * N + static_cast<int64_t>(N) * halfBatchCeil],
+                           n1, n2 * n3, n2 * n3);
         }
         opmm.Process(0, 0, 0, n1, n2 * n3, n1);
     }
     if (batch & 1 && calcN < blockN && blockIdx == blockNum - 1) {
         int j = batch / 2;
         if (batch / 2 - nextI >= blockN || nextI / blockN < warmupIter + 2) {
-            opmm.SetMatrix(xGlobal[static_cast<int64_t>(j) * N], xGlobal[static_cast<int64_t>(j) * N], workGlobal[(static_cast<int64_t>(calcN) + o) * N], workGlobal3, n1, n2 * n3, n2 * n3);
+            opmm.SetMatrix(xGlobal[static_cast<int64_t>(j) * N], xGlobal[static_cast<int64_t>(j) * N],
+                           workGlobal[(static_cast<int64_t>(calcN) + o) * N], workGlobal3, n1, n2 * n3, n2 * n3);
         } else {
             // 尾部回环分块需对齐各核真实起始 startIdx（calcN 按核均分），避免误用 blockN/blockNum 踩踏邻核缓冲
             auto workGlobalTmp = workGlobal[static_cast<int64_t>(o) * N + static_cast<int64_t>(startIdx) * N];
-            opmm.SetMatrix(xGlobal[static_cast<int64_t>(j) * N], xGlobal[static_cast<int64_t>(j) * N], workGlobalTmp[static_cast<int64_t>(calcNum) * N], workGlobal3, n1, n2 * n3, n2 * n3);
+            opmm.SetMatrix(xGlobal[static_cast<int64_t>(j) * N], xGlobal[static_cast<int64_t>(j) * N],
+                           workGlobalTmp[static_cast<int64_t>(calcNum) * N], workGlobal3, n1, n2 * n3, n2 * n3);
         }
         opmm.Process(0, 0, 0, n1, n2 * n3, n1);
     }
@@ -211,7 +227,10 @@ __aicore__ inline void ProcessFft3ResidentDft2Tail(
         for (int i1 = 0; i1 < n1; ++i1) {
             opmm.CopyInAReside(twiddleGlobal[n1 * n1 * 3 + i1 * n2 * n2 * 3], n2, n2);
             {
-                opmm.SetMatrix(workGlobal[(static_cast<int64_t>(calcN) + o) * N + i1 * n2 * n3], workGlobal3[i1 * n2 * n3], workGlobal[(static_cast<int64_t>(calcN) + o) * N + i1 * n2 * n3], workGlobal3[i1 * n2 * n3], n2, n3, n3, N, N);
+                opmm.SetMatrix(workGlobal[(static_cast<int64_t>(calcN) + o) * N + i1 * n2 * n3],
+                               workGlobal3[i1 * n2 * n3],
+                               workGlobal[(static_cast<int64_t>(calcN) + o) * N + i1 * n2 * n3],
+                               workGlobal3[i1 * n2 * n3], n2, n3, n3, N, N);
                 opmm.Process(0, 0, 0, n2, n3, n2, 1);
             }
             opmm.FreeAReside();
@@ -221,7 +240,10 @@ __aicore__ inline void ProcessFft3ResidentDft2Tail(
         for (int i1 = 0; i1 < n1; ++i1) {
             opmm.CopyInAReside(twiddleGlobal[n1 * n1 * 3 + i1 * n2 * n2 * 3], n2, n2);
             {
-                opmm.SetMatrix(workGlobalTmp[static_cast<int64_t>(calcNum) * N + i1 * n2 * n3], workGlobal3[i1 * n2 * n3], workGlobalTmp[static_cast<int64_t>(calcNum) * N + i1 * n2 * n3], workGlobal3[i1 * n2 * n3], n2, n3, n3, N, N);
+                opmm.SetMatrix(workGlobalTmp[static_cast<int64_t>(calcNum) * N + i1 * n2 * n3],
+                               workGlobal3[i1 * n2 * n3],
+                               workGlobalTmp[static_cast<int64_t>(calcNum) * N + i1 * n2 * n3],
+                               workGlobal3[i1 * n2 * n3], n2, n3, n3, N, N);
                 opmm.Process(0, 0, 0, n2, n3, n2, 1);
             }
             opmm.FreeAReside();
@@ -244,14 +266,22 @@ __aicore__ inline void ProcessFft3ResidentDft2(
             compBatch = max(compBatch, 1);
             if (batch / 2 - nextI >= blockN || nextI / blockN < warmupIter + 2) {
                 opmm.SetMatrix(workGlobal[(static_cast<int64_t>(j) - nextI + o) * N + i1 * n2 * n3],
-                           workGlobal[(static_cast<int64_t>(j) - nextI + o) * N + i1 * n2 * n3 + static_cast<int64_t>(N) * halfBatchCeil],
+                           workGlobal[(static_cast<int64_t>(j) - nextI + o) * N + i1 * n2 * n3 +
+                                      static_cast<int64_t>(N) * halfBatchCeil],
                            workGlobal[(static_cast<int64_t>(j) - nextI + o) * N + i1 * n2 * n3],
-                           workGlobal[(static_cast<int64_t>(j) - nextI + o) * N + i1 * n2 * n3 + static_cast<int64_t>(N) * halfBatchCeil],
+                           workGlobal[(static_cast<int64_t>(j) - nextI + o) * N + i1 * n2 * n3 +
+                                      static_cast<int64_t>(N) * halfBatchCeil],
                            n2, n3, n3, N, N);
             } else {
                 auto workGlobalTmp = workGlobal[static_cast<int64_t>(o) * N + static_cast<int64_t>(startIdx) * N];
                 int t = j - nextI - startIdx;
-                opmm.SetMatrix(workGlobalTmp[static_cast<int64_t>(t) * N + i1 * n2 * n3], workGlobalTmp[static_cast<int64_t>(t) * N + i1 * n2 * n3 + static_cast<int64_t>(N) * halfBatchCeil], workGlobalTmp[static_cast<int64_t>(t) * N + i1 * n2 * n3], workGlobalTmp[static_cast<int64_t>(t) * N + i1 * n2 * n3 + static_cast<int64_t>(N) * halfBatchCeil], n2, n3, n3, N, N);
+                opmm.SetMatrix(workGlobalTmp[static_cast<int64_t>(t) * N + i1 * n2 * n3],
+                               workGlobalTmp[static_cast<int64_t>(t) * N + i1 * n2 * n3 +
+                                             static_cast<int64_t>(N) * halfBatchCeil],
+                               workGlobalTmp[static_cast<int64_t>(t) * N + i1 * n2 * n3],
+                               workGlobalTmp[static_cast<int64_t>(t) * N + i1 * n2 * n3 +
+                                             static_cast<int64_t>(N) * halfBatchCeil],
+                               n2, n3, n3, N, N);
             }
             opmm.Process(0, 0, 0, n2, n3, n2, compBatch);
             j += compBatch;
