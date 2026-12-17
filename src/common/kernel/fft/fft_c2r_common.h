@@ -52,16 +52,21 @@ __aicore__ __inline__ void common_fft_c2r_mix_cube_by_batch(
     AscendC::GlobalTensor<float> workspace_sync_gm_tensor;
     AscendC::GlobalTensor<float> auxil_gm_tensor;
 
-    workspace_input_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[0]));
-    workspace_output_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[1]));
-    workspace_sync_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[2]));
-    auxil_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[4]));
+    workspace_input_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(
+        reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[0]));
+    workspace_output_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(
+        reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[1]));
+    workspace_sync_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(
+        reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[2]));
+    auxil_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(
+        reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[4]));
 
     int64_t n_fft_actual = odd == 1 ? tiling_data.fftN : tiling_data.fftN * 2;
     // 让每次处理的数据小于 2 ^ 21 次方
     int64_t L2_CACHE_MAX_ELES = max_floats;
     // 除0防护：对齐 fft_all_common.h 口径，fftN==0 置 1 继续（issue #389）
-    int64_t n_batch_in_loop = (L2_CACHE_MAX_ELES + tiling_data.fftN - 1) / (tiling_data.fftN == 0 ? 1 : tiling_data.fftN);
+    int64_t n_batch_in_loop =
+        (L2_CACHE_MAX_ELES + tiling_data.fftN - 1) / (tiling_data.fftN == 0 ? 1 : tiling_data.fftN);
     int64_t batch_loop = (tiling_data.batchSize + n_batch_in_loop - 1) / n_batch_in_loop;
     int64_t batch_remain = tiling_data.batchSize % n_batch_in_loop;
 
@@ -157,17 +162,23 @@ __aicore__ __inline__ void common_fft_c2r_mix_vector_by_batch(
     AscendC::GlobalTensor<float> c2c_output_gm_tensor;
     AscendC::GlobalTensor<float> auxil_gm_tensor;
 
-    workspace_input_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[0]));
-    workspace_output_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[1]));
-    workspace_sync_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[2]));
-    c2c_output_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[3]));
-    auxil_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[4]));
+    workspace_input_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(
+        reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[0]));
+    workspace_output_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(
+        reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[1]));
+    workspace_sync_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(
+        reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[2]));
+    c2c_output_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(
+        reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[3]));
+    auxil_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(
+        reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[4]));
 
     int64_t n_fft_actual = odd == 1 ? tiling_data.fftN : tiling_data.fftN * 2;
     // 让每次处理的数据小于 2 ^ 21 次方
     int64_t L2_CACHE_MAX_ELES = (1 << 21);
     // 除0防护：对齐 fft_all_common.h 口径，fftN==0 置 1 继续（issue #389）
-    int64_t n_batch_in_loop = (L2_CACHE_MAX_ELES + tiling_data.fftN - 1) / (tiling_data.fftN == 0 ? 1 : tiling_data.fftN);
+    int64_t n_batch_in_loop =
+        (L2_CACHE_MAX_ELES + tiling_data.fftN - 1) / (tiling_data.fftN == 0 ? 1 : tiling_data.fftN);
     int64_t batch_loop = (tiling_data.batchSize + n_batch_in_loop - 1) / n_batch_in_loop;
     int64_t batch_remain = tiling_data.batchSize % n_batch_in_loop;
 
@@ -197,7 +208,9 @@ __aicore__ __inline__ void common_fft_c2r_mix_vector_by_batch(
         // by-batch 奇数档模板仅被 _odd 变体实例化且三处调用均显式传 odd=1，
         // 原 if/else 的 else 调 C2R（基础档实现）不可达（issue #323）：收敛为
         // 仅保留 live 调用，消除死/活双实现诱导修复错配（#179 修复曾错落死路径）
-        C2R_odd(now_input_gm_tensor.GetPhyAddr(0), input_index_gm_tensor.GetPhyAddr(0), a_gm_tensor.GetPhyAddr(0), b_gm_tensor.GetPhyAddr(0), output_index_gm_tensor.GetPhyAddr(0), c2c_output_gm_tensor.GetPhyAddr(0), n_fft_actual, batch_actual, 0, batch_actual);
+        C2R_odd(now_input_gm_tensor.GetPhyAddr(0), input_index_gm_tensor.GetPhyAddr(0), a_gm_tensor.GetPhyAddr(0),
+                b_gm_tensor.GetPhyAddr(0), output_index_gm_tensor.GetPhyAddr(0), c2c_output_gm_tensor.GetPhyAddr(0),
+                n_fft_actual, batch_actual, 0, batch_actual);
 
         // vector, sync all vector
         AscendC::PipeBarrier<PIPE_ALL>();
@@ -277,17 +290,23 @@ __aicore__ __inline__ void common_fft_c2r_mix_even_vector_by_batch(
     AscendC::GlobalTensor<float> c2c_output_gm_tensor;
     AscendC::GlobalTensor<float> auxil_gm_tensor;
 
-    workspace_input_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[0]));
-    workspace_output_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[1]));
-    workspace_sync_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[2]));
-    c2c_output_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[3]));
-    auxil_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[4]));
+    workspace_input_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(
+        reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[0]));
+    workspace_output_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(
+        reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[1]));
+    workspace_sync_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(
+        reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[2]));
+    c2c_output_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(
+        reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[3]));
+    auxil_gm_tensor.SetGlobalBuffer(reinterpret_cast<__gm__ float *>(
+        reinterpret_cast<__gm__ uint8_t *>(gm_workspace) + tiling_data.workspaceOffsets[4]));
 
     int64_t n_fft_actual = tiling_data.fftN * 2;
     // 让每次处理的数据小于 2 ^ 21 次方
     int64_t L2_CACHE_MAX_ELES = max_floats;
     // 除0防护：对齐 fft_all_common.h 口径，fftN==0 置 1 继续（issue #389）
-    int64_t n_batch_in_loop = (L2_CACHE_MAX_ELES + tiling_data.fftN - 1) / (tiling_data.fftN == 0 ? 1 : tiling_data.fftN);
+    int64_t n_batch_in_loop =
+        (L2_CACHE_MAX_ELES + tiling_data.fftN - 1) / (tiling_data.fftN == 0 ? 1 : tiling_data.fftN);
     int64_t batch_loop = (tiling_data.batchSize + n_batch_in_loop - 1) / n_batch_in_loop;
     int64_t batch_remain = tiling_data.batchSize % n_batch_in_loop;
 
@@ -314,7 +333,9 @@ __aicore__ __inline__ void common_fft_c2r_mix_even_vector_by_batch(
         AscendC::GlobalTensor<float> now_input_gm_tensor = input_gm_tensor[batch_index * input_eles_one_loop];
         AscendC::GlobalTensor<float> now_output_gm_tensor = output_gm_tensor[batch_index * output_eles_one_loop];
 
-        C2R_even(now_input_gm_tensor.GetPhyAddr(0), input_index_gm_tensor.GetPhyAddr(0), a_gm_tensor.GetPhyAddr(0), b_gm_tensor.GetPhyAddr(0), output_index_gm_tensor.GetPhyAddr(0), c2c_output_gm_tensor.GetPhyAddr(0), n_fft_actual, batch_actual, 0, batch_actual);
+        C2R_even(now_input_gm_tensor.GetPhyAddr(0), input_index_gm_tensor.GetPhyAddr(0), a_gm_tensor.GetPhyAddr(0),
+                 b_gm_tensor.GetPhyAddr(0), output_index_gm_tensor.GetPhyAddr(0), c2c_output_gm_tensor.GetPhyAddr(0),
+                 n_fft_actual, batch_actual, 0, batch_actual);
 
         // vector, sync all vector
         AscendC::PipeBarrier<PIPE_ALL>();

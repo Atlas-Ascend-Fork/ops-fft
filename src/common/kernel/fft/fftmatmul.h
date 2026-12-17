@@ -244,8 +244,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
         auto event_id = ping_flag ? EVENT_ID0 : EVENT_ID1;
         WAIT_FLAG(MTE1, MTE2, event_id + 2);
         if (trans_b) {
-            load_matrix_zN(l1_buf_b, gm_b_tensor[offset_b], tile_N0, tile_K0, n_actual, k_round, data_actual_ldb, batch_actual,
-                           ldb * N);
+            load_matrix_zN(l1_buf_b, gm_b_tensor[offset_b], tile_N0, tile_K0, n_actual, k_round, data_actual_ldb,
+                           batch_actual, ldb * N);
         } else {
             if (seq357 && step_len >= 3 && step_index == step_len - 2 &&
                 is_vec_padding) {  // 倒数第二次迭代 N2 较小，直接padding成tile_N0读取
@@ -254,8 +254,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                     int64_t per_batch_idx = (batch_idx * batch_len + j) % (per_N1 * per_N0) / per_N0;
                     int64_t per_N0_idx = (batch_idx * batch_len + j) % (per_N1 * per_N0) % per_N0;
                     offset_b = (out_batch_idx * per_N0 * per_N1 + per_N0_idx * per_N1 + per_batch_idx) * K * (tile_N0);
-                    load_matrix_zZ(l1_buf_b[j * tile_K0 * tile_N0], gm_b_tensor[offset_b], tile_K0, tile_N0, k_actual, tile_N0,
-                                   tile_N0);
+                    load_matrix_zZ(l1_buf_b[j * tile_K0 * tile_N0], gm_b_tensor[offset_b], tile_K0, tile_N0, k_actual,
+                                   tile_N0, tile_N0);
                 }
             } else if (
                 seq357 && step_len >= 4 && step_index < step_len - 2 &&
@@ -273,27 +273,30 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                 }
             } else if (is_complex_split_out_zN) {  // 表示虚实分离会排布成(N2 / tile_N0, 2 * N1, tile_N0)的布局方便读取
                 if (k_actual == tile_K0) {
-                    load_matrix_zZ(l1_buf_b, gm_b_tensor[offset_b], batch_actual * tile_K0, tile_N0, batch_actual * tile_K0, tile_N0,
-                                   tile_N0);
+                    load_matrix_zZ(l1_buf_b, gm_b_tensor[offset_b], batch_actual * tile_K0, tile_N0,
+                                   batch_actual * tile_K0, tile_N0, tile_N0);
                 } else {
                     if (K / BLOCK_SIZE > batch_actual) {
                         for (int32_t j = 0; j < batch_actual; j++) {
-                            load_matrix_zZ(l1_buf_b[j * tile_K0 * tile_N0], gm_b_tensor[offset_b + j * K * ROUND(ldb, tile_N0)],
+                            load_matrix_zZ(l1_buf_b[j * tile_K0 * tile_N0],
+                                           gm_b_tensor[offset_b + j * K * ROUND(ldb, tile_N0)],
                                            tile_K0, tile_N0, k_actual, tile_N0, tile_N0);
                         }
                     } else {
-                        load_matrix_zZ(l1_buf_b, gm_b_tensor[offset_b], tile_K0, tile_N0, k_actual, tile_N0, tile_N0, batch_actual,
-                                       K * ROUND(ldb, tile_N0));
+                        load_matrix_zZ(l1_buf_b, gm_b_tensor[offset_b], tile_K0, tile_N0, k_actual, tile_N0, tile_N0,
+                                       batch_actual, K * ROUND(ldb, tile_N0));
                     }
                 }
             } else {
                 if (K / BLOCK_SIZE > batch_actual) {
                     for (int32_t j = 0; j < batch_actual; j++) {
-                        load_matrix_zZ(l1_buf_b[j * tile_K0 * tile_N0], gm_b_tensor[offset_b + j * K * ldb], tile_K0, tile_N0,
+                        load_matrix_zZ(l1_buf_b[j * tile_K0 * tile_N0],
+                                       gm_b_tensor[offset_b + j * K * ldb], tile_K0, tile_N0,
                                        k_actual, tile_N0, ldb);
                     }
                 } else {
-                    load_matrix_zZ(l1_buf_b, gm_b_tensor[offset_b], tile_K0, tile_N0, k_actual, tile_N0, ldb, batch_actual, K * ldb);
+                    load_matrix_zZ(l1_buf_b, gm_b_tensor[offset_b], tile_K0, tile_N0, k_actual, tile_N0, ldb,
+                                   batch_actual, K * ldb);
                 }
             }
         }
@@ -493,7 +496,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                         if (step_index == step_len - 1 && batch_len > 1) {
                             if (batch_part_actual > 1) {
                                 uint64_t ndNum = batch_part_actual;
-                                uint64_t srcNdStride = static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(n_part_len) / (16 * 16);
+                                uint64_t srcNdStride =
+                                    static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(n_part_len) / (16 * 16);
                                 uint64_t dstNdStride = static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(tile_N0);
                                 uint64_t config = ndNum | (srcNdStride << 16) | (dstNdStride << 32);
                                 AscendC::SetNdParaImpl(config);
@@ -502,7 +506,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                                                (batch_part_idx * batch_part_len) * tile_M0 * tile_N0;
 
                             // copy from L0C to gm
-                            copy_matrix_cc_to_gm(workspace + offset_c + n_part_idx * n_part_len, reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
+                            copy_matrix_cc_to_gm(workspace + offset_c + n_part_idx * n_part_len,
+                                                 reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
                                                  0,          // sid
                                                  n0_actual,  // NSize
                                                  m0_actual,  // MSize
@@ -517,7 +522,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                         } else {
                             if (batch_part_actual > 1) {
                                 uint64_t ndNum = batch_part_actual;
-                                uint64_t srcNdStride = static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(n_part_len) / (16 * 16);
+                                uint64_t srcNdStride =
+                                    static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(n_part_len) / (16 * 16);
                                 uint64_t dstNdStride = static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(tile_N0);
                                 uint64_t config = ndNum | (srcNdStride << 16) | (dstNdStride << 32);
                                 AscendC::SetNdParaImpl(config);
@@ -526,7 +532,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                                                (batch_part_idx * batch_part_len) * tile_M0 * tile_N0;
 
                             // copy from L0C to gm
-                            copy_matrix_cc_to_gm(workspace + offset_c + n_part_idx * n_part_len, reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
+                            copy_matrix_cc_to_gm(workspace + offset_c + n_part_idx * n_part_len,
+                                                 reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
                                                  0,                                               // sid
                                                  (batch_part_actual > 1) ? n0_round : n0_actual,  // NSize
                                                  m0_actual,                                       // MSize
@@ -548,7 +555,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                     if (trans_c) {
                         if (batch_part_actual > 1) {
                             uint64_t ndNum = batch_part_actual;
-                            uint64_t srcNdStride = static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(n_part_len) / (16 * 16);
+                            uint64_t srcNdStride =
+                                static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(n_part_len) / (16 * 16);
                             uint64_t dstNdStride = static_cast<uint64_t>(N) * static_cast<uint64_t>(ldc);
                             uint64_t config = ndNum | (srcNdStride << 16) | (dstNdStride << 32);
                             AscendC::SetNdParaImpl(config);
@@ -556,7 +564,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                         int64_t offset_c = (batch_idx * batch_len + batch_part_idx * batch_part_len) * N * ldc +
                                            m_idx * tile_M0 + n_idx * tile_N0 * ldc;
                         // copy from L0C to gm
-                        copy_matrix_cc_to_gm(gm_c + offset_c + n_part_idx * n_part_len * ldc, reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
+                        copy_matrix_cc_to_gm(gm_c + offset_c + n_part_idx * n_part_len * ldc,
+                                             reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
                                              0,          // sid
                                              m0_actual,  // NSize
                                              n0_actual,  // MSize
@@ -571,7 +580,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                     } else {
                         if (batch_part_actual > 1) {
                             uint64_t ndNum = batch_part_actual;
-                            uint64_t srcNdStride = static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(n_part_len) / (16 * 16);
+                            uint64_t srcNdStride =
+                                static_cast<uint64_t>(tile_M0) * static_cast<uint64_t>(n_part_len) / (16 * 16);
                             uint64_t dstNdStride = static_cast<uint64_t>(M) * static_cast<uint64_t>(ldc);
                             uint64_t config = ndNum | (srcNdStride << 16) | (dstNdStride << 32);
                             AscendC::SetNdParaImpl(config);
@@ -579,7 +589,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                         int64_t offset_c = (batch_idx * batch_len + batch_part_idx * batch_part_len) * M * ldc +
                                            m_idx * tile_M0 * ldc + n_idx * tile_N0;
                         // copy from L0C to gm
-                        copy_matrix_cc_to_gm(gm_c + offset_c + n_part_idx * n_part_len, reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
+                        copy_matrix_cc_to_gm(gm_c + offset_c + n_part_idx * n_part_len,
+                                             reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
                                              0,          // sid
                                              n0_round,   // NSize
                                              m0_actual,  // MSize
@@ -792,7 +803,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
             WAIT_FLAG(MTE1, MTE2, event_id + 2);
             if (m_idx == 0 || (step_len > 3 && step_index == step_len - 3)) {
                 if (trans_b) {
-                    load_matrix_zN(l1_buf_b, gm_b_tensor[offset_b], tile_N0, tile_K0, n_actual, k_round, ldb, batch_actual, ldb * N);
+                    load_matrix_zN(l1_buf_b, gm_b_tensor[offset_b], tile_N0, tile_K0, n_actual, k_round, ldb,
+                                   batch_actual, ldb * N);
                 } else {
                     if (seq357 && step_len >= 3 && step_index == step_len - 2 &&
                         is_vec_padding) {  // 倒数第二次迭代 N2 较小，直接padding成tile_N0读取
@@ -1066,7 +1078,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                     int64_t offset_c = (group_id * 2 + l0c_ping_flag) * batch_len * tile_M0 * tile_N0;
 
                     // copy from L0C to gm
-                    copy_matrix_cc_to_gm(workspace + offset_c, reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
+                    copy_matrix_cc_to_gm(workspace + offset_c,
+                                         reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
                                          0,         // sid
                                          n_actual,  // NSize
                                          m_actual,  // MSize
@@ -1089,7 +1102,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                     int64_t offset_c = (group_id * 2 + l0c_ping_flag) * batch_len * tile_M0 * tile_N0;
 
                     // copy from L0C to gm
-                    copy_matrix_cc_to_gm(workspace + offset_c, reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
+                    copy_matrix_cc_to_gm(workspace + offset_c,
+                                         reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
                                          0,         // sid
                                          tile_N0,   // NSize
                                          m_actual,  // MSize
@@ -1116,7 +1130,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                 }
                 int64_t offset_c = batch_idx * batch_len * N * ldc + m_idx * tile_M0 + n_idx * tile_N0 * ldc;
                 // copy from L0C to gm
-                copy_matrix_cc_to_gm(gm_c + offset_c, reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
+                copy_matrix_cc_to_gm(gm_c + offset_c,
+                                     reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
                                      0,         // sid
                                      m_actual,  // NSize
                                      n_actual,  // MSize
@@ -1138,7 +1153,8 @@ __aicore__ __inline__ __attribute__((overloadable, always_inline)) void fft_matm
                 }
                 int64_t offset_c = batch_idx * batch_len * M * ldc + m_idx * tile_M0 * ldc + n_idx * tile_N0;
                 // copy from L0C to gm
-                copy_matrix_cc_to_gm(gm_c + offset_c, reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
+                copy_matrix_cc_to_gm(gm_c + offset_c,
+                                     reinterpret_cast<__cc__ float *>((uintptr_t)(l0c_buf.GetPhyAddr())),
                                      0,         // sid
                                      n_actual,  // NSize
                                      m_actual,  // MSize
