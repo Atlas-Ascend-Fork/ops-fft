@@ -1,6 +1,9 @@
 # ops-fft
 
+简体中文 | [English](./README_en.md)
+
 ## 🔥 最新动态
+
 - [2026/03] 实现完整的 Plan 管理机制，支持 Plan 创建、执行、销毁全生命周期
 - [2026/03] 新增 `rfft1_d` 算子，支持实数到复数的一维 FFT
 - [2026/03] 建立完整的测试框架，支持单元测试、自动化测试统计
@@ -44,6 +47,7 @@ toolkit 安装包文件名格式如下：
     # 安装命令
     ./Ascend-cann-toolkit_${cann_version}_linux-${arch}.run --install --force --install-path=${install_path}
     ```
+
     - `${cann_version}`：表示 toolkit 安装包版本号，需满足上文的最低版本要求。
     - `${arch}`：表示 CPU 架构，如 `aarch64`、`x86_64`。
     - `${install_path}`：表示指定安装路径，默认安装在 `/usr/local/Ascend` 目录。
@@ -148,7 +152,7 @@ sudo ./build_out/cann-950-ops-fft_9.0.0_linux-*.run --upgrade
 
 ## 🔍 目录结构
 
-```
+```text
 ops-fft/
 ├── cmake/                      # CMake 配置文件
 │   ├── func.cmake             # 公共函数（算子注册等）
@@ -269,7 +273,8 @@ ops-fft/
 ├── Third_Party_Open_Source_Software_List.yaml  # 三方软件清单
 ├── Third_Party_Open_Source_Software_Notice     # 三方软件声明
 ├── version.cmake               # 版本信息（CMake）
-└── README.md                   # 本文件
+├── README.md                   # 中文项目说明文档
+└── README_en.md                # 英文项目说明文档
 ```
 
 ## 🛠️ 开发指南
@@ -286,28 +291,34 @@ ops-fft/
 **快速开始**：
 
 1. **创建目录**
-```bash
-mkdir -p src/my_op/arch35 # Huawei Ascend 950 架构实现目录
-mkdir -p src/my_op/tests
-```
+
+   ```bash
+   mkdir -p src/my_op/arch35 # Huawei Ascend 950 架构实现目录
+   mkdir -p src/my_op/tests
+   ```
 
 2. **编写算子实现**
-创建 `src/my_op/my_op.cpp`，包含：
-- Host 部分：对外接口、Tiling 计算、内存管理
-- Kernel 部分：核函数实现
+
+   创建 `src/my_op/my_op.cpp`，包含：
+
+   - Host 部分：对外接口、Tiling 计算、内存管理
+   - Kernel 部分：核函数实现
 
 3. **创建 CMakeLists.txt**
-```cmake
-register_operator(NAME my_op ARCH_DIR arch35)
-```
+
+   ```cmake
+   register_operator(NAME my_op ARCH_DIR arch35)
+   ```
 
 4. **编写测试**（推荐）
-参考 [测试编写指南](docs/zh/develop/test_writing_guide.md)
+
+   参考 [测试编写指南](docs/zh/develop/test_writing_guide.md)
 
 5. **编译验证**
-```bash
-./build.sh --ops=my_op --run
-```
+
+   ```bash
+   ./build.sh --ops=my_op --run
+   ```
 
 完整示例参考 `src/rfft1_d/` 目录。
 
