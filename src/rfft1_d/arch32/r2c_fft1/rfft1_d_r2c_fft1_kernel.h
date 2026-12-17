@@ -85,7 +85,8 @@ public:
         pipe->InitBuffer(inQueueB2, 2, 32768);
         pipe->InitBuffer(outBufCO1, 131072);
     }
-    __aicore__ inline void SetMatrix(GlobalTensor<T> aGlobal, GlobalTensor<T> bGlobal, GlobalTensor<T> cGlobal, int strideA, int strideB, int strideC) {
+    __aicore__ inline void SetMatrix(GlobalTensor<T> aGlobal, GlobalTensor<T> bGlobal, GlobalTensor<T> cGlobal,
+                                     int strideA, int strideB, int strideC) {
         this->aGlobal = aGlobal;
         this->bGlobal = bGlobal;
         this->cGlobal = cGlobal;

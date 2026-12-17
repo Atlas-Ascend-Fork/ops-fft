@@ -174,14 +174,16 @@ extern "C" __global__ __aicore__ void dft_r2c(
                 AscendC::WaitFlag<AscendC::HardEvent::M_MTE1>(mte1_mad_event_id);
                 if (M == 1 || m_actual == 1 && !trans_a) {
                     AscendC::LoadData(l0a_tensor, a_l1_tensor[k_part_idx * k_part_len],
-                        AscendC::LoadData2dParams(0, (k0_round + CUBE_MATRIX_SIZE - 1) / CUBE_MATRIX_SIZE, 1, 0, 0, false, inc));
+                        AscendC::LoadData2dParams(0, (k0_round + CUBE_MATRIX_SIZE - 1) / CUBE_MATRIX_SIZE, 1, 0, 0,
+                            false, inc));
                 } else {
                     if (trans_a) {
                         auto src_a = a_l1_tensor[k_part_idx * k_part_len * M0];
                         for (int i = 0; i < m_round / BLOCK_SIZE; i++) {
                             AscendC::LoadDataWithTranspose(l0a_tensor[i * k0_round * BLOCK_SIZE],
                                 src_a[i * 2 * CUBE_MATRIX_SIZE],
-                                AscendC::LoadData2dTransposeParams(0, k0_round / BLOCK_SIZE, M0 / BLOCK_SIZE, 1, 0, inc));
+                                AscendC::LoadData2dTransposeParams(0, k0_round / BLOCK_SIZE, M0 / BLOCK_SIZE, 1, 0,
+                                    inc));
                         }
                     } else {
                         auto src_a = a_l1_tensor[k_part_idx * k_part_len * BLOCK_SIZE];

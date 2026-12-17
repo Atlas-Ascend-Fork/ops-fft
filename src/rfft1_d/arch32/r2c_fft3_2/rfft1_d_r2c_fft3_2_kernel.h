@@ -75,18 +75,22 @@ __aicore__ inline void UnpackFft3_2Output(
     int o = i / blockN % (warmupIter + 2) * blockN;
     int calcN = min(blockN, batch / 2 - i);
     op.LoadGather(gatherGlobal);
-    op.SetMatrix(workGlobal[o * N], workGlobal[o * N + N * halfBatchCeil], yGlobal[i * (N + 2)], yGlobal[i * (N + 2) + (halfN + 1) * 2 * halfBatchCeil]);
+    op.SetMatrix(workGlobal[o * N], workGlobal[o * N + N * halfBatchCeil], yGlobal[i * (N + 2)],
+                 yGlobal[i * (N + 2) + (halfN + 1) * 2 * halfBatchCeil]);
     op.UnPack2(N, calcN, N, N + 2, blockNum * 2, blockIdx);
     int averageNum = calcN / (blockNum * 2);
     int remainderNum = calcN % (blockNum * 2);
     int startIdx = blockIdx * averageNum + min(blockIdx, remainderNum);
     int calcNum = averageNum + (blockIdx < remainderNum);
     if (calcNum > 0) {
-        op.SetValueBatch(workGlobal[(startIdx + o) * N + halfN], yGlobal[(i + startIdx) * (halfN + 1) * 2 + N], calcNum, N, N + 2);
+        op.SetValueBatch(workGlobal[(startIdx + o) * N + halfN], yGlobal[(i + startIdx) * (halfN + 1) * 2 + N],
+                         calcNum, N, N + 2);
         // 第二段行数与第一段对齐（issue #295）：原先写死 1，calcNum>=2 时
         // startIdx+1 至 startIdx+calcNum-1 的配对行 Nyquist 实部缺失写入；
         // 兄弟实现 fft2/fft3_1 两段均传 calcNumVec
-        op.SetValueBatch(workGlobal[(startIdx + o) * N + N * halfBatchCeil + halfN], yGlobal[(i + startIdx) * (halfN + 1) * 2 + (halfN + 1) * 2 * halfBatchCeil + N], calcNum, N, N + 2);
+        op.SetValueBatch(workGlobal[(startIdx + o) * N + N * halfBatchCeil + halfN],
+                         yGlobal[(i + startIdx) * (halfN + 1) * 2 + (halfN + 1) * 2 * halfBatchCeil + N],
+                         calcNum, N, N + 2);
     }
     if (batch &1 &&calcN < blockN) {
         int j = batch / 2;
@@ -185,7 +189,9 @@ __aicore__ inline void ComputeFft3_2Dft3Tail(
     for (int i2 = startIdx; i2 < startIdx + calcNum; ) {
         int compBatch = min(_n2 - i2, 8192 / _n1 / n3);
         compBatch = max(compBatch, 1);
-        opmm.SetMatrix(workGlobal2[(calcN + o) * N + i2 * _n1 * n3], workGlobal2[(calcN + o) * N + i2 * _n1 * n3 + N * halfBatchCeil], workGlobal[(calcN + o) * N + i2 * _n1], workGlobal3[i2 * _n1], n3, n3, _n1 * _n2, _n1 * n3, _n1);
+        opmm.SetMatrix(workGlobal2[(calcN + o) * N + i2 * _n1 * n3],
+                       workGlobal2[(calcN + o) * N + i2 * _n1 * n3 + N * halfBatchCeil],
+                       workGlobal[(calcN + o) * N + i2 * _n1], workGlobal3[i2 * _n1], n3, n3, _n1 * _n2, _n1 * n3, _n1);
         opmm.ProcessWithTranspose(0, 0, 0, n3, _n1, n3, compBatch);
         i2 += compBatch;
     }
@@ -212,7 +218,11 @@ __aicore__ inline void ComputeFft3_2Dft3(
             int compBatch = min(_n2 - i2, 8192 / _n1 / n3);
             compBatch = min(compBatch, calcNum - idx);
             compBatch = max(compBatch, 1);
-            opmm.SetMatrix(workGlobal2[(j - i + o) * N + i2 * _n1 * n3], workGlobal2[(j - i + o) * N + i2 * _n1 * n3 + N * halfBatchCeil], workGlobal[(j - i + o) * N + i2 * _n1], workGlobal[(j - i + o) * N + i2 * _n1 + N * halfBatchCeil], n3, n3, _n1 * _n2, _n1 * n3, _n1);
+            opmm.SetMatrix(workGlobal2[(j - i + o) * N + i2 * _n1 * n3],
+                           workGlobal2[(j - i + o) * N + i2 * _n1 * n3 + N * halfBatchCeil],
+                           workGlobal[(j - i + o) * N + i2 * _n1],
+                           workGlobal[(j - i + o) * N + i2 * _n1 + N * halfBatchCeil],
+                           n3, n3, _n1 * _n2, _n1 * n3, _n1);
             opmm.ProcessWithTranspose(0, 0, 0, n3, _n1, n3, compBatch);
             i2 += compBatch;
             idx += compBatch;
