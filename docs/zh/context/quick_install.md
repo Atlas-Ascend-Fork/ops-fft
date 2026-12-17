@@ -121,7 +121,7 @@ docker run --name cann_container --device /dev/davinci0 --device /dev/davinci_ma
     # 安装命令
     ./Ascend-cann-${soc_name}-ops_${cann_version}_linux-${arch}.run --install --install-path=${install_path}
     ```
-    - $\{soc\_name\}：表示NPU型号名称，即$\{soc\_version\}删除"ascend"后剩余的内容，如`950`。
+    - $\{soc\_name\}：表示NPU型号名称，即$\{soc\_version\}删除"ascend"后剩余的内容，如`950`；特例为`Ascend910_93`对应`A3`（产品代号）。
     - $\{install\_path\}：表示指定安装路径，需要与toolkit包安装在相同路径，默认安装在`/usr/local/Ascend`目录。
 
 ## 环境验证

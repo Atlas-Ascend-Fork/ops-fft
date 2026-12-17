@@ -156,6 +156,8 @@ build_out/cann-{soc}-ops-fft_{version}_linux-{arch}.run
 - `cann-950-ops-fft_9.0.0_linux-x86_64.run`
 - `cann-950-ops-fft_9.0.0_linux-aarch64.run`
 
+> **说明**：`{soc}` 段按 SoC 名称去除 `ascend` 前缀（转小写）生成，如 `Ascend950` → `950`；特例为 `Ascend910_93` → `A3`（产品代号，映射逻辑见 `scripts/package/common/py/packer.py` 的 `remove_ascend`），即对应包名为 `cann-A3-ops-fft_{version}_linux-{arch}.run`，不适用"删除 ascend 前缀"的通用规则。
+
 ## 注意事项
 
 1. **环境变量要求**：`build.sh` 按 `ASCEND_INSTALL_PATH` > `ASCEND_HOME_PATH` > 默认路径 `/usr/local/Ascend/cann` 确定并导出 `ASCEND_HOME_PATH`；若解析出的目录不存在，脚本会报错退出。建议执行 `source <CANN安装目录>/set_env.sh` 或显式设置上述环境变量。
