@@ -16,8 +16,9 @@ ops-fft 采用 Plan 模型，典型调用流程如下：
 
 1. AscendCL 初始化：`aclInit` → `aclrtSetDevice` → `aclrtCreateStream`。
 2. 创建并初始化 Plan：`aclfftPlan1d`/`aclfftPlan2d`。
-3. 执行变换：`aclfftExecC2C`/`aclfftExecR2C`/`aclfftExecC2R`，输入输出为 Host 侧指针，接口内部完成数据搬运与同步，返回即完成。
-4. 销毁 Plan：`aclfftDestroy`。
-5. AscendCL 去初始化：`aclrtDestroyStream` → `aclrtResetDevice` → `aclFinalize`。
+3. 绑定流：`aclfftSetStream(plan, stream)`，Plan 执行时所有核函数启动均关联到该流；含流管理的完整示例见 [FFT_1D](./FFT_1D.md)、[FFT_2D](./FFT_2D.md)。
+4. 执行变换：`aclfftExecC2C`/`aclfftExecR2C`/`aclfftExecC2R`，输入输出为 Host 侧指针，接口内部完成数据搬运与同步，返回即完成。
+5. 销毁 Plan：`aclfftDestroy`。
+6. AscendCL 去初始化：`aclrtDestroyStream` → `aclrtResetDevice` → `aclFinalize`。
 
-> **说明**：当前版本 Exec 接口的输入输出为 Host 侧指针，算子内部自行管理 Device 内存与 workspace，无需用户分配 workspace（`aclfftMakePlan1d`/`aclfftMakePlan2d` 的 `workSize` 恒返回 0）。
+> **说明**：当前版本 Exec 接口的输入输出为 Host 侧指针，算子内部自行管理 Device 内存与 workspace，无需用户分配 workspace（`aclfftMakePlan1d`/`aclfftMakePlan2d` 的 `workSize` 恒返回 0）。若仅使用默认流，可省略创建/销毁流与 `aclfftSetStream` 步骤：只创建流而不绑定，Plan 不会自动使用它，未绑定时 Plan 使用默认流（`nullptr`）。
