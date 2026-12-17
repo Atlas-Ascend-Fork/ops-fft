@@ -69,7 +69,9 @@ public:
         pipe->InitBuffer(inQueueSrc, 2, TILE_LENGTH * sizeof(T));
         pipe->InitBuffer(outQueueDst, 4, TILE_LENGTH * sizeof(T));
     }
-    __aicore__ inline void RowSwap2(GlobalTensor<T> srcGlobal, GlobalTensor<T> dstGlobal1, GlobalTensor<T> dstGlobal2, int m, int n, int batch, int srcStride, int dstStride, int srcBatchStride, int dstBatchStride, int blockIdx, int blockNum) {
+    __aicore__ inline void RowSwap2(GlobalTensor<T> srcGlobal, GlobalTensor<T> dstGlobal1, GlobalTensor<T> dstGlobal2,
+                                    int m, int n, int batch, int srcStride, int dstStride, int srcBatchStride,
+                                    int dstBatchStride, int blockIdx, int blockNum) {
         int averageNum = batch * m / blockNum;
         int remainderNum = batch * m % blockNum;
         int startIdx = blockIdx * averageNum + min(blockIdx, remainderNum);
@@ -103,8 +105,12 @@ public:
                     srcLocal = inQueueSrc.DeQue<T>();
                     LocalTensor<T> dstLocal = outQueueDst.AllocTensor<T>();
                     uint64_t rsvdCnt;
-                    GatherMask(dstLocal, srcLocal, 1, false, 0, {1, static_cast<uint16_t>((n * 2 * compBatch * sizeof(T) + 255) / 256), 8, 0}, rsvdCnt);
-                    GatherMask(dstLocal[TILE_LENGTH / 2], srcLocal, 2, false, 0, {1, static_cast<uint16_t>((n * 2 * compBatch * sizeof(T) + 255) / 256), 8, 0}, rsvdCnt);
+                    GatherMask(dstLocal, srcLocal, 1, false, 0,
+                               {1, static_cast<uint16_t>((n * 2 * compBatch * sizeof(T) + 255) / 256), 8, 0},
+                               rsvdCnt);
+                    GatherMask(dstLocal[TILE_LENGTH / 2], srcLocal, 2, false, 0,
+                               {1, static_cast<uint16_t>((n * 2 * compBatch * sizeof(T) + 255) / 256), 8, 0},
+                               rsvdCnt);
                     inQueueSrc.FreeTensor(srcLocal);
                     outQueueDst.EnQue(dstLocal);
 
@@ -135,10 +141,13 @@ __aicore__ inline void CopyFft5Input(
     int l2Step = min(col / stepN, static_cast<int>(4194304ULL / row64 / static_cast<uint64_t>(stepN)));
     int l2Blocks = row / stepN / l2Step;
     for (int l2Idx = 0; l2Idx < col / stepN; l2Idx += l2Step) {
-        auto xGlobalTmp = xGlobal[static_cast<uint64_t>(l2Idx) * static_cast<uint64_t>(stepN) * 2ULL + static_cast<uint64_t>(offset) * totalN];
+        auto xGlobalTmp =
+            xGlobal[static_cast<uint64_t>(l2Idx) * static_cast<uint64_t>(stepN) * 2ULL +
+                    static_cast<uint64_t>(offset) * totalN];
         auto workGlobal2Tmp = workGlobal2;
         if (l2Idx >= l2Step) CrossCoreWaitFlag(0x0);
-        opCopy.RowSwap2(xGlobalTmp, workGlobal2Tmp, workGlobal2Tmp[halfN], row, stepN, l2Step, col, stepN, stepN, row64 * static_cast<uint64_t>(stepN), blockIdx, blockNum << 1);
+        opCopy.RowSwap2(xGlobalTmp, workGlobal2Tmp, workGlobal2Tmp[halfN], row, stepN, l2Step, col, stepN, stepN,
+                        row64 * static_cast<uint64_t>(stepN), blockIdx, blockNum << 1);
         CrossCoreSetFlag<0x2, PIPE_MTE3>(0x1);
     }
 }
@@ -157,7 +166,9 @@ __aicore__ inline void ApplyFft5Twiddle(
 
     auto xGlobalTmp = xGlobal[static_cast<uint64_t>(offset) * totalN];
     auto workGlobalTmp = workGlobal;
-    opMul.SetMatrix(workGlobalTmp, workGlobalTmp[halfN], twiddleGlobal, twiddleGlobal[col64 * static_cast<uint64_t>(blockNum * l2Blocks + 1)], xGlobalTmp, xGlobalTmp[halfN]);
+    opMul.SetMatrix(workGlobalTmp, workGlobalTmp[halfN], twiddleGlobal,
+                    twiddleGlobal[col64 * static_cast<uint64_t>(blockNum * l2Blocks + 1)], xGlobalTmp,
+                    xGlobalTmp[halfN]);
     opMul.Process(row, col, stepN, l2Step, blockNum << 1, blockIdx);
 }
 
@@ -216,7 +227,9 @@ __aicore__ inline void RunFft5_r2cVector(
 
             op.Init(&pipe);
             op.LoadGather(gatherGlobal);
-            op.LoadTwiddle(unpackTwiddleGlobal, unpackTwiddleGlobal[static_cast<uint64_t>(blockNum * 2) * 4096ULL], sTwiddleGlobal, sTwiddleGlobal[static_cast<uint64_t>(N) / 16384ULL], blockIdx);
+            op.LoadTwiddle(unpackTwiddleGlobal,
+                           unpackTwiddleGlobal[static_cast<uint64_t>(blockNum * 2) * 4096ULL], sTwiddleGlobal,
+                           sTwiddleGlobal[static_cast<uint64_t>(N) / 16384ULL], blockIdx);
             {
                 UnpackFft5Output(workGlobal2, yGlobal, offset, outputN, op, halfN, blockNum, blockIdx);
             }
@@ -253,7 +266,8 @@ __aicore__ inline void ComputeFft5Dft1(
 
         uint64_t baseOffset = static_cast<uint64_t>(i) * row64 * static_cast<uint64_t>(stepN)
                             + static_cast<uint64_t>(startJ) * static_cast<uint64_t>(stepN);
-        opmm.SetMatrix(workGlobal2Tmp[baseOffset], workGlobal2Tmp[baseOffset + halfN], workGlobal2Tmp[baseOffset], workGlobal2Tmp[baseOffset + halfN], n1, n2 * stepN, n2 * stepN);
+        opmm.SetMatrix(workGlobal2Tmp[baseOffset], workGlobal2Tmp[baseOffset + halfN], workGlobal2Tmp[baseOffset],
+                       workGlobal2Tmp[baseOffset + halfN], n1, n2 * stepN, n2 * stepN);
         opmm.Process(0, 0, 0, n1, compBatch * stepN, n1);
         idx += compBatch;
     }
@@ -285,7 +299,8 @@ __aicore__ inline void ComputeFft5Dft3(
     uint64_t totalN, int32_t n5, int32_t n4, int blockNum, int blockIdx, CMatmulCustom<float> &opmm,
     GlobalTensor<float> &twiddleGlobalTmp, int32_t n3, uint64_t halfN)
 {
-    auto xGlobalTmp = xGlobal[static_cast<uint64_t>(l2Idx % (l2Step * 2)) * static_cast<uint64_t>(stepN) * col64 + static_cast<uint64_t>(offset) * totalN];
+    auto xGlobalTmp = xGlobal[static_cast<uint64_t>(l2Idx % (l2Step * 2)) * static_cast<uint64_t>(stepN) * col64 +
+                              static_cast<uint64_t>(offset) * totalN];
     int ceilTo = 128 / n5;
     int averageNum = l2Step * stepN * n4 / ceilTo / blockNum;
     int remainderNum = l2Step * stepN * n4 / ceilTo % blockNum;
@@ -299,7 +314,8 @@ __aicore__ inline void ComputeFft5Dft3(
         int compBatch = min(n4 - startI4, calcNum - idx);
         uint64_t matrixOffset = static_cast<uint64_t>(i) * col64
                               + static_cast<uint64_t>(startI4) * static_cast<uint64_t>(n5);
-        opmm.SetMatrix(xGlobalTmp[matrixOffset], xGlobalTmp[matrixOffset + halfN], xGlobalTmp[matrixOffset], xGlobalTmp[matrixOffset + halfN], n3, n4 * n5, n4 * n5);
+        opmm.SetMatrix(xGlobalTmp[matrixOffset], xGlobalTmp[matrixOffset + halfN], xGlobalTmp[matrixOffset],
+                       xGlobalTmp[matrixOffset + halfN], n3, n4 * n5, n4 * n5);
         opmm.Process(0, 0, 0, n3, compBatch * n5, n3);
         idx += compBatch;
     }
@@ -316,7 +332,8 @@ __aicore__ inline void ComputeFft5Dft4(
 {
     auto twiddleGlobalTmp2 = twiddleGlobalTmp[static_cast<uint64_t>(n3) * static_cast<uint64_t>(n3) * 3ULL];
     auto workGlobalTmp = workGlobal[static_cast<uint64_t>(l2Idx) * static_cast<uint64_t>(stepN) * col64];
-    auto xGlobalTmp = xGlobal[static_cast<uint64_t>(l2Idx % (l2Step * 2)) * static_cast<uint64_t>(stepN) * col64 + static_cast<uint64_t>(offset) * totalN];
+    auto xGlobalTmp = xGlobal[static_cast<uint64_t>(l2Idx % (l2Step * 2)) * static_cast<uint64_t>(stepN) * col64 +
+                              static_cast<uint64_t>(offset) * totalN];
     int ceilTo = 128 / n5;
     int averageNum = n3 * stepN / ceilTo / blockNum;
     int remainderNum = n3 * stepN / ceilTo % blockNum;
@@ -324,15 +341,19 @@ __aicore__ inline void ComputeFft5Dft4(
     int calcNum = (averageNum + (blockIdx < remainderNum)) * ceilTo;
     int idx = 0;
     for (int i3 = startIdx / stepN; idx < calcNum; ++i3) {
-        opmm.CopyInAReside(twiddleGlobalTmp2[static_cast<uint64_t>(i3) * static_cast<uint64_t>(n4) * static_cast<uint64_t>(n4) * 3ULL], n4, n4);
+        opmm.CopyInAReside(
+            twiddleGlobalTmp2[static_cast<uint64_t>(i3) * static_cast<uint64_t>(n4) * static_cast<uint64_t>(n4) * 3ULL],
+            n4, n4);
         for (int i1 = !idx ? startIdx % stepN : 0; i1 < stepN; ) {
             int compBatch = min(stepN - i1, calcNum - idx);
             compBatch = min(compBatch, 8192 / n4 / n5);
             uint64_t inputOffset = static_cast<uint64_t>(i1) * col64
                                  + static_cast<uint64_t>(i3) * static_cast<uint64_t>(n4) * static_cast<uint64_t>(n5);
-            uint64_t outputOffset = (static_cast<uint64_t>(i3) * static_cast<uint64_t>(n4) * static_cast<uint64_t>(stepN)
-                                   + static_cast<uint64_t>(i1)) * static_cast<uint64_t>(n5);
-            opmm.SetMatrix(xGlobalTmp[inputOffset], xGlobalTmp[inputOffset + halfN], workGlobalTmp[outputOffset], workGlobalTmp[outputOffset + halfN], n4, n5, stepN * n5, n3 * n4 * n5, n5);
+            uint64_t outputOffset =
+                (static_cast<uint64_t>(i3) * static_cast<uint64_t>(n4) * static_cast<uint64_t>(stepN) +
+                 static_cast<uint64_t>(i1)) * static_cast<uint64_t>(n5);
+            opmm.SetMatrix(xGlobalTmp[inputOffset], xGlobalTmp[inputOffset + halfN], workGlobalTmp[outputOffset],
+                           workGlobalTmp[outputOffset + halfN], n4, n5, stepN * n5, n3 * n4 * n5, n5);
             opmm.Process(0, 0, 0, n4, n5, n4, compBatch);
             i1 += compBatch;
             idx += compBatch;
@@ -350,7 +371,9 @@ __aicore__ inline void ComputeFft5Dft5(
     int l2Idx, int stepN, GlobalTensor<float> &workGlobal, uint64_t col64, int32_t n5, int blockNum,
     int blockIdx, CMatmulCustom<float> &opmm, uint64_t row64, uint64_t halfN, int32_t n1, int32_t n2)
 {
-    auto twiddleGlobalTmp2 = twiddleGlobalTmp[(static_cast<uint64_t>(n3) * static_cast<uint64_t>(n3) + static_cast<uint64_t>(n3) * static_cast<uint64_t>(n4) * static_cast<uint64_t>(n4)) * 3ULL];
+    auto twiddleGlobalTmp2 =
+        twiddleGlobalTmp[(static_cast<uint64_t>(n3) * static_cast<uint64_t>(n3) +
+                          static_cast<uint64_t>(n3) * static_cast<uint64_t>(n4) * static_cast<uint64_t>(n4)) * 3ULL];
     auto workGlobal2Tmp = workGlobal2[static_cast<uint64_t>(l2Idx) * static_cast<uint64_t>(stepN)];
     auto workGlobalTmp = workGlobal[static_cast<uint64_t>(l2Idx) * static_cast<uint64_t>(stepN) * col64];
     int ceilTo = 128 / n5;
@@ -369,8 +392,12 @@ __aicore__ inline void ComputeFft5Dft5(
             uint64_t matrixSize = static_cast<uint64_t>(n5) * static_cast<uint64_t>(n5);
             auto twiddleGlobalTmp3 = twiddleGlobalTmp2[transformIndex * matrixSize * 3ULL];
             uint64_t inputOffset = transformIndex * static_cast<uint64_t>(stepN) * static_cast<uint64_t>(n5);
-            uint64_t outputOffset = (static_cast<uint64_t>(i4) * static_cast<uint64_t>(n3) + static_cast<uint64_t>(i3)) * row64;
-            opmm.SetMatrix(twiddleGlobalTmp3, twiddleGlobalTmp3[matrixSize], twiddleGlobalTmp3[matrixSize * 2ULL], workGlobalTmp[inputOffset], workGlobalTmp[inputOffset + halfN], workGlobal2Tmp[outputOffset], workGlobal2Tmp[outputOffset + halfN], n5, n5, n1 * n2 * n3 * n4, n5 * stepN, n1 * n2 * n3);
+            uint64_t outputOffset =
+                (static_cast<uint64_t>(i4) * static_cast<uint64_t>(n3) + static_cast<uint64_t>(i3)) * row64;
+            opmm.SetMatrix(twiddleGlobalTmp3, twiddleGlobalTmp3[matrixSize], twiddleGlobalTmp3[matrixSize * 2ULL],
+                           workGlobalTmp[inputOffset], workGlobalTmp[inputOffset + halfN],
+                           workGlobal2Tmp[outputOffset], workGlobal2Tmp[outputOffset + halfN], n5, n5,
+                           n1 * n2 * n3 * n4, n5 * stepN, n1 * n2 * n3);
             opmm.ProcessWithTranspose2(0, 0, 0, n5, stepN, n5, compBatch);
             i4 += compBatch;
             idx += compBatch;
@@ -459,7 +486,9 @@ __aicore__ inline void ComputeFft5LastStages(
                 blockIdx, opmm, row64, halfN, n1, n2);
         }
 
-        if (static_cast<uint64_t>(l2Idx) + static_cast<uint64_t>(l2Step) * (1ULL + (col64 * static_cast<uint64_t>(stepN) <= 4194304ULL)) < row64 / static_cast<uint64_t>(stepN)) {
+        if (static_cast<uint64_t>(l2Idx) +
+            static_cast<uint64_t>(l2Step) * (1ULL + (col64 * static_cast<uint64_t>(stepN) <= 4194304ULL)) <
+            row64 / static_cast<uint64_t>(stepN)) {
             CrossCoreSetFlag<0x2, PIPE_FIX>(0x0);
         }
     }
@@ -479,7 +508,9 @@ __aicore__ inline void RunFft5_r2cCube(
             int stepN = 128;
             int l2Step = 1;
             int l2Blocks = row / stepN / l2Step;
-            twiddleGlobal = twiddleGlobal[col64 * 2ULL * static_cast<uint64_t>(blockNum * l2Blocks + 1) + (blockNum * 2) * 4096 * 2];
+            twiddleGlobal =
+                twiddleGlobal[col64 * 2ULL * static_cast<uint64_t>(blockNum * l2Blocks + 1) +
+                              (blockNum * 2) * 4096 * 2];
         }
         CMatmulCustom<float> opmm;
         opmm.Init(&pipe);
@@ -496,7 +527,9 @@ __aicore__ inline void RunFft5_r2cCube(
 
             CrossCoreSetFlag<0x2, PIPE_FIX>(0x0);
 
-            twiddleGlobalTmp = twiddleGlobalTmp[static_cast<uint64_t>(n2) * static_cast<uint64_t>(n2) * static_cast<uint64_t>(n1) * 3ULL];
+            twiddleGlobalTmp =
+                twiddleGlobalTmp[static_cast<uint64_t>(n2) * static_cast<uint64_t>(n2) *
+                                 static_cast<uint64_t>(n1) * 3ULL];
 
             {
                 ComputeFft5LastStages(row, xGlobal, col64, offset, totalN, n5, n4, blockNum, blockIdx, opmm,
@@ -548,7 +581,8 @@ extern "C" __global__ __aicore__ void fft5_r2c(
     int blockNum = GetBlockNum();
     int blockIdx = GetBlockIdx();
 
-    GlobalTensor<float> xGlobal, yGlobal, workGlobal, workGlobal2, twiddleGlobal, unpackTwiddleGlobal, eyeGlobal, sTwiddleGlobal;
+    GlobalTensor<float> xGlobal, yGlobal, workGlobal, workGlobal2, twiddleGlobal, unpackTwiddleGlobal, eyeGlobal,
+        sTwiddleGlobal;
     GlobalTensor<uint32_t> gatherGlobal;
     xGlobal = Rfft1DR2CCommonKernel::BindGlobal<float>(X_gm);
     yGlobal = Rfft1DR2CCommonKernel::BindGlobal<float>(Y_gm);
