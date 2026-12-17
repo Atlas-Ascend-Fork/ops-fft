@@ -186,3 +186,67 @@ set -e
 [[ "$(cat "${tmp_dir}/gcc_broken.log")" == "0.0.0" ]]
 
 echo "test_install_deps (broken gcc probe): PASS"
+
+# macOS keg-only 复探：带版本号/keg-only 的 formula（gawk、python@3.9、gcc@11、cmake）
+# 按设计不链接进 PATH，brew install 成功后 command -v 复探永远落空，安装器曾对实际
+# 已装好的依赖误报 "installation failed" 并以 1 退出。桩按真实 Homebrew 布局布设：
+# python@3.9 的 keg/bin 只有版本化名（python3.9），无版本名 python3 在 libexec/bin；
+# gcc@11 的 keg 只有版本化名（gcc-11/g++-11），全域无裸名。修复后复探须分别经
+# libexec/bin 与会话软链目录命中真实安装位置并成功收尾。
+macos_root="${tmp_dir}/macos"
+mkdir -p "${macos_root}/bin" "${macos_root}/home" "${macos_root}/tmp" \
+    "${macos_root}/opt/gawk/bin" "${macos_root}/opt/python@3.9/bin" \
+    "${macos_root}/opt/python@3.9/libexec/bin" \
+    "${macos_root}/opt/gcc@11/bin" "${macos_root}/opt/cmake/bin"
+# 最小 PATH 沙箱：只暴露假系统工具与脚本所需的外部命令（shebang 一律绝对路径，
+# 因为沙箱 PATH 内没有 bash/env 可供 #!/usr/bin/env 解析）
+printf '#!/bin/bash\nif [ "${1:-}" = "-s" ]; then echo Darwin; fi\n' > "${macos_root}/bin/uname"
+printf '#!/bin/bash\nexit 0\n' > "${macos_root}/bin/xcode-select"
+cat > "${macos_root}/bin/brew" <<'BREW'
+#!/bin/bash
+if [ "$1" = "--prefix" ]; then
+    if [ -n "${2:-}" ]; then echo "${BREW_ROOT}/opt/$2"; else echo "${BREW_ROOT}"; fi
+    exit 0
+fi
+if [ "$1" = "install" ]; then echo "brew $*" >> "${BREW_ROOT}/brew.log"; fi
+exit 0
+BREW
+printf '#!/bin/bash\necho "GNU awk, version 5.1.0"\n' > "${macos_root}/opt/gawk/bin/gawk"
+printf '#!/bin/bash\necho "Python 3.9.7"\n' > "${macos_root}/opt/python@3.9/bin/python3.9"
+ln -s ../../bin/python3.9 "${macos_root}/opt/python@3.9/libexec/bin/python3"
+printf '#!/bin/bash\necho "gcc (Homebrew GCC 11.5.0) 11.5.0"\n' > "${macos_root}/opt/gcc@11/bin/gcc-11"
+printf '#!/bin/bash\necho "g++ (Homebrew GCC 11.5.0) 11.5.0"\n' > "${macos_root}/opt/gcc@11/bin/g++-11"
+printf '#!/bin/bash\necho "cmake version 3.28.3"\n' > "${macos_root}/opt/cmake/bin/cmake"
+chmod +x "${macos_root}/bin/"* "${macos_root}/opt/"*"/bin/"*
+for tool in grep head awk ln mktemp; do ln -s "$(command -v "${tool}")" "${macos_root}/bin/${tool}"; done
+
+macos_installer() {
+    local fn="$1" log="$2" status=0
+    (
+        export PATH="${macos_root}/bin"
+        export BREW_ROOT="${macos_root}"
+        export HOME="${macos_root}/home"
+        export TMPDIR="${macos_root}/tmp"
+        source "${repo_root}/install_deps.sh"
+        detect_os
+        "${fn}"
+    ) > "${log}" 2>&1 || status=$?
+    [[ "${status}" == "0" ]] || { cat "${log}" >&2; return 1; }
+}
+
+macos_installer install_gawk "${tmp_dir}/macos_gawk.log"
+grep -q 'Gawk installed successfully' "${tmp_dir}/macos_gawk.log"
+grep -q 'brew install gawk' "${macos_root}/brew.log"
+
+macos_installer install_python "${tmp_dir}/macos_python.log"
+grep -q 'Python installed successfully (3.9.7)' "${tmp_dir}/macos_python.log"
+grep -qF 'export PATH="/usr/local/opt/python@3.9/bin:$PATH"' "${macos_root}/home/.zshrc"
+
+macos_installer install_gcc "${tmp_dir}/macos_gcc.log"
+grep -q 'GCC installed successfully (11.5.0)' "${tmp_dir}/macos_gcc.log"
+grep -qF 'export CC=/usr/local/bin/gcc-11' "${macos_root}/home/.zshrc"
+
+macos_installer install_cmake "${tmp_dir}/macos_cmake.log"
+grep -q 'CMake installed successfully (3.28.3)' "${tmp_dir}/macos_cmake.log"
+
+echo "test_install_deps (macos keg-only reprobe): PASS"

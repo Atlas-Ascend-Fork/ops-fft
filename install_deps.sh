@@ -47,6 +47,55 @@ version_lt() {
     ! version_ge "$1" "$2"
 }
 
+# Homebrew keg-only 复探（macOS）：带版本号/keg-only 的 formula（gawk、python@3.9、
+# gcc@11、cmake）按设计不链接进 PATH，brew install 成功后 command -v 永远复探不到，
+# 安装器会对实际已装好的依赖误报 "installation failed" 并以 1 退出、中断后续依赖。
+# 安装后把该 formula 的 keg 目录加入本会话 PATH，使复探与后续构建能找到真实安装位置。
+# python@3.x 系 keg-only formula 的 keg/bin 只有版本化名（python3.9 等），无版本名的
+# python3/pip3 符号链接在 keg/libexec/bin（brew info caveat 明示）；两目录实测存在时
+# 一并前置，复探才能命中无版本名。
+brew_use_keg() {
+    local formula="$1" keg_prefix="" sub
+    keg_prefix=$(brew --prefix "$formula" 2>/dev/null || true)
+    keg_prefix="${keg_prefix%/}"
+    if [ -n "$keg_prefix" ]; then
+        for sub in bin libexec/bin; do
+            if [ -d "$keg_prefix/$sub" ]; then
+                PATH="$keg_prefix/$sub:${PATH}"
+            fi
+        done
+        export PATH
+    fi
+}
+
+# gcc@11 特例：其 keg 只有版本化名（gcc-11/g++-11 等），不存在任何可加入 PATH 的
+# 裸名可执行文件，而本脚本复探（command -v gcc）与写入 ~/.zshrc 的 CC/CXX 约定均
+# 用裸名；且 CLT 未落盘时 /usr/bin/gcc 是残废 shim（--version 失败、版本解析回退
+# 0.0.0），同样挡住复探。故造一个会话级软链目录，把 keg 版本化名映射为裸名后前置
+# 进 PATH（仅在目标版本化名实测存在时映射；创建失败降级为不前置，复探落回原有报错
+# 路径，不静默吞错）。
+brew_use_keg_gcc11() {
+    local keg_prefix="" shim_dir="" name tmpbase
+    keg_prefix=$(brew --prefix gcc@11 2>/dev/null || true)
+    keg_prefix="${keg_prefix%/}"
+    if [ -z "$keg_prefix" ] || [ ! -d "$keg_prefix/bin" ]; then
+        return 0
+    fi
+    PATH="$keg_prefix/bin:${PATH}"
+    tmpbase="${TMPDIR:-/tmp}"
+    tmpbase="${tmpbase%/}"
+    shim_dir="$(mktemp -d "$tmpbase/ops-fft-gcc11.XXXXXXXX" 2>/dev/null || true)"
+    if [ -n "$shim_dir" ]; then
+        for name in gcc g++; do
+            if [ -e "$keg_prefix/bin/${name}-11" ]; then
+                ln -s "$keg_prefix/bin/${name}-11" "$shim_dir/${name}" 2>/dev/null || true
+            fi
+        done
+        PATH="$shim_dir:${PATH}"
+    fi
+    export PATH
+}
+
 # GCC/g++ 版本解析（issue #312）：原 `--version | awk '/^gcc/ {print $4}'` 依赖
 # 品牌串字段位——Ubuntu 格式“gcc (品牌) 11.4.0 ...”第 4 段为版本，RHEL 格式
 # “gcc (GCC) 8.3.1 20190507 ...”第 4 段为日期、无日期后缀时为空串，取错值后
@@ -117,6 +166,7 @@ install_gawk() {
             ;;
         macos)
             run_command brew install gawk
+            brew_use_keg gawk
             ;;
     esac
 
@@ -177,6 +227,7 @@ install_python() {
             ;;
         macos)
             run_command brew install python@3.9
+            brew_use_keg python@3.9
             # 幂等追加（issue #331）：重复运行不再向 ~/.zshrc 叠加重复行；
             # 不在安装器进程内 source 用户 rc——bash 下执行 ~/.zshrc 的 zsh
             # 语法（compdef/setopt/oh-my-zsh 等）退出码常非零，set -e 会误判
@@ -252,6 +303,7 @@ install_gcc() {
                 xcode-select --install
             fi
             run_command brew install gcc@11
+            brew_use_keg_gcc11
             # 幂等追加（issue #331）：同 python 分支，不 source 用户 rc、不重复追加
             if ! grep -qF 'export CC=/usr/local/bin/gcc-11' ~/.zshrc 2>/dev/null; then
                 echo 'export CC=/usr/local/bin/gcc-11' >> ~/.zshrc
@@ -345,6 +397,7 @@ install_cmake() {
             ;;
         macos)
             run_command brew install cmake
+            brew_use_keg cmake
             ;;
     esac
 
