@@ -87,7 +87,7 @@ ensure_python_deps() {
 if [ "${SKIP_INSTALL}" != ON ]; then
     ensure_python_deps
 fi
-"${PYTHON_BIN}" -c 'import pytest' >/dev/null
+env -u LD_LIBRARY_PATH TORCH_DEVICE_BACKEND_AUTOLOAD=0 "${PYTHON_BIN}" -c 'import pytest' >/dev/null
 
 # Ascend libraries in LD_LIBRARY_PATH can interfere with Host-only numpy/libffi.
 status=0
