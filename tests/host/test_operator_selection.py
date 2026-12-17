@@ -81,3 +81,15 @@ def test_incremental_operator_discovery(tmp_path):
     (tmp_path / "src/second/CMakeLists.txt").touch()
     subprocess.run([cmake, "--build", str(build)], check=True, timeout=30)
     assert selected.read_text(encoding="utf-8") == "first;second"
+
+
+def test_selection_trims_operator_boundaries_before_deduplication(tmp_path):
+    result = run_probe(tmp_path, " fft1_d , rfft1_d, fft1_d ")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "SELECTED=fft1_d;rfft1_d" in result.stdout.splitlines()[-1]
+
+
+def test_internal_whitespace_does_not_alias_an_operator(tmp_path):
+    result = run_probe(tmp_path, "fft1_d, rfft 1_d")
+    assert result.returncode != 0
+    assert "Unknown operator" in result.stdout + result.stderr
