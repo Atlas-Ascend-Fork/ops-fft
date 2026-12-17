@@ -54,6 +54,11 @@
 │   └── fft_utils_api.cpp                               # 工具函数接口
 ├── scripts                                             # 脚本目录，包含自定义算子、Kernel构建相关配置文件
 │   ├── check_build_dependencies.py                     # 构建依赖检查脚本
+│   ├── ci                                              # CI流水线脚本
+│   │   ├── run_host_ut.sh                              # Host单元测试运行脚本
+│   │   ├── run_smoke.sh                                # 冒烟测试运行脚本
+│   │   ├── select_ops.py                               # 算子选择脚本
+│   │   └── smoke_suite.sh                              # 冒烟测试套件配置
 │   ├── generate_version_info.py                        # 版本信息生成脚本
 │   └── package                                         # 打包相关脚本
 │       ├── package.py                                  # 打包主脚本
@@ -171,6 +176,7 @@
 ├── tests                                               # 项目级测试目录
 │   ├── CMakeLists.txt                                  # 测试编译配置
 │   ├── all_tests.cpp.in                                # 测试入口模板
+│   ├── conftest.py                                     # pytest配置
 │   ├── test_common.cpp                                 # 公共测试代码
 │   ├── test_common.h                                   # 公共测试头文件
 │   ├── host/                                           # Host 侧比对/辅助 pytest 脚本
