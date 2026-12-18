@@ -21,13 +21,16 @@
 static inline void RealFftRoot(int64_t index, int64_t period, double sign, float& real, float& imag)
 {
     const int64_t length = period > 0 ? period : 1;
-    const int64_t phase = index % length;
-    if (phase == 0 || 2 * phase == length) {
+    int64_t phase = index % length;
+    if (phase < 0) {
+        phase += length;
+    }
+    if (phase == 0 || ((length % 2 == 0) && (phase == length / 2))) {
         real = phase == 0 ? 1.0f : -1.0f;
         imag = 0.0f;
-    } else if (4 * phase == length || 4 * phase == 3 * length) {
+    } else if ((length % 4 == 0) && (phase == length / 4 || phase == (length / 4) * 3)) {
         real = 0.0f;
-        imag = static_cast<float>(4 * phase == length ? sign : -sign);
+        imag = static_cast<float>(phase == length / 4 ? sign : -sign);
     } else {
         const double angle = sign * K_2PI * phase / length;
         real = static_cast<float>(std::cos(angle));

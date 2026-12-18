@@ -11,31 +11,13 @@
 #ifndef OPS_FFT_C2C_ROOT_H
 #define OPS_FFT_C2C_ROOT_H
 
-#include <cmath>
-#include <cstdint>
-#include "fft_common_core.h"
+#include "fft_real_root.h"
 
-// The stage indices are nonnegative. Identify exact quarter turns before
-// converting to radians: even sin(pi) rounded in double can swamp a small
-// imaginary component after multiplication by a large real input.
+// C2CRoot shares the single implementation in fft_real_root.h (issue #822):
+// both entries must stay behavior-identical, so delegation replaces the copy.
 static inline void C2CRoot(int64_t index, int64_t period, double sign, float& real, float& imag)
 {
-    const int64_t length = period > 0 ? period : 1;
-    int64_t phase = index % length;
-    if (phase < 0) {
-        phase += length;
-    }
-    if (phase == 0 || ((length % 2 == 0) && (phase == length / 2))) {
-        real = phase == 0 ? 1.0f : -1.0f;
-        imag = 0.0f;
-    } else if ((length % 4 == 0) && (phase == length / 4 || phase == (length / 4) * 3)) {
-        real = 0.0f;
-        imag = static_cast<float>(phase == length / 4 ? sign : -sign);
-    } else {
-        const double angle = sign * K_2PI * phase / length;
-        real = static_cast<float>(std::cos(angle));
-        imag = static_cast<float>(std::sin(angle));
-    }
+    RealFftRoot(index, period, sign, real, imag);
 }
 
 #endif // OPS_FFT_C2C_ROOT_H
