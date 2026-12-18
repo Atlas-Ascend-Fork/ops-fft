@@ -363,14 +363,14 @@ inline std::string GetDataRoot(const std::string& op_name) {
         if (access(derived.c_str(), F_OK) != 0) {
             std::cerr << "  [WARN] derived test data dir does not exist: " << derived
                       << " (binary may not be deployed at <repo>/x/y/ depth); set OPS_FFT_TEST_DATA_ROOT"
-                      << " to the repository root to override" << std::endl;
+                      << " to <repo>/src to override" << std::endl;
         }
         return derived;
     }
     // 回退分支（issue #593）：readlink 失败时不再静默回退相对路径，打印回退目录与
     // 设置提示，避免 gen/compare 全量失败时根因（目录推导失败）不可见
     std::cerr << "  [WARN] readlink /proc/self/exe failed, falling back to relative dir '" << op_name
-              << "_data'; set OPS_FFT_TEST_DATA_ROOT to the repository root" << std::endl;
+              << "_data'; set OPS_FFT_TEST_DATA_ROOT to <repo>/src" << std::endl;
     return op_name + "_data";
 }
 
