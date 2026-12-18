@@ -35,9 +35,18 @@ class CommLog:
         CommLog.cilog_print_element(log_level)
         CommLog.cilog_print_element(filename)
         CommLog.cilog_print_element(str(line_no))
-        # 调用方无占位符参数时（如 cilog_error("create failed!")），log_paras
-        # 为空，直接取 log_paras[0] 会抛 IndexError 覆盖真实日志
-        print(log_msg % (log_paras[0] if log_paras else ()))
+        # 调用方约定：cilog_* 将参数元组整体作为单个元素传入（log_paras[0]
+        # 即完整参数元组）。无参数时消息不得经过 % 格式化：被记录的路径/
+        # 内容含字面 % 时格式化会抛 TypeError/ValueError，令日志调用本身
+        # 覆盖正在记录的真实诊断（与 issue #176 同一原则：日志失败不得
+        # 掩盖真实错误）；参数与占位符数量不匹配时同样降级为原文输出，
+        # 保证日志路径始终产出。
+        if log_paras and log_paras[0]:
+            try:
+                log_msg = log_msg % log_paras[0]
+            except (TypeError, ValueError):
+                pass
+        print(log_msg)
         return
 
     @staticmethod
