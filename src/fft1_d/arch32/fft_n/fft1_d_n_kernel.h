@@ -2526,6 +2526,28 @@ __aicore__ __inline__ void combine_RI(__gm__ float *__restrict__ gm_input, __gm_
     PIPE_BARRIER(ALL);
 }
 
+__aicore__ inline bool ValidateFft1DNTiling(const __gm__ int32_t *tiling_para)
+{
+    const int32_t inputN = tiling_para[0];
+    const int32_t batchSize = tiling_para[1];
+    const int32_t repeatBatchSize = tiling_para[2];
+    const int32_t iterCount = tiling_para[3];
+    if (inputN <= 0 || batchSize <= 0 || repeatBatchSize < 0 || iterCount < 2 || iterCount > 5 ||
+        static_cast<int64_t>(AscendC::GetBlockNum()) <= 0 || static_cast<int64_t>(get_block_num()) <= 0) {
+        return false;
+    }
+    int64_t prod = 1;
+    for (int32_t i = 0; i < iterCount; i++) {
+        const int32_t radix = tiling_para[4 + i];
+        const int32_t syncNum = tiling_para[24 + i];
+        if (radix <= 0 || syncNum <= 0 || prod > static_cast<int64_t>(inputN) / radix) {
+            return false;
+        }
+        prod *= radix;
+    }
+    return true;
+}
+
 extern "C" __global__ __aicore__ void fft_n(__gm__ uint8_t *__restrict__ ffts_addr, __gm__ float *__restrict__ gm_input,
                                             __gm__ float *__restrict__ gm_w_matrix,
                                             __gm__ float *__restrict__ gm_t_matrix,
@@ -2545,6 +2567,9 @@ extern "C" __global__ __aicore__ void fft_n(__gm__ uint8_t *__restrict__ ffts_ad
     uint64_t config;
 
     auto tiling_para = reinterpret_cast<__gm__ int32_t *>(tiling_para_gm);
+    if (!ValidateFft1DNTiling(tiling_para)) {
+        return;
+    }
     int32_t inputN = tiling_para[0];
     int32_t batchSize = tiling_para[1];
     int32_t repeatBatchSize = tiling_para[2];
@@ -2670,6 +2695,9 @@ extern "C" __global__ __aicore__ void fft_n(__gm__ uint8_t *__restrict__ ffts_ad
     uint64_t config;
 
     auto tiling_para = reinterpret_cast<__gm__ int32_t *>(tiling_para_gm);
+    if (!ValidateFft1DNTiling(tiling_para)) {
+        return;
+    }
     int32_t inputN = tiling_para[0];
     int32_t batchSize = tiling_para[1];
     int32_t repeatBatchSize = tiling_para[2];
