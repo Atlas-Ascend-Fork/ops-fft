@@ -28,6 +28,14 @@ PACKAGE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PACKAGE)
 
 
+@pytest.mark.parametrize("value", ["linux-x86_64 extra", "linux-aarch64 ", "linux\t-x86_64"])
+def test_os_arch_rejects_whitespace(value):
+    from common.py.pkg_parser import ParseOsArchError, parse_os_arch
+
+    with pytest.raises(ParseOsArchError):
+        parse_os_arch(value)
+
+
 @pytest.mark.parametrize(
     "xml_check,cli_check",
     [

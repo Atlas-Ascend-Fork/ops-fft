@@ -67,7 +67,7 @@ class ParseOption(NamedTuple):
 
 def parse_os_arch(os_arch: str) -> Tuple[str, str, str]:
     """解析系统和架构。"""
-    match = re.match("^([a-z]+)(\\d+(\\.\\d+)*)?[.-]?(\\S*)", os_arch)
+    match = re.fullmatch("([a-z]+)(\\d+(\\.\\d+)*)?[.-]?(\\S*)", os_arch)
     if match:
         os_name = match.group(1)
         os_ver = match.group(2)
