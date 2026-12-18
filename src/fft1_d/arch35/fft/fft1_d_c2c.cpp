@@ -165,7 +165,7 @@ static aclError ValidateFft1DC2CParams(
         return ACL_ERROR_INVALID_PARAM;
     }
     // isForward 域校验（issue #147 附注；issue #160 修复嵌套错误）：合法取值仅
-    // 0(正向)/1(反向)，防止垃圾值翻转方向语义。必须位于 n 范围校验之前的函数
+    // 1(正向)/0(反向)，防止垃圾值翻转方向语义。必须位于 n 范围校验之前的函数
     // 顶层——原实现被错误嵌套进 n 检查分支内，合法 n 下校验永不生效
     if (isForward != 0 && isForward != 1) {
         std::cerr << "[ops-fft] aclfftFft1DC2C: isForward=" << isForward

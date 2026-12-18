@@ -131,7 +131,7 @@ static aclError ValidateFft1DC2CMixParams(
                   << " is not supported (only 0=BACKWARD in this version)" << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
-    // isForward 域校验（issue #168）：合法取值仅 0(正向)/1(反向)。本入口无校验时
+    // isForward 域校验（issue #168）：合法取值仅 1(正向)/0(反向)。本入口无校验时
     // isForward=2 经 1-isForward 得 -1，GenerateMixDft/GenerateMixTwiddle 的
     // sign=(isInverse==0)?-1:+1 取到逆变换符号，tiling.isInverse 亦为 -1 下发，
     // 本意正向的调用被静默按逆向执行并返回成功

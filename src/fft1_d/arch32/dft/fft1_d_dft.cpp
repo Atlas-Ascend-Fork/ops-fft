@@ -136,7 +136,7 @@ static aclError ValidateFft1DDftParams(
                   << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
-    // isForward 域校验（issue #167）：合法取值仅 0(正向)/1(反向)。本入口无校验时
+    // isForward 域校验（issue #167）：合法取值仅 1(正向)/0(反向)。本入口无校验时
     // isForward=2 经 1-isForward 得 -1，SetTilingData 内 static_cast<bool>(-1)
     // 恒为 true，本意正向的调用被静默按逆变换执行并返回成功
     if (isForward != 0 && isForward != 1) {

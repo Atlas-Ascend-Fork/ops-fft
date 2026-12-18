@@ -106,7 +106,7 @@ static aclError ValidateFft1BParams(const float *x, const float *y, int32_t norm
                   << std::endl;
         return ACL_ERROR_INVALID_PARAM;
     }
-    // isForward 域校验（issue #229，对齐 dft/arch35 口径）：合法取值仅 0(正向)/1(反向)。
+    // isForward 域校验（issue #229，对齐 dft/arch35 口径）：合法取值仅 1(正向)/0(反向)。
     // 本入口无校验时任意非 0 值经 (isForward != 0) 判定静默按正向执行，方向语义与
     // 文档 0/1 两值契约不符
     if (isForward != 0 && isForward != 1) {
