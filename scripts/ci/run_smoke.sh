@@ -45,6 +45,13 @@ all_ops() {
         'from pathlib import Path; print("\n".join(sorted({p.parent.parent.name for p in Path("src").glob("*/tests/*_test.h")})))'
 }
 
+# The initial cd made OLDPWD the caller's directory. Resolve a relative
+# manifest there without treating an operator name as a caller-side file.
+if [[ $# -eq 1 && "$1" != all && "$1" != /* && -f "$OLDPWD/$1" &&
+      ! -f "src/$1/tests/${1}_test.h" ]]; then
+    set -- "$OLDPWD/$1"
+fi
+
 if [ $# -eq 0 ] || { [ $# -eq 1 ] && [ "$1" = all ]; }; then
     ops_list=$(all_ops) || exit $?
     # Python writes CRLF line endings on Windows; strip them for uniform parsing.
