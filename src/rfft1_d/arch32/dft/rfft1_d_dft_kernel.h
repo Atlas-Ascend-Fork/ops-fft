@@ -28,6 +28,22 @@ constexpr int32_t C0_SIZE = 32 / sizeof(float);
 constexpr int32_t CUBE_MATRIX_SIZE = BLOCK_SIZE * C0_SIZE;
 constexpr int64_t L1_PINGPONG_BUFFER_LEN = 256 * 1024 / sizeof(float);
 
+__aicore__ inline bool IsValidRfft1DDftTiling(const __gm__ int32_t *tiling_para, int32_t blockNum)
+{
+    const int32_t batchSize = tiling_para[0];
+    const int32_t M = tiling_para[1];
+    const int32_t N = tiling_para[2];
+    const int32_t K = tiling_para[3];
+    const int32_t M0 = tiling_para[6];
+    const int32_t N0 = tiling_para[7];
+    const int32_t K0 = tiling_para[8];
+    constexpr int32_t kMaxTile = L0AB_PINGPONG_BUFFER_LEN / 16;
+    if (batchSize <= 0 || M <= 0 || N <= 0 || K <= 0 || blockNum <= 0) {
+        return false;
+    }
+    return M0 > 0 && N0 > 0 && K0 > 0 && M0 <= kMaxTile && N0 <= kMaxTile;
+}
+
 extern "C" __global__ __aicore__ void dft_r2c(
     __gm__ float * __restrict__ gm_a,
     __gm__ float * __restrict__ gm_b,
@@ -66,6 +82,10 @@ extern "C" __global__ __aicore__ void dft_r2c(
     int32_t M0 = tiling_para[6];
     int32_t N0 = tiling_para[7];
     int32_t K0 = tiling_para[8];
+    const int32_t blockNum = static_cast<int32_t>(AscendC::GetBlockNum());
+    if (!IsValidRfft1DDftTiling(tiling_para, blockNum)) {
+        return;
+    }
 
     int32_t m_loop = static_cast<int32_t>((static_cast<int64_t>(M) + M0 - 1) / M0);
     int32_t n_loop = static_cast<int32_t>((static_cast<int64_t>(N) + N0 - 1) / N0);
@@ -82,7 +102,7 @@ extern "C" __global__ __aicore__ void dft_r2c(
     AscendC::SetFlag<AscendC::HardEvent::FIX_M>(EVENT_ID0);
 
     for (int32_t loop_idx = 0; loop_idx < loop; loop_idx++) {
-        if (loop_idx % AscendC::GetBlockNum() != AscendC::GetBlockIdx()) {
+        if (loop_idx % blockNum != AscendC::GetBlockIdx()) {
             continue;
         }
 
@@ -114,7 +134,7 @@ extern "C" __global__ __aicore__ void dft_r2c(
 
         for (int32_t k_idx = 0; k_idx < k_loop; k_idx++) {
             if (trans_a) {
-                offset_a = batch_idx * M * K + k_idx * K0 * M + m_idx * M0;
+                offset_a = batch_idx * M * K + static_cast<int64_t>(k_idx) * K0 * M + m_idx * M0;
             } else {
                 offset_a = batch_idx * M * K + m_idx * M0 * K + k_idx * K0;
             }
@@ -122,7 +142,7 @@ extern "C" __global__ __aicore__ void dft_r2c(
             if (trans_b) {
                 offset_b = batch_idx * K * N + n_idx * N0 * K + k_idx * K0;
             } else {
-                offset_b = batch_idx * K * N + k_idx * K0 * N + n_idx * N0;
+                offset_b = batch_idx * K * N + static_cast<int64_t>(k_idx) * K0 * N + n_idx * N0;
             }
 
             int32_t k_actual = (k_idx == (k_loop - 1)) ? (K - k_idx * K0) : K0;
