@@ -431,6 +431,65 @@ get_shell_path_and_shell_path_real() {
     eval "${_outvar}=\"${_shell_path} ${_shell_path_real}\""
 }
 
+# 失败时回滚 prereq_check 的半完成编辑：清除新建文件或恢复既有文件原权限（尽力而为，不掩盖原错误码）。
+__prereq_check_rollback() {
+    local path="$1"
+    local created="$2"
+    local orig_mod="$3"
+
+    if [ "${created}" = "true" ]; then
+        rm -f "${path}" 2>/dev/null || true
+    elif [ -n "${orig_mod}" ]; then
+        chmod "${orig_mod}" "${path}" 2>/dev/null || true
+    fi
+}
+
+# 替换既有 prereq_check 公共文件中的条目：编辑前临时放开写权限，任一步失败即恢复原权限并返回原错误码。
+__prereq_check_replace_entry() {
+    local common_path="$1"
+    local path_regex="$2"
+    local shell_path="$3"
+    local orig_mod=""
+    local ret=0
+
+    get_file_mod "orig_mod" "${common_path}"
+
+    chmod u+w "${common_path}" || ret=$?
+    if [ $ret -eq 0 ]; then
+        sed -i "/^${path_regex}$/d" "${common_path}" || ret=$?
+    fi
+    if [ $ret -eq 0 ]; then
+        echo "${shell_path}" >> "${common_path}" || ret=$?
+    fi
+    if [ $ret -eq 0 ]; then
+        chmod u-w "${common_path}" || ret=$?
+    fi
+    if [ $ret -ne 0 ]; then
+        __prereq_check_rollback "${common_path}" "false" "${orig_mod}"
+    fi
+    return $ret
+}
+
+# 新建 prereq_check 公共文件：任一步失败即清除本次创建的半成品，避免留下 umask 默认权限的脚本。
+__prereq_check_create_entry() {
+    local common_path="$1"
+    local shell_type="$2"
+    local shell_path="$3"
+    local ret=0
+
+    echo "#!/usr/bin/env ${shell_type}" > "${common_path}" || ret=$?
+    if [ $ret -eq 0 ]; then
+        echo "${shell_path}" >> "${common_path}" || ret=$?
+    fi
+    if [ $ret -eq 0 ]; then
+        change_mod "${common_path}" "${SETENV_MOD}" "${INSTALL_FOR_ALL}" || ret=$?
+    fi
+    if [ $ret -ne 0 ]; then
+        __prereq_check_rollback "${common_path}" "true" ""
+    fi
+    return $ret
+}
+
 # 增加prereq_check
 add_prereq_check() {
     local install_path="$1"
@@ -450,25 +509,15 @@ add_prereq_check() {
         local common_path=${install_path}/bin/prereq_check.${type}
         local path_regex="\/\(.\+\/\)\?${package}\/bin\/prereq_check.${type}"
         if [ -f "${common_path}" ]; then
-            chmod u+w "${common_path}"
-
-            sed -i "/^${path_regex}$/d" "${common_path}"
-            ret="$?" && [ $ret -ne 0 ] && return $ret
-
-            echo "${shell_path}" >> "${common_path}"
-            ret="$?" && [ $ret -ne 0 ] && return $ret
-
-            chmod u-w "${common_path}"
+            __prereq_check_replace_entry "${common_path}" "${path_regex}" "${shell_path}"
         else
-            echo "#!/usr/bin/env ${type}" > "${common_path}"
-            ret="$?" && [ $ret -ne 0 ] && return $ret
-
-            echo "${shell_path}" >> "${common_path}"
-            ret="$?" && [ $ret -ne 0 ] && return $ret
-
-            change_mod "${common_path}" "${SETENV_MOD}" "${INSTALL_FOR_ALL}"
-            ret="$?" && [ $ret -ne 0 ] && return $ret
+            __prereq_check_create_entry "${common_path}" "${type}" "${shell_path}"
         fi
+        ret="$?"
+        if [ $ret -ne 0 ]; then
+            return $ret
+        fi
+
         change_own "${common_path}" "${username}:${usergroup}"
         ret="$?" && [ $ret -ne 0 ] && return $ret
     done
@@ -493,11 +542,18 @@ del_prereq_check() {
 
         [ ! -f "${common_path}" ] && continue
 
+        local orig_mod=""
+        get_file_mod "orig_mod" "${common_path}"
+
         chmod u+w "${common_path}"
         local path_regex="\/\(.\+\/\)\?${package}\/bin\/prereq_check.${type}"
 
         sed -i "/^${path_regex}$/d" "${common_path}"
-        ret="$?" && [ $ret -ne 0 ] && return $ret
+        ret="$?"
+        if [ $ret -ne 0 ]; then
+            __prereq_check_rollback "${common_path}" "false" "${orig_mod}"
+            return $ret
+        fi
 
         chmod u-w "${common_path}"
 
