@@ -100,12 +100,11 @@ def select_ops(paths: List[str], available: Set[str]) -> Tuple[List[str], str]:
     ignored = {"common"}
     unknown = sorted(_mapping_ops(paths) - available - ignored)
     if unknown:
-        raise ValueError(
-            f"no test header for changed operators: {', '.join(unknown)}"
-        )
+        raise ValueError(f"no test header for changed operators: {', '.join(unknown)}")
 
     if any(
-        path in BUILD_SYSTEM_FILES or path in BUILD_TEST_FILES
+        path in BUILD_SYSTEM_FILES
+        or path in BUILD_TEST_FILES
         or path.startswith(BUILD_SYSTEM_PREFIXES)
         for path in paths
     ):
@@ -140,7 +139,7 @@ def main() -> int:
     )
     args = parser.parse_args()
     try:
-        paths = args.filelist.read_text(encoding="utf-8").splitlines()
+        paths = args.filelist.read_text(encoding="utf-8-sig").splitlines()
         selected, reason = select_ops(paths, discover_ops(args.root))
     except (OSError, ValueError) as error:
         parser.exit(1, f"[ERROR] {error}\n")

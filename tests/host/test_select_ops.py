@@ -17,14 +17,13 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "ci" / "select_ops.py"
 
 
-@pytest.mark.parametrize("other", ["src/irfft1_d/tests/test.cpp", "scripts/ci/select_ops.py"])
-def test_unmapped_change_keeps_full_smoke(tmp_path, other):
+def run_selector(tmp_path, paths, encoding="utf-8"):
     for op in ("fft1_d", "irfft1_d"):
         header = tmp_path / "src" / op / "tests" / f"{op}_test.h"
         header.parent.mkdir(parents=True)
         header.touch()
     changes = tmp_path / "changed.txt"
-    changes.write_text(f"scripts/check_build_dependencies.py\n{other}\n", encoding="utf-8")
+    changes.write_text(paths, encoding=encoding)
     result = subprocess.run(
         [sys.executable, str(SCRIPT), str(changes), "--root", str(tmp_path)],
         capture_output=True,
@@ -32,7 +31,15 @@ def test_unmapped_change_keeps_full_smoke(tmp_path, other):
         check=True,
         timeout=30,
     )
-    assert result.stdout.splitlines() == ["reason=all", "ops=fft1_d,irfft1_d"]
+    return result.stdout.splitlines()
+
+
+@pytest.mark.parametrize(
+    "other", ["src/irfft1_d/tests/test.cpp", "scripts/ci/select_ops.py"]
+)
+def test_unmapped_change_keeps_full_smoke(tmp_path, other):
+    paths = f"scripts/check_build_dependencies.py\n{other}\n"
+    assert run_selector(tmp_path, paths) == ["reason=all", "ops=fft1_d,irfft1_d"]
 
 
 @pytest.mark.parametrize(
@@ -57,4 +64,16 @@ def test_build_entry_cmake_lists_keep_full_smoke(tmp_path, changed):
         check=True,
         timeout=30,
     )
-    assert result.stdout.splitlines() == ["reason=all", "ops=fft1_d,fft2_d,irfft1_d,rfft1_d"]
+    assert result.stdout.splitlines() == [
+        "reason=all",
+        "ops=fft1_d,fft2_d,irfft1_d,rfft1_d",
+    ]
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig"])
+def test_first_operator_is_selected_with_or_without_bom(tmp_path, encoding):
+    paths = "src/irfft1_d/tests/test.cpp\n"
+    assert run_selector(tmp_path, paths, encoding) == [
+        "reason=selected",
+        "ops=irfft1_d",
+    ]
