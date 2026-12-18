@@ -12,6 +12,8 @@
 #define IRFFT1_D_DFT_KERNEL_H
 
 #include "kernel/fft_common_kernel.h"
+// r2c/c2r dft 共享 tiling 校验单实现（issue #848），补齐同族第三副本缺口
+#include "kernel/fft/fft_dft_tiling_guard.h"
 #include <stdint.h>
 
 #ifdef __CCE_KT_TEST__
@@ -67,6 +69,14 @@ extern "C" __global__ __aicore__ void dft_c2r(
     int32_t N0 = tiling_para[7];
     int32_t K0 = tiling_para[8];
 
+    // tiling 入口校验（issue #848，对齐 rfft 侧 #842 口径）：非法 tiling 在计算
+    // 循环步数与 SetFlag 之前直接 return，消除 m_loop/n_loop/k_loop、
+    // loop_idx % GetBlockNum() 与 k_part_len 的除零及偏移回绕越界
+    const int32_t blockNum = static_cast<int32_t>(AscendC::GetBlockNum());
+    if (!FftDftTilingGuard::IsValidFftDftTiling(tiling_para, blockNum)) {
+        return;
+    }
+
     int32_t m_loop = static_cast<int32_t>((static_cast<int64_t>(M) + M0 - 1) / M0);
     int32_t n_loop = static_cast<int32_t>((static_cast<int64_t>(N) + N0 - 1) / N0);
     int32_t k_loop = static_cast<int32_t>((static_cast<int64_t>(K) + K0 - 1) / K0);
@@ -114,7 +124,7 @@ extern "C" __global__ __aicore__ void dft_c2r(
 
         for (int32_t k_idx = 0; k_idx < k_loop; k_idx++) {
             if (trans_a) {
-                offset_a = batch_idx * M * K + k_idx * K0 * M + m_idx * M0;
+                offset_a = batch_idx * M * K + static_cast<int64_t>(k_idx) * K0 * M + m_idx * M0;
             } else {
                 offset_a = batch_idx * M * K + m_idx * M0 * K + k_idx * K0;
             }
@@ -122,7 +132,7 @@ extern "C" __global__ __aicore__ void dft_c2r(
             if (trans_b) {
                 offset_b = batch_idx * K * N + n_idx * N0 * K + k_idx * K0;
             } else {
-                offset_b = batch_idx * K * N + k_idx * K0 * N + n_idx * N0;
+                offset_b = batch_idx * K * N + static_cast<int64_t>(k_idx) * K0 * N + n_idx * N0;
             }
 
             int32_t k_actual = (k_idx == (k_loop - 1)) ? (K - k_idx * K0) : K0;
