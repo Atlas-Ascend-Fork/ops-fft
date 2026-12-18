@@ -1576,10 +1576,19 @@ check_package_compatiable() {
         return 0
     fi
 
-    if _check_version_required "$version_left" "$required_left" "$script_dir" || _check_version_required "$version_right" "$required_right" "$script_dir"; then
-        return 0
+    if [ "$required_left" != "" ]; then
+        if ! _check_version_required "$version_left" "$required_left" "$script_dir" "$package_right" "$package_left"; then
+            return 1
+        fi
     fi
-    return 1
+
+    if [ "$required_right" != "" ]; then
+        if ! _check_version_required "$version_right" "$required_right" "$script_dir" "$package_left" "$package_right"; then
+            return 1
+        fi
+    fi
+
+    return 0
 }
 
 # 检查当前包与latest版本兼容性
