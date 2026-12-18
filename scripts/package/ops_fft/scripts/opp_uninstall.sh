@@ -109,9 +109,12 @@ get_installed_info() {
   local key="$1"
   local res=""
   if [ -f "${INSTALL_INFO_FILE}" ]; then
-    chmod 644 "${INSTALL_INFO_FILE}" >/dev/null 2>&1
     # issue #429：与 opp_install.sh 同口径，awk 按 $1 精确匹配键并取首个 = 之后的
-    # 完整值，替代 grep 子串匹配与 awk -F= '{print $2}' 的键截断
+    # 完整值，替代 grep 子串匹配与 awk -F= '{print $2}' 的键截断。
+    # 读取路径不再强制 chmod 644 放宽权限（#428 已在 install.sh/opp_install.sh
+    # 移除该副作用，本副本为最后一处残留）：非 root 安装写入的 600 权限不再被
+    # 读取动作放宽，升级路径（clean_before_reinstall → upgrade 模式）保留的
+    # ascend_install.info 维持原权限。
     res=$(awk -F= -v k="${key}" '$1 == k { print substr($0, index($0, "=") + 1); exit }' "${INSTALL_INFO_FILE}" 2>/dev/null)
   fi
   echo "${res}"
