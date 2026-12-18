@@ -219,7 +219,10 @@ def parse_package_info(package_info_ele: Optional[ET.Element]) -> Dict:
         else:
             yield ele.tag, ele.text
 
-    if not package_info_ele:
+    # Python 3.12 起对 Element 做真值测试会触发 DeprecationWarning（未来版本恒为
+    # True），-W error 场景直接报错；空 <package_info/> 与缺失元素最终都得到空
+    # 属性字典，此处按"是否为 None"判定，消除告警且保持两种输入语义不变
+    if package_info_ele is None:
         return {}
 
     attr = dict(
@@ -383,8 +386,6 @@ def render_semver(package_name: str, version: str) -> Iterator[Tuple[str, str]]:
 
 def get_cann_version_info(name: str, version: str) -> Iterator[Tuple[str, str]]:
     """获取CANN版本号信息。"""
-    version_info = []
-
     # 删除字符串中的_VERSION
     package_name = name[:-8]
 
