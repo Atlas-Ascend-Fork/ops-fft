@@ -67,6 +67,10 @@ __aicore__ __attribute__((always_inline)) inline void load_matrix_zZ(
     constexpr int32_t R0 = 16;
     constexpr int32_t C0 = 32 / sizeof(DTYPE);
 
+    if (valid_row <= 0 || valid_col <= 0) {
+        return;
+    }
+
     // 两档分段搬运收敛到 fft/fft_nd2nz_copy.h 单一实现（issue #466，
     // PR !285 codecheck 重复代码整改）；不命中两档时走下方逐行搬运
     if (nd2nz_copy_segmented(dst, src, valid_row, valid_col, stride, C, R0)) {
@@ -77,7 +81,8 @@ __aicore__ __attribute__((always_inline)) inline void load_matrix_zZ(
         int32_t idxInR0 = i % R0;
 
         AscendC::DataCopy(
-            dst[idxR0 * R0 * C + idxInR0 * C0], src[i * stride],
+            dst[static_cast<int64_t>(idxR0) * R0 * C + static_cast<int64_t>(idxInR0) * C0],
+            src[static_cast<int64_t>(i) * stride],
             AscendC::Nd2NzParams(
                 1,              // ndNum
                 1,              // nValue
