@@ -388,8 +388,7 @@ ACLFFT_API aclfftResult aclfftExecC2R(aclfftHandle    plan,
 
 /*! @brief Execute a (double) complex-to-complex FFT.
  *
- *  @details If the input and output buffers are equal, an in-place
- *  transform is performed.
+ *  @note This entry currently returns ACLFFT_NOT_IMPLEMENTED without performing a transform.
  *
  *  @param[in] plan The FFT plan.
  *  @param[in] idata Input data.
@@ -403,8 +402,7 @@ ACLFFT_API aclfftResult aclfftExecZ2Z(aclfftHandle            plan,
 
 /*! @brief Execute a (double) real-to-complex FFT.
  *
- *  @details If the input and output buffers are equal, an in-place
- *  transform is performed.
+ *  @note This entry currently returns ACLFFT_NOT_IMPLEMENTED without performing a transform.
  *
  *  @param[in] plan The FFT plan.
  *  @param[in] idata Input data.
@@ -416,8 +414,7 @@ ACLFFT_API aclfftResult aclfftExecD2Z(aclfftHandle         plan,
 
 /*! @brief Execute a (double) complex-to-real FFT.
  *
- *  @details If the input and output buffers are equal, an in-place
- *  transform is performed.
+ *  @note This entry currently returns ACLFFT_NOT_IMPLEMENTED without performing a transform.
  *
  *  @param[in] plan The FFT plan.
  *  @param[in] idata Input data.
