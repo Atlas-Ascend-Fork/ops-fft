@@ -41,4 +41,21 @@ EOF
 output=$(bash "${pkg_script_dir}/ver_check.sh" "--checkpath=${atc_dir}" < /dev/null 2>&1)
 echo "${output}" | grep -q "check successfully"
 
+# issue #196：自身 version.info 缺失时必须确定性失败，不得静默走交互询问后放行。
+# check_opp_version_file 的第三级回退指向 /usr/local/Ascend/ops_fft/version.info，
+# 该路径若在执行机上恰好存在则本场景无法构造，显式提示后跳过（不静默）。
+if [ -e /usr/local/Ascend/ops_fft/version.info ]; then
+    echo "NOTE: /usr/local/Ascend/ops_fft/version.info exists; skip missing-version.info case"
+else
+    noinfo_script_dir="${tmpdir}/share/info/other/script"
+    mkdir -p "${noinfo_script_dir}"
+    cp "${repo_root}/scripts/package/ops_fft/scripts/ver_check.sh" "${noinfo_script_dir}/ver_check.sh"
+    cp "${repo_root}/scripts/package/ops_fft/scripts/opp_common.sh" "${noinfo_script_dir}/opp_common.sh"
+    rc=0
+    noinfo_log="${tmpdir}/noinfo.log"
+    bash "${noinfo_script_dir}/ver_check.sh" "--checkpath=${atc_dir}" < /dev/null > "${noinfo_log}" 2>&1 || rc=$?
+    [ "${rc}" != "0" ] || { echo "FAIL: ver_check.sh succeeded with own version.info missing"; exit 1; }
+    grep -q "version.info not exists" "${noinfo_log}" || { echo "FAIL: missing deterministic error message"; exit 1; }
+fi
+
 echo "test_ver_check_version_info_path: PASS"
