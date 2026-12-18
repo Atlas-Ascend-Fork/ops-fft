@@ -56,7 +56,7 @@ def runner(tmp_path_factory):
     return executable
 
 
-@pytest.mark.parametrize("failure", ["none", "callback", "comparison"])
+@pytest.mark.parametrize("failure", ["none", "generation", "callback", "comparison"])
 def test_runner_cleans_only_executed_case_files(runner, tmp_path, failure):
     root = tmp_path / "test root's space"
     data = root / "selected/tests/selected_data"
@@ -64,7 +64,8 @@ def test_runner_cleans_only_executed_case_files(runner, tmp_path, failure):
     data.mkdir(parents=True)
     skipped.mkdir(parents=True)
     # Stand-in scripts avoid FFT generation; the C++ runner and cleanup are unchanged.
-    (data / "gen_data.py").write_text("pass\n", encoding="utf-8")
+    generate = "raise SystemExit(3)\n" if failure == "generation" else "pass\n"
+    (data / "gen_data.py").write_text(generate, encoding="utf-8")
     compare = "raise SystemExit(3)\n" if failure == "comparison" else "print('[PASS] fft_case: fixture')\n"
     (data / "compare_data.py").write_text(compare, encoding="utf-8")
     owned = [data / f"fft_case_{suffix}.bin" for suffix in SUFFIXES]
@@ -80,6 +81,8 @@ def test_runner_cleans_only_executed_case_files(runner, tmp_path, failure):
         env["FIXTURE_RUN_FAIL"] = "1"
     result = subprocess.run([str(runner)], env=env, text=True, capture_output=True, check=False)
     assert result.returncode == (0 if failure == "none" else 1), result.stdout + result.stderr
+    if failure == "generation":
+        assert "Golden data generation failed" in result.stdout
     assert "[SKIP] skipped" in result.stdout
     assert all(not path.exists() for path in owned)
     assert all(path.exists() and path.read_bytes() == b"preserve this fixture" for path in preserved)

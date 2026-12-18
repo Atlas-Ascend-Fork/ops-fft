@@ -407,8 +407,8 @@ inline std::string BuildCasesArg(const std::vector<CaseT>& cases) {
 
 // Batch generate all test data (one Python call)
 // 退出码检查（issue #212）：gen_data.py 失败（缺 torch/numpy/脚本异常）原先
-// 无感知，后续比对会因 golden 缺失而整体失败，此处提前打印醒目告警定位根因
-inline void BatchGenAllData(const std::string& data_dir, const std::string& cases_arg = "") {
+// 无感知，后续比对可能误用旧数据。失败时停止本批次。
+inline bool BatchGenAllData(const std::string& data_dir, const std::string& cases_arg = "") {
     std::string cmd = "cd " + ShellQuote(data_dir) + " && PYTHONPATH=" + ShellQuote(data_dir + "/../../common/host")
                       + " TORCH_DEVICE_BACKEND_AUTOLOAD=0 python3 -u gen_data.py" + cases_arg;
     int genRes = system(cmd.c_str());
@@ -417,8 +417,10 @@ inline void BatchGenAllData(const std::string& data_dir, const std::string& case
         // 的 WEXITSTATUS 口径一致），否则原始 status 会被误读成 768 之类的数值
         int genExit = WIFEXITED(genRes) ? WEXITSTATUS(genRes) : -1;
         std::cerr << "[ERROR] gen_data.py failed (exit=" << genExit << ") in " << data_dir
-                  << "; subsequent comparisons will fail due to missing golden files." << std::endl;
+                  << "; skipping this batch." << std::endl;
+        return false;
     }
+    return true;
 }
 
 // 异常退出兜底清理的登记表：RunBatchTests 执行前登记 (数据目录, 用例名)，test_common.cpp 的
@@ -538,7 +540,13 @@ inline void RunBatchTests(aclrtStream stream, TestStats& stats,
 
     // issue #345：仅对本架构实际运行的用例做 golden 生成与比对
     std::string cases_arg = BuildCasesArg(cases);
-    BatchGenAllData(data_dir, cases_arg);
+    if (!BatchGenAllData(data_dir, cases_arg)) {
+        for (const auto& tc : cases) {
+            TEST_CASE_FAIL_DETAIL(stats, tc.name, "Golden data generation failed");
+        }
+        CleanupCaseData(data_dir, cases);
+        return;
+    }
 
     std::map<std::string, bool> npu_success;
     for (const auto& tc : cases) {
