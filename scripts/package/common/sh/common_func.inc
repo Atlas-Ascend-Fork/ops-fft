@@ -531,26 +531,97 @@ version_valid() {
     return 1
 }
 
+# 单条约束：裸版本号与 ">=" 前缀均为"提供方 >= 需求"；">"、"<="、"<" 前缀按字面语义比较；
+# 需求操作数先按与提供方相同的口径归一（去 "-" 预发布后缀、至多保留 3 段点分，与
+# get_package_compat_version 一致）再比较；归一后为空或含乱码时返回失败（调用方显式判
+# FAIL，不静默放行）。区间写法由调用方送 version_valid。
+check_one_version_constraint() {
+    local constraint="$1"
+    local provider_ver="$2"
+    local operand op
+    case "${constraint}" in
+        \>=*) op=ge; operand="${constraint#\>=}" ;;
+        \>*)  op=gt; operand="${constraint#\>}" ;;
+        \<=*) op=le; operand="${constraint#\<=}" ;;
+        \<*)  op=lt; operand="${constraint#\<}" ;;
+        *)    op=ge; operand="${constraint}" ;;
+    esac
+    operand=$(printf '%s' "${operand}" | cut -d"-" -f1 | cut -d"." -f-3)
+    case "${operand}" in
+        ""|*[!0-9.]*) return 1 ;;
+    esac
+    case "${op}" in
+        gt) version_gt "${provider_ver}" "${operand}" ;;
+        lt) version_lt "${provider_ver}" "${operand}" ;;
+        le) version_le "${provider_ver}" "${operand}" ;;
+        *)  version_ge "${provider_ver}" "${operand}" ;;
+    esac
+}
+
+# 约束串拆分为单条并逐条校验：区间写法（[a,b]、(a,b)）整体送 version_valid；其余按逗号
+# 拆分（生成侧 version_info.py 以 ", " 拼接多约束，容忍逗号后空格）。任一条不满足即返回失败。
+version_constraints_satisfied() {
+    local requirement="$1" provider_ver="$2" constraint constraint_list
+    case "${requirement}" in
+        \[*|\(*) constraint_list="${requirement}" ;;
+        *)       constraint_list=$(printf '%s' "${requirement}" | tr ',' '\n') ;;
+    esac
+    while IFS= read -r constraint; do
+        constraint="${constraint#"${constraint%%[![:space:]]*}"}"
+        constraint="${constraint%"${constraint##*[![:space:]]}"}"
+        if [ "${constraint}" = "" ]; then
+            continue
+        fi
+        case "${constraint}" in
+            \[*|\(*) version_valid "${constraint}" "${provider_ver}" || return 1 ;;
+            *)       check_one_version_constraint "${constraint}" "${provider_ver}" || return 1 ;;
+        esac
+    done <<EOF
+${constraint_list}
+EOF
+    return 0
+}
+
 # 检查包接口版本。
 # 输出VerCheckStatus和ver_check_status变量。
 check_pkg_ver_deps() {
     ver_path="$1"
     req_pkg="$2"
     req_ver_path="$3"
+    local requirement provider_ver
 
-    ver_info_list=$(awk -F '[_=]' '$1=="required" && $2=="'$req_pkg'" {print $1":"$2":"$3":"$4":"$5}' "$ver_path")
+    # 精确匹配键 required_package_<pkg>_version（真实包名含 "-"，如 ge-compiler）。
+    # 原实现按 [_=] 分字段以 $2 猜包名，第 2 字段恒为字面量 "package"，条件永不
+    # 成立 → 候选行恒空 → 恒输出 SUCC，版本错配永不被检出。取 "=" 后完整值并剥离外层双引号。
+    requirement=$(awk -F '=' -v key="required_package_${req_pkg}_version" \
+        '$1 == key { print substr($0, index($0, "=") + 1); exit }' "$ver_path" 2>/dev/null)
+    requirement="${requirement%\"}"
+    requirement="${requirement#\"}"
+    # 未声明需求或空需求值：无可校验项，保持既有 SUCC 口径
+    if [ "${requirement}" = "" ]; then
+        VerCheckStatus=SUCC
+        ver_check_status=SUCC
+        return
+    fi
 
-    for line in ${ver_info_list}
-    do
-        itf=`echo $line | cut -d":" -f 3`
-        ver=`echo $line | cut -d":" -f 5`
-        req_ver=`awk -F '=' '$1=="'$itf'_version" {print $2}' "$req_ver_path"`
-        if ! version_valid $ver $req_ver; then
-            VerCheckStatus=FAIL
-            ver_check_status=FAIL
-            return
-        fi
-    done
+    # 提供方实际版本：Version= 行取值，去 "-" 后缀、至多保留 3 段点分
+    # （与 version_compatiable.inc 的 get_package_compat_version 同口径）；空值走下方 FAIL 分支。
+    provider_ver=$(awk -F '=' '$1 == "Version" { print substr($0, index($0, "=") + 1); exit }' \
+        "${req_ver_path}" 2>/dev/null | cut -d"-" -f1 | cut -d"." -f-3 || true)
+    if [ "${provider_ver}" = "" ]; then
+        echo "Version compatibility check failed, no valid Version in provider version info: ${req_ver_path}!"
+        VerCheckStatus=FAIL
+        ver_check_status=FAIL
+        return
+    fi
+
+    if ! version_constraints_satisfied "${requirement}" "${provider_ver}"; then
+        echo "Version compatibility check failed, ${req_pkg} required ${requirement}," \
+            "but provider version is ${provider_ver}!"
+        VerCheckStatus=FAIL
+        ver_check_status=FAIL
+        return
+    fi
     VerCheckStatus=SUCC
     ver_check_status=SUCC
 }
