@@ -50,8 +50,11 @@ function check_compatible_le(version_arr, len_version_arr, require_arr, len_requ
             return 0
         }
     }
+    # 版本段数多于需求且需求段全等：版本已越过上界（如 9.0.1 对 <=9.0），判不兼容，
+    # 与 version_le/version_valid 的区间上界口径一致；check_compatible_ge 的同形分支
+    # 在 ">=" 下"更长即更大"成立，此处不等号方向相反，原实现误沿用了 GE 的结论。
     if (len_version_arr > len_require_arr) {
-        return 1
+        return 0
     }
     # len_version_arr eq len_require_arr
     return 1

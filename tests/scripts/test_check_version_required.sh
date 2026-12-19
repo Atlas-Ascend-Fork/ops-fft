@@ -36,4 +36,21 @@ assert_compat "8.0.10" ">=8.0.0,<=8.0.10" "T"
 assert_compat "8.0.1" ">8.0.0,<8.0.10" "T"
 assert_compat "10.0.0" "10.0.0" "T"
 
+# 四个算子 × 版本段数（短于/等于/长于需求）的组合契约。回归点：check_compatible_le
+# 曾把"版本段数多于需求且需求段全等"误判为兼容——9.0.1 对 <=9.0 放行、多约束
+# ">=8.0,<=9.0" 同样穿透，与 version_le/version_valid 区间上界口径相悖（GE 分支
+# 同形但方向相反才成立）；GE/GT/LT 各分支复核无误，一并钉住防止后续改动回归。
+assert_compat "9.0.1" "<=9.0" "F"
+assert_compat "9.0.1" ">=8.0,<=9.0" "F"
+assert_compat "8.5" "<=9.0" "T"
+assert_compat "8.5" "<=9.0.1" "T"
+assert_compat "8.5" "<8.5.1" "T"
+assert_compat "8.5.1" "<8.5" "F"
+assert_compat "8.5" "<8.5" "F"
+assert_compat "8.5.1" ">=8.5" "T"
+assert_compat "8.5" ">=8.5.1" "F"
+assert_compat "8.5.1" ">8.5" "T"
+assert_compat "8.5" ">8.5.1" "F"
+assert_compat "8.5" ">8.5" "F"
+
 echo "test_check_version_required: PASS"
