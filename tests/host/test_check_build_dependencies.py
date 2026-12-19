@@ -60,3 +60,21 @@ def test_succeeds_when_all_dependencies_match(tmp_path):
     assert result.returncode == 0
     assert "WARNING:" not in result.stderr
     assert "ERROR:" not in result.stderr
+
+
+def test_succeeds_when_version_has_prerelease_suffix(tmp_path):
+    _write_pkg_version(tmp_path, "runtime", "9.0.0-alpha")
+    result = _run_check(tmp_path, "runtime", ">=9.0.0")
+    assert result.returncode == 0
+    assert "WARNING:" not in result.stderr
+    assert "ERROR:" not in result.stderr
+
+
+def test_rejects_empty_version_values(tmp_path):
+    for idx, raw_ver in enumerate(["", "   ", "-alpha", " -alpha"]):
+        sdk_root = tmp_path / f"case_{idx}"
+        _write_pkg_version(sdk_root, "runtime", raw_ver)
+        result = _run_check(sdk_root, "runtime", ">=9.0.0")
+        assert result.returncode != 0
+        assert "ERROR:" in result.stderr
+        assert "empty" in result.stderr

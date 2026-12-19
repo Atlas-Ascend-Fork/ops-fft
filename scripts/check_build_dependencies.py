@@ -32,6 +32,15 @@ def parse_version_line(line: str) -> str:
     return version.split("-")[0]
 
 
+def _find_version_line(filepath: str) -> Optional[str]:
+    """查找首个 Version= 行。"""
+    with open(filepath, encoding="utf-8") as file:
+        for line in file:
+            if line.startswith("Version="):
+                return line
+    return None
+
+
 def read_pkg_version(
     recv: Receiver, ascend_install_path: str, name: str
 ) -> Optional[str]:
@@ -41,15 +50,20 @@ def read_pkg_version(
         recv.err_msgs.append(f"{filepath} does not exist in read_pkg_version!")
         return None
 
-    with open(filepath, encoding="utf-8") as file:
-        for line in file:
-            if line.startswith("Version="):
-                return parse_version_line(line)
+    raw_line = _find_version_line(filepath)
+    if raw_line is None:
+        recv.err_msgs.append(
+            f"The version field was not found in {filepath} in read_pkg_version!"
+        )
+        return None
 
-    recv.err_msgs.append(
-        f"The version field was not found in {filepath} in read_pkg_version!"
-    )
-    return None
+    version = parse_version_line(raw_line).strip()
+    if not version:
+        recv.err_msgs.append(
+            f"The version field is empty in {filepath} in read_pkg_version!"
+        )
+        return None
+    return version
 
 
 def check_build_dep_item(version: str, dep: str) -> bool:

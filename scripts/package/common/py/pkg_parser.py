@@ -420,29 +420,42 @@ def get_env_items_by_version_dir(version_dir: Optional[str]) -> Iterator[Tuple[s
         yield 'VERSION_DIR', version_dir
 
 
-def get_os_arch_default_env_items() -> Iterator[Tuple[str, str]]:
+def _emit_arch_env_items(arch: str) -> Iterator[Tuple[str, str]]:
+    """根据架构名生成 ARCH、ARM 与 TARGET_ENV 环境字典条目。"""
+    yield 'ARCH', arch
+    if arch in ('arm', 'sw_64'):
+        yield 'ARM', arch
+    else:
+        yield 'ARM', 'aarch64'
+    yield 'TARGET_ENV', f"{arch}-linux"
+
+
+def get_os_arch_default_env_items(
+    default_arch: Optional[str] = None,
+) -> Iterator[Tuple[str, str]]:
     """获取系统相关默认环境字典条目。"""
     yield 'OS_NAME', 'linux'
     yield 'OS_VER', ''
-    yield 'ARM', 'aarch64'
-    yield 'TARGET_ENV', '$(TARGET_ENV)'
+    if default_arch:
+        yield from _emit_arch_env_items(default_arch)
+    else:
+        yield 'ARM', 'aarch64'
+        yield 'TARGET_ENV', '$(TARGET_ENV)'
 
 
-def get_env_items_by_os_arch(os_arch: str) -> Iterator[Tuple[str, str]]:
-    """根据os_arch获取环境字典条目。"""
+def get_env_items_by_os_arch(
+    os_arch: str,
+    default_arch: Optional[str] = None,
+) -> Iterator[Tuple[str, str]]:
+    """根据os_arch与可选default_arch获取环境字典条目。"""
     if os_arch:
         os_name, os_ver, arch = parse_os_arch(os_arch)
         yield 'OS_NAME', os_name
         yield 'OS_VER', os_ver
-        yield 'ARCH', arch
         yield 'OS_ARCH', os_arch
-        if arch in ('arm', 'sw_64'):
-            yield 'ARM', arch
-        else:
-            yield 'ARM', 'aarch64'
-        yield 'TARGET_ENV', f"{arch}-linux"
+        yield from _emit_arch_env_items(arch)
     else:
-        yield from get_os_arch_default_env_items()
+        yield from get_os_arch_default_env_items(default_arch)
 
 
 def get_env_items_by_timestamp(timestamp: Optional[str]) -> Iterator[Tuple[str, str]]:
@@ -461,11 +474,11 @@ def parse_env_dict(os_arch: str,
                    version_dir: Optional[str],
                    timestamp: Optional[str]) -> EnvDict:
     """解析环境变量字典。"""
+    default_arch = package_attr.get('default_arch')
     env_dict = dict(
         chain(
             get_default_env_items(),
-            yield_if(('ARCH', package_attr.get('default_arch')), itemgetter(1)),
-            get_env_items_by_os_arch(os_arch),
+            get_env_items_by_os_arch(os_arch, default_arch),
             get_env_items_by_version(version),
             get_env_items_by_version_dir(version_dir),
             yield_if(('VERSION_DIR', version_dir), constant(version_dir)),
