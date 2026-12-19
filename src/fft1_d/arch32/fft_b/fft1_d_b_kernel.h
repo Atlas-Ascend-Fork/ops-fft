@@ -156,7 +156,8 @@ __aicore__ __inline__ void step_ppmatmul_0_1(__gm__ float *__restrict__ gm_a, __
                         // fft_n 域由入口 InitRadixB 门禁保证 ∈ {256,...,16384}
                         //（issue #296/#411 收口口径）；原 fft_n > 16384 全局 GM 偏移分支
                         // 静态不可达，已删除（issue #542）；结果仅写本核 ping/pong L0C 暂存区
-                        offset_c = ping_flag ? static_cast<int64_t>(aic_id) * 128 * 256 : static_cast<int64_t>(aic_id) * 128 * 256 + 128 * 128;
+                        offset_c = ping_flag ? static_cast<int64_t>(aic_id) * 128 * 256
+                                             : static_cast<int64_t>(aic_id) * 128 * 256 + 128 * 128;
 
                         int32_t k_actual = (k_idx == (k_loop - 1)) ? (K - k_idx * K0) : K0;  // K 16
                         int32_t k_round = (k_actual + 15) / 16 * 16;
@@ -169,7 +170,8 @@ __aicore__ __inline__ void step_ppmatmul_0_1(__gm__ float *__restrict__ gm_a, __
                         // *** load matrix A to L1
                         WAIT_FLAG(MTE1, MTE2, event_id);
                         if (initG == 0) {
-                            load_matrix_zZ<float>(l1_buf_a_tensor, gm_a_tensor[offset_a], K0, M0, k_actual, m_actual, M);
+                            load_matrix_zZ<float>(l1_buf_a_tensor, gm_a_tensor[offset_a], K0, M0, k_actual,
+                                                  m_actual, M);
                             initG = 1;
                         }
 
@@ -286,7 +288,8 @@ __aicore__ __inline__ void step_ppmatmul_0_1(__gm__ float *__restrict__ gm_a, __
 
                     intriParams.quantPre = QuantMode_t::NoQuant;
                     intriParams.unitFlag = 0b11;
-                    AscendC::Fixpipe<float, float, AscendC::CFG_ROW_MAJOR>(gm_c_tensor[offset_c], l0c_buf_tensor, intriParams);
+                    AscendC::Fixpipe<float, float, AscendC::CFG_ROW_MAJOR>(gm_c_tensor[offset_c], l0c_buf_tensor,
+                                                                           intriParams);
 
                     flag_id = ping_flag ? 3 : 6;
                     FftsCrossCoreSync<PIPE_FIX, INNER_GROUP_CV_SYNC_MODE>(flag_id);
@@ -407,10 +410,12 @@ __aicore__ __inline__ void step_ppmatmul_2itercount_last_iter(__gm__ float *__re
                     for (int32_t k_idx = 0; k_idx < k_loop; k_idx++) {
                         offset_a = static_cast<int64_t>(m_idx) * M0 * K + static_cast<int64_t>(k_idx) * K0;  // 注意fft的矩阵乘，w矩阵没有batch偏移
 
-                        offset_b = static_cast<int64_t>(batch_id) * fft_n * 2 + static_cast<int64_t>(fft_batch_id) * K * N +
+                        offset_b = static_cast<int64_t>(batch_id) * fft_n * 2 +
+                                   static_cast<int64_t>(fft_batch_id) * K * N +
                                    static_cast<int64_t>(n_idx) * N0 * K + static_cast<int64_t>(k_idx) * K0;
 
-                        offset_c = ping_flag ? static_cast<int64_t>(aic_id) * 128 * 256 : static_cast<int64_t>(aic_id) * 128 * 256 + 128 * 128;
+                        offset_c = ping_flag ? static_cast<int64_t>(aic_id) * 128 * 256
+                                             : static_cast<int64_t>(aic_id) * 128 * 256 + 128 * 128;
 
                         int32_t k_actual = (k_idx == (k_loop - 1)) ? (K - k_idx * K0) : K0;
                         int32_t k_round = (k_actual + 15) / 16 * 16;
@@ -433,7 +438,8 @@ __aicore__ __inline__ void step_ppmatmul_2itercount_last_iter(__gm__ float *__re
                                 )
                             );
                         } else {
-                            load_matrix_zZ<float>(l1_buf_a_tensor, gm_a_tensor[offset_a], M0, K0, m_actual, k_actual, K);
+                            load_matrix_zZ<float>(l1_buf_a_tensor, gm_a_tensor[offset_a], M0, K0, m_actual,
+                                                  k_actual, K);
                         }
                         SET_FLAG(MTE2, MTE1, event_id);
 
@@ -550,7 +556,8 @@ __aicore__ __inline__ void step_ppmatmul_2itercount_last_iter(__gm__ float *__re
 
                     intriParams.quantPre = QuantMode_t::NoQuant;
                     intriParams.unitFlag = 0b11;
-                    AscendC::Fixpipe<float, float, AscendC::CFG_ROW_MAJOR>(gm_c_tensor[offset_c], l0c_buf_tensor, intriParams);
+                    AscendC::Fixpipe<float, float, AscendC::CFG_ROW_MAJOR>(gm_c_tensor[offset_c], l0c_buf_tensor,
+                                                                           intriParams);
 
                     flag_id = ping_flag ? 3 : 6;
                     FftsCrossCoreSync<PIPE_FIX, INNER_GROUP_CV_SYNC_MODE>(flag_id);
@@ -599,11 +606,15 @@ __aicore__ __inline__ void step_reduce(__gm__ float *__restrict__ gm_input, __gm
 
     AsdopsBuffer<ArchType::ASCEND_V220> buf;
     AscendC::LocalTensor<float> complex_buf1_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(0);
-    AscendC::LocalTensor<float> complex_buf2_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(48 * 1024));
+    AscendC::LocalTensor<float> complex_buf2_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(48 * 1024));
     AscendC::LocalTensor<float> real_buf1_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(96 * 1024));
-    AscendC::LocalTensor<float> real_buf2_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)((96 + 24) * 1024));
-    AscendC::LocalTensor<float> imag_buf1_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)((96 + 48) * 1024));
-    AscendC::LocalTensor<float> imag_buf2_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)((96 + 72) * 1024));
+    AscendC::LocalTensor<float> real_buf2_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)((96 + 24) * 1024));
+    AscendC::LocalTensor<float> imag_buf1_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)((96 + 48) * 1024));
+    AscendC::LocalTensor<float> imag_buf2_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)((96 + 72) * 1024));
 
     auto complex_buf1 = reinterpret_cast<__ubuf__ float *>((uintptr_t)(complex_buf1_tensor.GetPhyAddr()));
     auto complex_buf2 = reinterpret_cast<__ubuf__ float *>((uintptr_t)(complex_buf2_tensor.GetPhyAddr()));
@@ -794,11 +805,16 @@ __aicore__ __inline__ void SeparateRIwithRadix2(__gm__ float *__restrict__ gm_in
 
     AsdopsBuffer<ArchType::ASCEND_V220> buf;
     AscendC::LocalTensor<float> input1_ping_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(0);
-    AscendC::LocalTensor<float> input1_pong_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(32 * 1024));
-    AscendC::LocalTensor<float> input2_ping_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(64 * 1024));
-    AscendC::LocalTensor<float> input2_pong_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(96 * 1024));
-    AscendC::LocalTensor<float> output_ping_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(128 * 1024));
-    AscendC::LocalTensor<float> output_pong_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(160 * 1024));
+    AscendC::LocalTensor<float> input1_pong_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(32 * 1024));
+    AscendC::LocalTensor<float> input2_ping_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(64 * 1024));
+    AscendC::LocalTensor<float> input2_pong_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(96 * 1024));
+    AscendC::LocalTensor<float> output_ping_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(128 * 1024));
+    AscendC::LocalTensor<float> output_pong_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(160 * 1024));
 
     auto input1_ping = reinterpret_cast<__ubuf__ float *>((uintptr_t)(input1_ping_tensor.GetPhyAddr()));
     auto input1_pong = reinterpret_cast<__ubuf__ float *>((uintptr_t)(input1_pong_tensor.GetPhyAddr()));
@@ -925,8 +941,8 @@ __aicore__ __inline__ void SeparateRIwithRadix2(__gm__ float *__restrict__ gm_in
                 vecMask, repeats, {1, 1, 1, 8, 16, 16}
             ); // R1 - R2
 
-            AscendC::Sub(input2_ub_tensor[batch_actual * 3 * N0], output_ub_tensor[2 * N0], output_ub_tensor[2 * N0 + 64],
-                vecMask, repeats, {1, 1, 1, 8, 16, 16} // I1 - I2
+            AscendC::Sub(input2_ub_tensor[batch_actual * 3 * N0], output_ub_tensor[2 * N0],
+                         output_ub_tensor[2 * N0 + 64], vecMask, repeats, {1, 1, 1, 8, 16, 16} // I1 - I2
             );
 
             PIPE_BARRIER(V);
@@ -1054,11 +1070,16 @@ __aicore__ __inline__ void SeparateRIwithRadix4(__gm__ float *__restrict__ gm_in
 
     AsdopsBuffer<ArchType::ASCEND_V220> buf;
     AscendC::LocalTensor<float> input1_ping_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(0);
-    AscendC::LocalTensor<float> input1_pong_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(32 * 1024));
-    AscendC::LocalTensor<float> input2_ping_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(64 * 1024));
-    AscendC::LocalTensor<float> input2_pong_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(96 * 1024));
-    AscendC::LocalTensor<float> output_ping_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(128 * 1024));
-    AscendC::LocalTensor<float> output_pong_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(160 * 1024));
+    AscendC::LocalTensor<float> input1_pong_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(32 * 1024));
+    AscendC::LocalTensor<float> input2_ping_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(64 * 1024));
+    AscendC::LocalTensor<float> input2_pong_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(96 * 1024));
+    AscendC::LocalTensor<float> output_ping_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(128 * 1024));
+    AscendC::LocalTensor<float> output_pong_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(160 * 1024));
 
     auto input1_ping = reinterpret_cast<__ubuf__ float *>((uintptr_t)(input1_ping_tensor.GetPhyAddr()));
     auto input1_pong = reinterpret_cast<__ubuf__ float *>((uintptr_t)(input1_pong_tensor.GetPhyAddr()));
@@ -1171,74 +1192,132 @@ __aicore__ __inline__ void SeparateRIwithRadix4(__gm__ float *__restrict__ gm_in
             int32_t repeats = N0 / 64;
             if (fftDirection == ASCENDFFT_FORWARD) {
                 // R1
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor, output_ub_tensor, output_ub_tensor[N0], repeats, 1, 1, 1, 16, 8, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor, input1_ub_tensor, output_ub_tensor[2 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor, input1_ub_tensor, output_ub_tensor[3 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor, output_ub_tensor, output_ub_tensor[N0],
+                                                    repeats, 1, 1, 1, 16, 8, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor, input1_ub_tensor, output_ub_tensor[2 * N0],
+                                                    repeats, 1, 1, 1, 16, 16, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor, input1_ub_tensor, output_ub_tensor[3 * N0],
+                                                    repeats, 1, 1, 1, 16, 16, 8);
 
                 // I1
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0], output_ub_tensor[4 * N0], output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 8, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0], input1_ub_tensor[2 * N0], output_ub_tensor[6 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0], input1_ub_tensor[2 * N0], output_ub_tensor[7 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0], output_ub_tensor[4 * N0],
+                                                    output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 8, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0], input1_ub_tensor[2 * N0],
+                                                    output_ub_tensor[6 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0], input1_ub_tensor[2 * N0],
+                                                    output_ub_tensor[7 * N0], repeats, 1, 1, 1, 16, 16, 8);
 
                 // R4097
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[64], output_ub_tensor, output_ub_tensor[2 * N0], repeats, 1, 1, 1, 16, 8, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[64], input1_ub_tensor[64], output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[64], input1_ub_tensor[64], output_ub_tensor[7 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[64], output_ub_tensor,
+                                                    output_ub_tensor[2 * N0], repeats, 1, 1, 1, 16, 8, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[64], input1_ub_tensor[64],
+                                                    output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[64], input1_ub_tensor[64],
+                                                    output_ub_tensor[7 * N0], repeats, 1, 1, 1, 16, 16, 8);
 
                 // I4097
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0 + 64], output_ub_tensor[3 * N0], output_ub_tensor[1 * N0], repeats, 1, 1, 1, 16, 8, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0 + 64], input1_ub_tensor[2 * N0 + 64], output_ub_tensor[4 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0 + 64], input1_ub_tensor[2 * N0 + 64], output_ub_tensor[6 * N0], repeats, 1, 1, 1, 16, 16, 8);  // 0 -1 0 1 1 0 -1 0
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0 + 64], output_ub_tensor[3 * N0],
+                                                    output_ub_tensor[1 * N0], repeats, 1, 1, 1, 16, 8, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0 + 64], input1_ub_tensor[2 * N0 + 64],
+                                                    output_ub_tensor[4 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0 + 64], input1_ub_tensor[2 * N0 + 64],
+                                                    output_ub_tensor[6 * N0],
+                                                    repeats, 1, 1, 1, 16, 16, 8);  // 0 -1 0 1 1 0 -1 0
 
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0], output_ub_tensor, output_ub_tensor[1 * N0], repeats, 1, 1, 1, 16, 8, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0], input1_ub_tensor[4 * N0], output_ub_tensor[2 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0], input1_ub_tensor[4 * N0], output_ub_tensor[3 * N0], repeats, 1, 1, 1, 16, 16, 8);  // 1 -1 1 -1 0 0 0 0
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0], output_ub_tensor,
+                                                    output_ub_tensor[1 * N0], repeats, 1, 1, 1, 16, 8, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0], input1_ub_tensor[4 * N0],
+                                                    output_ub_tensor[2 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0], input1_ub_tensor[4 * N0],
+                                                    output_ub_tensor[3 * N0],
+                                                    repeats, 1, 1, 1, 16, 16, 8);  // 1 -1 1 -1 0 0 0 0
 
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0], output_ub_tensor[4 * N0], output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 8, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0], input1_ub_tensor[6 * N0], output_ub_tensor[6 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0], input1_ub_tensor[6 * N0], output_ub_tensor[7 * N0], repeats, 1, 1, 1, 16, 16, 8);  // 0 0 0 0 1 -1 1 -1
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0], output_ub_tensor[4 * N0],
+                                                    output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 8, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0], input1_ub_tensor[6 * N0],
+                                                    output_ub_tensor[6 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0], input1_ub_tensor[6 * N0],
+                                                    output_ub_tensor[7 * N0],
+                                                    repeats, 1, 1, 1, 16, 16, 8);  // 0 0 0 0 1 -1 1 -1
 
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0 + 64], output_ub_tensor, output_ub_tensor[2 * N0], repeats, 1, 1, 1, 16, 8, 8);
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0 + 64], input1_ub_tensor[4 * N0 + 64], output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0 + 64], input1_ub_tensor[4 * N0 + 64], output_ub_tensor[7 * N0], repeats, 1, 1, 1, 16, 16, 8);  // 1 0 -1 0 0 -1 0 1
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0 + 64], output_ub_tensor,
+                                                    output_ub_tensor[2 * N0], repeats, 1, 1, 1, 16, 8, 8);
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0 + 64], input1_ub_tensor[4 * N0 + 64],
+                                                    output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0 + 64], input1_ub_tensor[4 * N0 + 64],
+                                                    output_ub_tensor[7 * N0],
+                                                    repeats, 1, 1, 1, 16, 16, 8);  // 1 0 -1 0 0 -1 0 1
 
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0 + 64], output_ub_tensor[1 * N0], output_ub_tensor[3 * N0], repeats, 1, 1, 1, 16, 8, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0 + 64], input1_ub_tensor[6 * N0 + 64], output_ub_tensor[4 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0 + 64], input1_ub_tensor[6 * N0 + 64], output_ub_tensor[6 * N0], repeats, 1, 1, 1, 16, 16, 8);  // 0 1 0 -1 1 0 -1 0
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0 + 64], output_ub_tensor[1 * N0],
+                                                    output_ub_tensor[3 * N0], repeats, 1, 1, 1, 16, 8, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0 + 64], input1_ub_tensor[6 * N0 + 64],
+                                                    output_ub_tensor[4 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0 + 64], input1_ub_tensor[6 * N0 + 64],
+                                                    output_ub_tensor[6 * N0],
+                                                    repeats, 1, 1, 1, 16, 16, 8);  // 0 1 0 -1 1 0 -1 0
 
                 PIPE_BARRIER(V);
             } else {
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor, output_ub_tensor, output_ub_tensor[N0], repeats, 1, 1, 1, 16, 8, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor, input1_ub_tensor, output_ub_tensor[2 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor, input1_ub_tensor, output_ub_tensor[3 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor, output_ub_tensor, output_ub_tensor[N0],
+                                                    repeats, 1, 1, 1, 16, 8, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor, input1_ub_tensor, output_ub_tensor[2 * N0],
+                                                    repeats, 1, 1, 1, 16, 16, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor, input1_ub_tensor, output_ub_tensor[3 * N0],
+                                                    repeats, 1, 1, 1, 16, 16, 8);
 
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0], output_ub_tensor[4 * N0], output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 8, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0], input1_ub_tensor[2 * N0], output_ub_tensor[6 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0], input1_ub_tensor[2 * N0], output_ub_tensor[7 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0], output_ub_tensor[4 * N0],
+                                                    output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 8, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0], input1_ub_tensor[2 * N0],
+                                                    output_ub_tensor[6 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0], input1_ub_tensor[2 * N0],
+                                                    output_ub_tensor[7 * N0], repeats, 1, 1, 1, 16, 16, 8);
 
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[64], output_ub_tensor, output_ub_tensor[2 * N0], repeats, 1, 1, 1, 16, 8, 8);
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[64], input1_ub_tensor[64], output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[64], input1_ub_tensor[64], output_ub_tensor[7 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[64], output_ub_tensor,
+                                                    output_ub_tensor[2 * N0], repeats, 1, 1, 1, 16, 8, 8);
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[64], input1_ub_tensor[64],
+                                                    output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[64], input1_ub_tensor[64],
+                                                    output_ub_tensor[7 * N0], repeats, 1, 1, 1, 16, 16, 8);
 
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0 + 64], output_ub_tensor[1 * N0], output_ub_tensor[3 * N0], repeats, 1, 1, 1, 16, 8, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0 + 64], input1_ub_tensor[2 * N0 + 64], output_ub_tensor[4 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0 + 64], input1_ub_tensor[2 * N0 + 64], output_ub_tensor[6 * N0], repeats, 1, 1, 1, 16, 16, 8);  // 0 -1 0 1 1 0 -1 0
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0 + 64], output_ub_tensor[1 * N0],
+                                                    output_ub_tensor[3 * N0], repeats, 1, 1, 1, 16, 8, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0 + 64], input1_ub_tensor[2 * N0 + 64],
+                                                    output_ub_tensor[4 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[2 * N0 + 64], input1_ub_tensor[2 * N0 + 64],
+                                                    output_ub_tensor[6 * N0],
+                                                    repeats, 1, 1, 1, 16, 16, 8);  // 0 -1 0 1 1 0 -1 0
 
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0], output_ub_tensor, output_ub_tensor[1 * N0], repeats, 1, 1, 1, 16, 8, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0], input1_ub_tensor[4 * N0], output_ub_tensor[2 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0], input1_ub_tensor[4 * N0], output_ub_tensor[3 * N0], repeats, 1, 1, 1, 16, 16, 8);  // 1 -1 1 -1 0 0 0 0
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0], output_ub_tensor,
+                                                    output_ub_tensor[1 * N0], repeats, 1, 1, 1, 16, 8, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0], input1_ub_tensor[4 * N0],
+                                                    output_ub_tensor[2 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0], input1_ub_tensor[4 * N0],
+                                                    output_ub_tensor[3 * N0],
+                                                    repeats, 1, 1, 1, 16, 16, 8);  // 1 -1 1 -1 0 0 0 0
 
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0], output_ub_tensor[4 * N0], output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 8, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0], input1_ub_tensor[6 * N0], output_ub_tensor[6 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0], input1_ub_tensor[6 * N0], output_ub_tensor[7 * N0], repeats, 1, 1, 1, 16, 16, 8);  // 0 0 0 0 1 -1 1 -1
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0], output_ub_tensor[4 * N0],
+                                                    output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 8, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0], input1_ub_tensor[6 * N0],
+                                                    output_ub_tensor[6 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0], input1_ub_tensor[6 * N0],
+                                                    output_ub_tensor[7 * N0],
+                                                    repeats, 1, 1, 1, 16, 16, 8);  // 0 0 0 0 1 -1 1 -1
 
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0 + 64], output_ub_tensor, output_ub_tensor[2 * N0], repeats, 1, 1, 1, 16, 8, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0 + 64], input1_ub_tensor[4 * N0 + 64], output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0 + 64], input1_ub_tensor[4 * N0 + 64], output_ub_tensor[7 * N0], repeats, 1, 1, 1, 16, 16, 8);  // 1 0 -1 0 0 -1 0 1
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0 + 64], output_ub_tensor,
+                                                    output_ub_tensor[2 * N0], repeats, 1, 1, 1, 16, 8, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0 + 64], input1_ub_tensor[4 * N0 + 64],
+                                                    output_ub_tensor[5 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[4 * N0 + 64], input1_ub_tensor[4 * N0 + 64],
+                                                    output_ub_tensor[7 * N0],
+                                                    repeats, 1, 1, 1, 16, 16, 8);  // 1 0 -1 0 0 -1 0 1
 
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0 + 64], output_ub_tensor[3 * N0], output_ub_tensor[1 * N0], repeats, 1, 1, 1, 16, 8, 8);
-                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0 + 64], input1_ub_tensor[6 * N0 + 64], output_ub_tensor[4 * N0], repeats, 1, 1, 1, 16, 16, 8);
-                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0 + 64], input1_ub_tensor[6 * N0 + 64], output_ub_tensor[6 * N0], repeats, 1, 1, 1, 16, 16, 8);  // 0 1 0 -1 1 0 -1 0
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0 + 64], output_ub_tensor[3 * N0],
+                                                    output_ub_tensor[1 * N0], repeats, 1, 1, 1, 16, 8, 8);
+                add_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0 + 64], input1_ub_tensor[6 * N0 + 64],
+                                                    output_ub_tensor[4 * N0], repeats, 1, 1, 1, 16, 16, 8);
+                sub_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[6 * N0 + 64], input1_ub_tensor[6 * N0 + 64],
+                                                    output_ub_tensor[6 * N0],
+                                                    repeats, 1, 1, 1, 16, 16, 8);  // 0 1 0 -1 1 0 -1 0
 
                 PIPE_BARRIER(V);
             }
@@ -1248,51 +1327,66 @@ __aicore__ __inline__ void SeparateRIwithRadix4(__gm__ float *__restrict__ gm_in
             // radix-4 complex mul
             if (fftDirection == ASCENDFFT_FORWARD) {
                 // R1 * R2 and I1 * I2
-                mul_v<ArchType::ASCEND_V220, float>(output_ub_tensor, input1_ub_tensor, input2_ub_tensor, 4 * repeats, 1, 1, 1, 8, 8, 8);
+                mul_v<ArchType::ASCEND_V220, float>(output_ub_tensor, input1_ub_tensor, input2_ub_tensor, 4 * repeats,
+                                                    1, 1, 1, 8, 8, 8);
                 // real
                 PIPE_BARRIER(V);
                 for (int32_t loop_idx = 0; loop_idx < loop_time; loop_idx++) {
-                    sub_v<ArchType::ASCEND_V220, float>(output_ub_tensor[loop_idx * 4 * N0], output_ub_tensor[loop_idx * 4 * N0],
-                         output_ub_tensor[loop_idx * 4 * N0 + 2 * N0], repeats, 1, 1, 1, 8, 8, 8);
+                    sub_v<ArchType::ASCEND_V220, float>(output_ub_tensor[loop_idx * 4 * N0],
+                                                        output_ub_tensor[loop_idx * 4 * N0],
+                                                        output_ub_tensor[loop_idx * 4 * N0 + 2 * N0], repeats, 1, 1, 1,
+                                                        8, 8, 8);
                 }
                 //  R1 * I2
                 for (int32_t loop_idx = 0; loop_idx < loop_time; loop_idx++) {
-                    mul_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[loop_idx * 4 * N0], input1_ub_tensor[loop_idx * 4 * N0], input2_ub_tensor[loop_idx * 4 * N0 + 2 * N0], repeats, 1, 1, 1, 8, 8, 8);
+                    mul_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[loop_idx * 4 * N0],
+                                                        input1_ub_tensor[loop_idx * 4 * N0],
+                                                        input2_ub_tensor[loop_idx * 4 * N0 + 2 * N0], repeats, 1, 1, 1,
+                                                        8, 8, 8);
                 }
                 // I1 * R2
                 for (int32_t loop_idx = 0; loop_idx < loop_time; loop_idx++) {
-                    mul_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[loop_idx * 4 * N0 + 2 * N0], input1_ub_tensor[loop_idx * 4 * N0 + 2 * N0], input2_ub_tensor[loop_idx * 4 * N0], repeats, 1, 1, 1, 8, 8, 8);
+                    mul_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[loop_idx * 4 * N0 + 2 * N0],
+                                                        input1_ub_tensor[loop_idx * 4 * N0 + 2 * N0],
+                                                        input2_ub_tensor[loop_idx * 4 * N0], repeats, 1, 1, 1, 8, 8, 8);
                 }
                 PIPE_BARRIER(V);
                 // img
                 for (int32_t loop_idx = 0; loop_idx < loop_time; loop_idx++) {
-                    add_v<ArchType::ASCEND_V220, float>(output_ub_tensor[loop_idx * 4 * N0 + 2 * N0], input1_ub_tensor[loop_idx * 4 * N0],
-                         input1_ub_tensor[loop_idx * 4 * N0 + 2 * N0], repeats, 1, 1, 1, 8, 8, 8);
+                    add_v<ArchType::ASCEND_V220, float>(output_ub_tensor[loop_idx * 4 * N0 + 2 * N0],
+                                                        input1_ub_tensor[loop_idx * 4 * N0],
+                                                        input1_ub_tensor[loop_idx * 4 * N0 + 2 * N0], repeats, 1, 1, 1,
+                                                        8, 8, 8);
                 }
             } else {
                 // R1 * R2 and I1 * I2
-                mul_v<ArchType::ASCEND_V220, float>(output_ub_tensor, input1_ub_tensor, input2_ub_tensor, 4 * repeats, 1, 1, 1, 8, 8, 8);
+                mul_v<ArchType::ASCEND_V220, float>(output_ub_tensor, input1_ub_tensor, input2_ub_tensor, 4 * repeats,
+                                                    1, 1, 1, 8, 8, 8);
                 // real
                 PIPE_BARRIER(V);
                 for (int32_t loop_idx = 0; loop_idx < loop_time; loop_idx++) {
-                    add_v<ArchType::ASCEND_V220, float>(output_ub_tensor[loop_idx * 4 * N0], output_ub_tensor[loop_idx * 4 * N0],
+                    add_v<ArchType::ASCEND_V220, float>(output_ub_tensor[loop_idx * 4 * N0],
+                                                        output_ub_tensor[loop_idx * 4 * N0],
                          output_ub_tensor[loop_idx * 4 * N0 + 2 * N0], repeats, 1, 1, 1, 8, 8, 8);
                 }
                 //  R1 * I2
                 for (int32_t loop_idx = 0; loop_idx < loop_time; loop_idx++) {
-                    mul_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[loop_idx * 4 * N0], input1_ub_tensor[loop_idx * 4 * N0],
+                    mul_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[loop_idx * 4 * N0],
+                                                        input1_ub_tensor[loop_idx * 4 * N0],
                         input2_ub_tensor[loop_idx * 4 * N0 + 2 * N0], repeats, 1, 1, 1, 8, 8, 8);
                 }
                 // I1 * R2
                 for (int32_t loop_idx = 0; loop_idx < loop_time; loop_idx++) {
-                    mul_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[loop_idx * 4 * N0 + 2 * N0], input1_ub_tensor[loop_idx * 4 * N0 + 2 * N0],
-                        input2_ub_tensor[loop_idx * 4 * N0], repeats, 1, 1, 1, 8, 8, 8);
+                    mul_v<ArchType::ASCEND_V220, float>(input1_ub_tensor[loop_idx * 4 * N0 + 2 * N0],
+                                                        input1_ub_tensor[loop_idx * 4 * N0 + 2 * N0],
+                                                        input2_ub_tensor[loop_idx * 4 * N0], repeats, 1, 1, 1, 8, 8, 8);
                 }
                 PIPE_BARRIER(V);
                 // img
                 for (int32_t loop_idx = 0; loop_idx < loop_time; loop_idx++) {
-                    sub_v<ArchType::ASCEND_V220, float>(output_ub_tensor[loop_idx * 4 * N0 + 2 * N0], input1_ub_tensor[loop_idx * 4 * N0 + 2 * N0],
-                         input1_ub_tensor[loop_idx * 4 * N0], repeats, 1, 1, 1, 8, 8, 8);
+                    sub_v<ArchType::ASCEND_V220, float>(output_ub_tensor[loop_idx * 4 * N0 + 2 * N0],
+                                                        input1_ub_tensor[loop_idx * 4 * N0 + 2 * N0],
+                                                        input1_ub_tensor[loop_idx * 4 * N0], repeats, 1, 1, 1, 8, 8, 8);
                 }
             }
             SET_FLAG(V, MTE3, event_id);
@@ -1447,7 +1541,8 @@ __aicore__ __inline__ void PartitionAddDev(
         AscendC::SetMaskCount();
         SetVectorMask<float>((uint64_t)0, (uint64_t)32);
         for (int32_t row_idx = 0; row_idx < row / 2; row_idx++) {
-            add_v<ArchType::ASCEND_V220, float>(dst[2 * col * row_idx], src0[2 * col * row_idx], src1[2 * col * row_idx], 1, 1, 1, 1, 0, 0, 0);
+            add_v<ArchType::ASCEND_V220, float>(dst[2 * col * row_idx], src0[2 * col * row_idx],
+                                                src1[2 * col * row_idx], 1, 1, 1, 1, 0, 0, 0);
         }
         AscendC::SetMaskNorm();
         SetVectorMask<float>((uint64_t)0, (uint64_t)-1);
@@ -1504,7 +1599,8 @@ __aicore__ __inline__ void PartitionMulDev(
         AscendC::SetMaskCount();
         SetVectorMask<float>((uint64_t)0, (uint64_t)32);
         for (int32_t row_idx = 0; row_idx < row / 2; row_idx++) {
-            mul_v<ArchType::ASCEND_V220, float>(dst[2 * col * row_idx], src0[2 * col * row_idx], src1[2 * col * row_idx], 1, 1, 1, 1, 0, 0, 0);
+            mul_v<ArchType::ASCEND_V220, float>(dst[2 * col * row_idx], src0[2 * col * row_idx],
+                                                src1[2 * col * row_idx], 1, 1, 1, 1, 0, 0, 0);
         }
         AscendC::SetMaskNorm();
         SetVectorMask<float>((uint64_t)0, (uint64_t)-1);
@@ -1543,6 +1639,44 @@ __aicore__ __inline__ void PartitionMulDev(
     }
 }
 
+__aicore__ __inline__ void PartitionComplexMulDev(AscendC::LocalTensor<float>& output_ub,
+                                                  AscendC::LocalTensor<float>& input1_ub,
+                                                  AscendC::LocalTensor<float>& input2_ub, int32_t batch_actual,
+                                                  int32_t m_actual, int32_t n_actual, bool is_forward)
+{
+    // R1*R2
+    ContinuousMulDev(output_ub, input1_ub, input2_ub, batch_actual * m_actual / 2, n_actual);
+    PIPE_BARRIER(V);
+
+    auto actual_output_ub_tensor = output_ub[n_actual];
+    auto actual_input2_ub_tensor = input2_ub[n_actual];
+    auto actual_input1_ub_tensor = input1_ub[n_actual];
+
+    if (is_forward) {  // 正变换: (R1*R2) - (I1*I2)
+        PartitionSubDev(output_ub, output_ub, actual_output_ub_tensor, batch_actual * m_actual / 2, n_actual);
+    } else {  // 逆变换: (R1*R2) + (I1*I2)
+        PartitionAddDev(output_ub, output_ub, actual_output_ub_tensor, batch_actual * m_actual / 2, n_actual);
+    }
+    PIPE_BARRIER(V);
+
+    // calculate R1 * I2
+    PartitionMulDev(input1_ub, input1_ub, actual_input2_ub_tensor, batch_actual * m_actual / 2, n_actual);
+    PIPE_BARRIER(V);
+
+    // calculate I1 * R2
+    PartitionMulDev(actual_input1_ub_tensor, actual_input1_ub_tensor, input2_ub, batch_actual * m_actual / 2, n_actual);
+    PIPE_BARRIER(V);
+
+    if (is_forward) {  // (R1*I2) + (I1*R2)
+        PartitionAddDev(actual_output_ub_tensor, input1_ub, actual_input1_ub_tensor, batch_actual * m_actual / 2,
+                        n_actual);
+    } else {  // (I1*R2) - (R1*I2)
+        PartitionSubDev(actual_output_ub_tensor, actual_input1_ub_tensor, input1_ub, batch_actual * m_actual / 2,
+                        n_actual);
+    }
+    PIPE_BARRIER(V);
+}
+
 __aicore__ __inline__ void step_complex_mul_0_1(__gm__ float *__restrict__ input1, __gm__ float *__restrict__ t_matrix,
                                                 __gm__ float *__restrict__ output, int32_t fftDirection,
                                                 int32_t batch_size, int32_t iter, int32_t iter_count, int32_t fftN,
@@ -1572,8 +1706,10 @@ __aicore__ __inline__ void step_complex_mul_0_1(__gm__ float *__restrict__ input
     AscendC::LocalTensor<float> output_ub2_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(32 * 1024));
     AscendC::LocalTensor<float> input1_ub1_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(64 * 1024));
     AscendC::LocalTensor<float> input1_ub2_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(96 * 1024));
-    AscendC::LocalTensor<float> input2_ub1_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(128 * 1024));
-    AscendC::LocalTensor<float> input2_ub2_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(160 * 1024));
+    AscendC::LocalTensor<float> input2_ub1_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(128 * 1024));
+    AscendC::LocalTensor<float> input2_ub2_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(160 * 1024));
 
     auto output_ub1 = reinterpret_cast<__ubuf__ float *>((uintptr_t)(output_ub1_tensor.GetPhyAddr()));
     auto output_ub2 = reinterpret_cast<__ubuf__ float *>((uintptr_t)(output_ub2_tensor.GetPhyAddr()));
@@ -1721,46 +1857,9 @@ __aicore__ __inline__ void step_complex_mul_0_1(__gm__ float *__restrict__ input
                     WAIT_FLAG(MTE2, V, event_id);
                     WAIT_FLAG(MTE3, V, event_id);
 
-                    if (fftDirection == ASCENDFFT_FORWARD) {  // 8192以上的batch_actual固定为1
-                        ContinuousMulDev(output_ub_tensor, input1_ub_tensor, input2_ub_tensor, batch_actual * m_actual / 2, n_actual);
-                        PIPE_BARRIER(V);
-
-                        auto actual_output_ub_tensor = output_ub_tensor[n_actual];
-                        PartitionSubDev(output_ub_tensor, output_ub_tensor, actual_output_ub_tensor, batch_actual * m_actual / 2, n_actual);
-                        PIPE_BARRIER(V);
-
-                        auto actual_input2_ub_tensor = input2_ub_tensor[n_actual];
-                        PartitionMulDev(input1_ub_tensor, input1_ub_tensor, actual_input2_ub_tensor, batch_actual * m_actual / 2, n_actual);
-                        PIPE_BARRIER(V);
-
-                        auto actual_input1_ub_tensor = input1_ub_tensor[n_actual];
-                        PartitionMulDev(actual_input1_ub_tensor, actual_input1_ub_tensor, input2_ub_tensor, batch_actual * m_actual / 2, n_actual);
-                        PIPE_BARRIER(V);
-
-                        PartitionAddDev(actual_output_ub_tensor, input1_ub_tensor, actual_input1_ub_tensor, batch_actual * m_actual / 2, n_actual);
-                        PIPE_BARRIER(V);
-                    } else {
-                        // R * R and I * I
-                        ContinuousMulDev(output_ub_tensor, input1_ub_tensor, input2_ub_tensor, batch_actual * m_actual / 2, n_actual);
-                        PIPE_BARRIER(V);
-
-                        auto actual_output_ub_tensor = output_ub_tensor[n_actual];
-                        PartitionAddDev(output_ub_tensor, output_ub_tensor, actual_output_ub_tensor, batch_actual * m_actual / 2, n_actual);
-                        PIPE_BARRIER(V);
-
-                        // calculate R1 * I2
-                        auto actual_input2_ub_tensor = input2_ub_tensor[n_actual];
-                        PartitionMulDev(input1_ub_tensor, input1_ub_tensor, actual_input2_ub_tensor, batch_actual * m_actual / 2, n_actual);
-                        PIPE_BARRIER(V);
-
-                        // calculate I1 * R2
-                        auto actual_input1_ub_tensor = input1_ub_tensor[n_actual];
-                        PartitionMulDev(actual_input1_ub_tensor, actual_input1_ub_tensor, input2_ub_tensor, batch_actual * m_actual / 2, n_actual);
-                        PIPE_BARRIER(V);
-
-                        PartitionSubDev(actual_output_ub_tensor, actual_input1_ub_tensor, input1_ub_tensor, batch_actual * m_actual / 2, n_actual);
-                        PIPE_BARRIER(V);
-                    }
+                    // 复数乘: 正变换 (R1*R2)-(I1*I2), (R1*I2)+(I1*R2); 逆变换 (R1*R2)+(I1*I2), (I1*R2)-(R1*I2)
+                    PartitionComplexMulDev(output_ub_tensor, input1_ub_tensor, input2_ub_tensor, batch_actual,
+                                           m_actual, n_actual, fftDirection == ASCENDFFT_FORWARD);
 
                     SET_FLAG(V, MTE3, event_id);
                     WAIT_FLAG(V, MTE3, event_id);
@@ -1878,8 +1977,10 @@ __aicore__ __inline__ void step_2iter_count_gather_real_imag(__gm__ float *__res
     AscendC::LocalTensor<float> index_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(64 * 1024));
     AscendC::LocalTensor<float> temp_ub1_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(128 * 1024));
     AscendC::LocalTensor<float> temp_ub2_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(160 * 1024));
-    AscendC::LocalTensor<float> output_ub1_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(128 * 1024));
-    AscendC::LocalTensor<float> output_ub2_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(160 * 1024));
+    AscendC::LocalTensor<float> output_ub1_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(128 * 1024));
+    AscendC::LocalTensor<float> output_ub2_tensor =
+        buf.GetBuffer<BufferType::ASCEND_UB, float>((uintptr_t)(160 * 1024));
 
     auto input_ub1 = reinterpret_cast<__ubuf__ float *>((uintptr_t)(input_ub1_tensor.GetPhyAddr()));
     auto input_ub2 = reinterpret_cast<__ubuf__ float *>((uintptr_t)(input_ub2_tensor.GetPhyAddr()));
