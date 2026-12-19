@@ -72,9 +72,7 @@ def _mapping_ops(paths: List[str]) -> Set[str]:
 
 def _normalize_path(path: str) -> str:
     path = path.strip()
-    while path.startswith("./"):
-        path = path[2:]
-    return path
+    return str(PurePosixPath(path)) if path else ""
 
 
 def _is_harmless(path: str) -> bool:

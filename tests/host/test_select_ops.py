@@ -77,3 +77,15 @@ def test_first_operator_is_selected_with_or_without_bom(tmp_path, encoding):
         "reason=selected",
         "ops=irfft1_d",
     ]
+
+
+@pytest.mark.parametrize(
+    "paths",
+    [
+        "tests/./all_tests.cpp.in\n",
+        "tests//all_tests.cpp.in\n",
+        "src/./common/host/test_helper.py\nsrc/irfft1_d/tests/test.cpp\n",
+    ],
+)
+def test_equivalent_shared_paths_keep_full_smoke(tmp_path, paths):
+    assert run_selector(tmp_path, paths) == ["reason=all", "ops=fft1_d,irfft1_d"]
