@@ -15,6 +15,8 @@
 // ASCENDFFT_FORWARD 定义来源（issue #445）：fft_common_kernel.h 的全局重复定义
 // 已删除，统一引用 kernel/fft/kernel_utils.h 的单一定义（对齐 #303 整改方向）
 #include "kernel/fft/kernel_utils.h"
+// fft_b 核函数 tiling 入口校验（issue #849，CUBE/VEC 双分支共享单实现）
+#include "fft1_d_b_tiling_guard.h"
 
 namespace FFT1DBKernel {
 
@@ -2055,10 +2057,13 @@ extern "C" __global__ __aicore__ void fft_b(__gm__ uint8_t *__restrict__ ffts_ad
     AscendC::SetAtomicNone();
 
     auto tiling_para = reinterpret_cast<__gm__ int32_t *>(tiling_para_gm);
-    int32_t fft_n = tiling_para[0];
-    if (fft_n == 0) {
-        fft_n = 128;
+    // tiling 入口校验（issue #849，对齐 #841 ValidateFft1DNTiling 口径）：在任何
+    // 核间同步前对称早退；原 fft_n==0→128 兜底自引入 batch_size_bulk =
+    // FFT_B_BULK_SUBBLOCK_BUDGET / (fft_n / 256) 除零，删除兜底改由校验拒绝
+    if (!ValidateFft1DBTiling(tiling_para)) {
+        return;
     }
+    int32_t fft_n = tiling_para[0];
     int32_t batch_size = tiling_para[1];
     int32_t fftDirection = tiling_para[2];
     int32_t iter_count = tiling_para[3];
@@ -2185,14 +2190,13 @@ extern "C" __global__ __aicore__ void fft_b(__gm__ uint8_t *__restrict__ ffts_ad
     SetVectorMask<float>((uint64_t)-1, (uint64_t)-1);
 
     auto tiling_para = reinterpret_cast<__gm__ int32_t *>(tiling_para_gm);
+    // tiling 入口校验（issue #849）：与 CUBE 分支对称早退，batch_size 由校验统一
+    // 保证 > 0，删除原 0→1 兜底（其放行非法 tiling，使 B_num 除法依赖兜底值）
+    if (!ValidateFft1DBTiling(tiling_para)) {
+        return;
+    }
     int32_t fft_n = tiling_para[0];
-    if (fft_n == 0) {
-        fft_n = 128;
-    }
     int32_t batch_size = tiling_para[1];
-    if (batch_size == 0) {
-        batch_size = 1;
-    }
     int32_t fftDirection = tiling_para[2];
     int32_t iter_count = tiling_para[3];
     int32_t tilingPara4 = tiling_para[4];
