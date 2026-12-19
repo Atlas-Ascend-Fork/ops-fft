@@ -16,7 +16,7 @@ import argparse
 import logging
 import os
 import sys
-from typing import Iterator, List, NamedTuple, Optional
+from typing import List, NamedTuple, Optional
 
 
 class Receiver(NamedTuple):
@@ -143,25 +143,21 @@ def check_build_dep_item(version: str, dep: str) -> bool:
 def check_build_dep(version: str, dep_info: str) -> bool:
     """检查构建依赖。"""
 
-    def check_range(dep: str, deps_iter: Iterator[str]) -> bool:
-        result = check_build_dep_item(version, dep)
-        for dep in deps_iter:
-            if dep.startswith("<") or dep.startswith("<="):
-                return result and check_build_dep_item(version, dep)
-            result &= check_build_dep_item(version, dep)
-        return result
-
-    deps = [dep.strip() for dep in dep_info.split(",")]
-    deps_iter = iter(deps)
-
-    for dep in deps_iter:
-        if dep.startswith(">=") or dep.startswith(">"):
-            result = check_range(dep, deps_iter)
-        else:
-            result = check_build_dep_item(version, dep)
-        if result:
+    # As in check_version_required.awk, exact versions are alternatives.
+    # Keep a pending lower bound until its upper bound, combining consecutive lower bounds.
+    lower_matches = None
+    for item in dep_info.split(","):
+        dep = item.strip()
+        matched = check_build_dep_item(version, dep)
+        if dep.startswith(">"):
+            lower_matches = matched if lower_matches is None else lower_matches and matched
+        elif dep.startswith("<"):
+            if matched and lower_matches is not False:
+                return True
+            lower_matches = None
+        elif matched:
             return True
-    return False
+    return bool(lower_matches)
 
 
 def check_build_deps(recv: Receiver, ascend_install_path: str, deps: list):

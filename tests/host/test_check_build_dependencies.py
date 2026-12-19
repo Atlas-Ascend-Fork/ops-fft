@@ -31,6 +31,26 @@ def _run_check(sdk_root: Path, *deps: str) -> subprocess.CompletedProcess:
     )
 
 
+def test_multiple_lower_bounds_remain_conjunctive(tmp_path):
+    _write_pkg_version(tmp_path, "runtime", "9.0")
+    for requirement in (">=9.0,>=9.0.1", ">=9.0.1,>=9.0"):
+        assert _run_check(tmp_path, "runtime", requirement).returncode != 0
+    assert _run_check(tmp_path, "runtime", ">=7,<8,>=9,<10").returncode == 0
+
+
+def test_exact_version_is_an_alternative_to_a_lower_bound(tmp_path):
+    for version in ("8.5", "9.1"):
+        _write_pkg_version(tmp_path, "runtime", version)
+        assert _run_check(tmp_path, "runtime", ">=9.0,8.5").returncode == 0
+
+
+def test_exact_alternative_preserves_both_interval_bounds(tmp_path):
+    for version, allowed in [("8.4", False), ("8.5", True), ("9.1", True), ("10.0", False)]:
+        _write_pkg_version(tmp_path, "runtime", version)
+        result = _run_check(tmp_path, "runtime", ">=9.0,8.5,<10.0")
+        assert (result.returncode == 0) == allowed
+
+
 def test_reports_missing_version_error_alongside_version_warning(tmp_path):
     _write_pkg_version(tmp_path, "runtime", "8.4.0")
     result = _run_check(tmp_path, "runtime", ">=9.0.0", "opbase", ">=9.0.0")
