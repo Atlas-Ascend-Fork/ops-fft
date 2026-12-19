@@ -796,7 +796,7 @@ migrate_conf_files_from_latest_to_version() {
     local feature_param="$6"
     local latest_conf_path="${install_path}/${latest_dir}/conf"
     local version_conf_path="${install_path}/${version_dir}/conf"
-    local ret
+    local ret conf_entry
 
     if [ -d "${latest_conf_path}" ] && [ ! -L "${latest_conf_path}" ] && [ -d "${version_conf_path}" ]; then
         foreach_filelist "filter_common_dirs" "reset_mod_dirs" "${install_type}" "${install_path}/${version_dir}" "mkdir" \
@@ -805,9 +805,16 @@ migrate_conf_files_from_latest_to_version() {
 
         is_dir_empty "${latest_conf_path}"
         # 如果目录不为空，则迁移数据
+        # * glob 不匹配隐藏条目；逐项迁移防止未迁移的隐藏文件/目录随后被
+        # remove_dir_icp 一并删除（升级安装场景下用户点文件数据丢失）
         if [ $? -ne 0 ]; then
-            mv -f "${latest_conf_path}"/* "${version_conf_path}"
-            ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
+            for conf_entry in "${latest_conf_path}"/* "${latest_conf_path}"/.[!.]* \
+                "${latest_conf_path}"/..?*; do
+                if [ -e "${conf_entry}" ] || [ -L "${conf_entry}" ]; then
+                    mv -f "${conf_entry}" "${version_conf_path}"
+                    ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
+                fi
+            done
         fi
 
         remove_dir_icp "${latest_conf_path}"
