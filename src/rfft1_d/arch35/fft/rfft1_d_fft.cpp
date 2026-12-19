@@ -242,7 +242,8 @@ static void BuildHostTables(const Rfft1DFftTilingData& tilingData, bool isOddN, 
 // 展开释放；H2D 拷贝独立成函数仅为规模收敛，语义与拆分前逐行一致
 static aclError CopyTablesToDevice(void* dev_input, void* dev_dft_matrix, void* dev_tw_matrix, void* dev_tw_post,
                                    const float* x, size_t inputSize, size_t dftMatrixSize, size_t twSize,
-                                   const std::vector<float>& allDftMatrices, const std::vector<float>& allTwiddleFactors,
+                                   const std::vector<float>& allDftMatrices,
+                                   const std::vector<float>& allTwiddleFactors,
                                    const std::vector<float>& twPostProcess, size_t twPostSize)
 {
     CHECK_ACL(aclrtMemcpy(dev_input, inputSize, x, inputSize, ACL_MEMCPY_HOST_TO_DEVICE));
