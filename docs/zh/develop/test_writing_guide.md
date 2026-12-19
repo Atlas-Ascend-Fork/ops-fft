@@ -65,13 +65,17 @@ void test_xxx(aclrtStream stream, OpsFftTest::TestStats& stats) {
     aclfftComplex output[2];
 
     // 调用算子（Plan 模型：创建 Plan → Exec → 销毁）
-    aclfftHandle plan;
-    aclfftPlan1d(&plan, 2, ACLFFT_C2C, 1, ACLFFT_HORIZONTAL);
-    TEST_ASSERT(stats, aclfftSetStream(plan, stream) == ACLFFT_SUCCESS, "set stream failed");
-    aclfftResult result = aclfftExecC2C(plan, input, output, ACLFFT_FORWARD);
+    aclfftHandle plan = nullptr;
+    aclfftResult plan_res = aclfftPlan1d(&plan, 2, ACLFFT_C2C, 1, ACLFFT_HORIZONTAL);
+    TEST_ASSERT(stats, plan_res == ACLFFT_SUCCESS, "plan creation failed");
+    aclfftResult stream_res = aclfftSetStream(plan, stream);
+    aclfftResult result = (stream_res == ACLFFT_SUCCESS)
+                              ? aclfftExecC2C(plan, input, output, ACLFFT_FORWARD)
+                              : stream_res;
     aclfftDestroy(plan);
 
     // 验证结果
+    TEST_ASSERT(stats, stream_res == ACLFFT_SUCCESS, "set stream failed");
     TEST_ASSERT(stats, result == ACLFFT_SUCCESS, "failed");
     // 宏对实参调用 .size()，须传 std::vector 而非裸指针（issue #247）
     std::vector<float> out_flat(reinterpret_cast<float*>(output), reinterpret_cast<float*>(output) + 4);
@@ -126,12 +130,16 @@ void test_basic(aclrtStream stream, OpsFftTest::TestStats& stats) {
     aclfftComplex expected[] = {{4.0f, 6.0f}, {-2.0f, -2.0f}}; // 正向 DFT 结果
     aclfftComplex y[2];
 
-    aclfftHandle plan;
-    aclfftPlan1d(&plan, 2, ACLFFT_C2C, 1, ACLFFT_HORIZONTAL);
-    TEST_ASSERT(stats, aclfftSetStream(plan, stream) == ACLFFT_SUCCESS, "set stream failed");
-    aclfftResult result = aclfftExecC2C(plan, input, y, ACLFFT_FORWARD);
+    aclfftHandle plan = nullptr;
+    aclfftResult plan_res = aclfftPlan1d(&plan, 2, ACLFFT_C2C, 1, ACLFFT_HORIZONTAL);
+    TEST_ASSERT(stats, plan_res == ACLFFT_SUCCESS, "plan creation failed");
+    aclfftResult stream_res = aclfftSetStream(plan, stream);
+    aclfftResult result = (stream_res == ACLFFT_SUCCESS)
+                              ? aclfftExecC2C(plan, input, y, ACLFFT_FORWARD)
+                              : stream_res;
     aclfftDestroy(plan);
 
+    TEST_ASSERT(stats, stream_res == ACLFFT_SUCCESS, "set stream failed");
     TEST_ASSERT(stats, result == ACLFFT_SUCCESS, "failed");
     // 宏对实参调用 .size()，须传 std::vector 而非裸指针（issue #247）
     std::vector<float> y_flat(reinterpret_cast<float*>(y), reinterpret_cast<float*>(y) + 4);
