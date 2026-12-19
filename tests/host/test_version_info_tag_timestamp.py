@@ -48,3 +48,28 @@ def test_version_info_tag_timestamp(tmp_path, monkeypatch, tag, stamp):
         assert re.fullmatch(r"[0-9]{8}_[0-9]{9}", metadata["timestamp"])
     else:
         assert metadata["timestamp"] == stamp
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        [""],
+        ["  "],
+        ["9.0.0\nVersion=8.0"],
+        ["9.0.0", "runtime", ""],
+        ["9.0.0", "runtime", ">=8.0\rversion_dir=other"],
+    ],
+)
+def test_invalid_version_fields_preserve_existing_metadata(tmp_path, fields):
+    output = tmp_path / "version.info"
+    output.write_bytes(b"Version=8.5.0\n")
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/generate_version_info.py"), "--output", str(output), *fields],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+    assert result.returncode != 0
+    assert "single-line" in result.stderr
+    assert output.read_bytes() == b"Version=8.5.0\n"

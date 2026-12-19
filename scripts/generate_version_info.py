@@ -65,6 +65,11 @@ def main():
         logging.error("The deps argument must contain an even number of elements!")
         return False
 
+    for field in (args.version, *args.deps):
+        if not field.strip() or "\n" in field or "\r" in field:
+            logging.error("Version and dependency fields must be non-empty single-line values.")
+            return False
+
     content = "\n".join(gen_version_info_content(args.version, args.deps))
     with open(args.output, "w", encoding="utf-8") as file:
         file.write(content)
