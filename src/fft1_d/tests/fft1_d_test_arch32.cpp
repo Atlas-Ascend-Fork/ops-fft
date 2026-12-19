@@ -133,9 +133,9 @@ namespace Fft1DApiIntegrationTest {
         TEST_CASE_BEGIN("host_entry_null_pointer");
         float dummy = 0.0f;
         bool all_ok = true;
-        if (aclfftFft1DDft(nullptr, &dummy, 256, 1, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftFft1DDft(nullptr, &dummy, 256, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftFft1DB(nullptr, &dummy, 512, 0, 2, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
-        if (aclfftFft1DN(nullptr, &dummy, 32768, 1, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftFft1DN(nullptr, &dummy, 32768, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftFft1DMix(nullptr, &dummy, 210, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftFft1DStride(nullptr, &dummy, 256, 0, 128, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         // R2C 语义恒为正向（isForward=1）、C2R 恒为逆变换（isForward=0），此处取合法方向值，
