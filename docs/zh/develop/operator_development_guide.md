@@ -266,6 +266,14 @@ touch src/<op_name>/tests/<op_name>_test.cpp
 
 ### 步骤 5：编译验证
 
+尚未编写测试时，先单独编译算子：
+
+```bash
+./build.sh --ops=<op_name>
+```
+
+完成步骤 4 并注册测试用例后，再加 `--run` 运行测试。仅选择未注册用例的算子时，测试程序会报 `no test cases registered`。
+
 ```bash
 ./build.sh --ops=<op_name> --run
 ```

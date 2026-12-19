@@ -118,7 +118,7 @@ aclfftResult aclfftMakePlan1d(aclfftHandle plan,
     <tr>
       <td>nx（int）</td>
       <td>输入</td>
-      <td>一维 FFT 信号长度 N。需大于 0。各芯片支持的取值范围参见 [FFT_1D](./FFT_1D.md#约束说明)。</td>
+      <td>一维 FFT 信号长度 N。需大于 0。各芯片支持的取值范围参见 <a href="./FFT_1D.md#约束说明">FFT_1D</a>。</td>
     </tr>
     <tr>
       <td>type（aclfftType）</td>
@@ -187,12 +187,12 @@ aclfftResult aclfftMakePlan2d(aclfftHandle plan,
     <tr>
       <td>nx（int）</td>
       <td>输入</td>
-      <td>x 方向（慢索引）元素个数。需大于 0。支持的取值范围参见 [FFT_2D](./FFT_2D.md#约束说明)。</td>
+      <td>x 方向（慢索引）元素个数。需大于 0。支持的取值范围参见 <a href="./FFT_2D.md#约束说明">FFT_2D</a>。</td>
     </tr>
     <tr>
       <td>ny（int）</td>
       <td>输入</td>
-      <td>y 方向（快索引）元素个数。需大于 0。支持的取值范围参见 [FFT_2D](./FFT_2D.md#约束说明)。</td>
+      <td>y 方向（快索引）元素个数。需大于 0。支持的取值范围参见 <a href="./FFT_2D.md#约束说明">FFT_2D</a>。</td>
     </tr>
     <tr>
       <td>type（aclfftType）</td>

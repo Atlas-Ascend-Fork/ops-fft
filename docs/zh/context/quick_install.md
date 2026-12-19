@@ -2,6 +2,15 @@
 
 基于本项目进行[算子调用](../invocation/quick_op_invocation.md)或[算子开发](../develop/operator_development_guide.md)之前，需要参考下述步骤完成基础环境搭建。
 
+## 源码下载
+
+以下依赖安装命令均在仓库根目录执行。使用 Docker 时，先按下文“使用Docker部署”进入容器，再在容器内下载源码。已有源码可直接进入仓库根目录。
+
+```bash
+git clone https://atomgit.com/cann/ops-fft.git
+cd ops-fft
+```
+
 ## 前提条件
 
 使用本项目前，请确保如下基础依赖、NPU驱动和固件已安装。
@@ -149,11 +158,4 @@ docker run --name cann_container --device /dev/davinci0 --device /dev/davinci_ma
 source /usr/local/Ascend/cann/set_env.sh
 # 指定路径安装
 # source ${install_path}/cann/set_env.sh
-```
-
-## 源码下载
-
-```bash
-# 下载项目源码，以master分支为例
-git clone https://atomgit.com/cann/ops-fft.git
 ```

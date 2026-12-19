@@ -252,9 +252,9 @@ aclfftResult aclfftExecC2R(aclfftHandle     plan,
       - fftSize需保证不超过$2^{27}$且分解质因数后不包含超过47的质因子（与分芯片表格及 RADIX_MIX 实现一致）。
       - batchSize 取值需 >0 且 ≤ $2^{31}-1$（INT32_MAX），并受存储空间及下方各芯片表格中的内核复合上限约束（如 910B C2C FFTN 要求实际分块跨度 `repeatBatchSize*2*nx ≤ 2^31`：n ≤ 5242880 时按 L2 预算自动分块、单块跨度约 ≤ 10M float，大 batch 不受 `batch*2*nx` 限制；n > 5242880 时回退整批下发，跨度即 `batch*2*nx`。910B R2C 幂次要求 `batch*(nx+2) ≤ 2^31`）。
       - 输入的元素个数理论支持[1，$2^{30}$]。
-      - 当前功能实现所限，横向FFT输入长度（fftSize）大于等于32768且为2的幂的时候，会修改输入数据，需提前做好备份。
+      - 如需保留 Host 输入，请使用与输入不重叠的输出缓冲区。以 910B 的 C2C FFTN 路径为例，输入从 `idata` 拷贝到 Device，结果写回 `odata`。原地变换会覆盖原输入，如需复用请提前备份。
   - 对纵向FFT：
-    - 纵向FFT当前仅在 Ascend 910B 上支持 C2C（Stride kernel）；其余变换（R2C/C2R）及 Ascend 950 上的纵向 plan 在执行时返回 ACLFFT_NOT_IMPLEMENTED。
+    - 纵向 Plan 将 `batch` 作为列步长。`batch == 1` 时只有一列，执行时按连续布局选核，仍须满足对应芯片和变换类型的长度限制。`batch > 1` 时仅 Ascend 910B 的 C2C 支持纵向变换（Stride 内核），R2C/C2R 及 Ascend 950 上的纵向变换返回 `ACLFFT_NOT_IMPLEMENTED`。
     - fftSize需保证是2的幂且大于等于256、小于等于262144（2^18，与下方芯片表格及 Stride 实现一致，issue #92）。
     - batchSize需保证大于0；plan 创建层仅校验 batch>0，但当 `batch > 1` 进入 Ascend 910B Stride 内核（`aclfftFft1DStride`）时，`batch`（对应 `stride`）须为 8 的整数倍（实虚分离搬运 32B 对齐要求）且满足 `nx * batch ≤ 2^30`（未对齐或超限时执行期返回 `ACLFFT_NOT_IMPLEMENTED`）；`batch == 1` 时走横向单列路径，不受 8 倍数约束。
     - 输入的元素个数理论支持[1，$2^{30}$]。
@@ -265,10 +265,10 @@ aclfftResult aclfftExecC2R(aclfftHandle     plan,
 
 | 算子 | Kernel（接口） | 触发条件 | fftSize(nx) | batch | 横向/纵向 | 前向/后向 | 输入类型 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| C2C | FFTB（`aclfftFft1DB`） | radix==2 | 2 的幂，256 < nx < 32768 | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | 前向+后向 | 复数（aclfftComplex） |
+| C2C | FFTB（`aclfftFft1DB`） | radix==2 且未选中 DFT | 2 的幂，256 < nx < 32768 | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | 前向+后向 | 复数（aclfftComplex） |
 | C2C | FFTN（`aclfftFft1DN`） | radix==2 | 2 的幂，32768 ≤ nx ≤ $2^{27}$ | >0 且 ≤ $2^{31}-1$（INT32_MAX），且实际分块跨度 repeatBatchSize*2*nx ≤ $2^{31}$（n ≤ 5242880 时按 L2 预算自动分块，跨度约 ≤ 10M float，大 batch 不受 batch*2*nx 限制；n > 5242880 时整批下发，跨度为 batch*2*nx） | 横向 | 前向+后向 | 复数（aclfftComplex） |
 | C2C | Stride（`aclfftFft1DStride`） | stride>1 | 2 的幂，256 ≤ nx ≤ 262144 | 8 的整数倍，且 nx*batch ≤ $2^{30}$ | **纵向** | 前向+后向 | 复数（aclfftComplex） |
-| C2C | DFT（`aclfftFft1DDft`） | 表内/默认/兜底 | 任意正整数，n≤256（受 batch 影响，见选核说明） | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | 前向+后向 | 复数（aclfftComplex） |
+| C2C | DFT（`aclfftFft1DDft`） | 配置表命中或 nx ≤ 256 | 1 ≤ nx ≤ 256；nx = 512 时 8 ≤ batch < 1024；nx = 1024 时 8 ≤ batch < 96 | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | 前向+后向 | 复数（aclfftComplex） |
 | C2C | Mix（`aclfftFft1DMix`） | radix==mix | 256 < nx ≤ $2^{27}$，质因子 ⊆ {2,3,5,7,11,13,17,19,23,29,31,37,41,43,47} | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | 前向+后向 | 复数（aclfftComplex） |
 | R2C | DFT（`aclfftRfft1DDft`） | n 非 2 的幂（或 n==1），且 n ≤ 1024 | 任意正整数，1 ≤ nx ≤ 1024 | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | **仅前向** | 实数（aclfftReal） |
 | R2C | 幂次（`aclfftRfft1DR2CFft1/2/31/32/4/5`） | n 为 2 的幂（n>1） | 2 ≤ nx ≤ $2^{29}$，按区间路由：≤128→Fft1、≤16384→Fft2、≤65536→Fft31、≤$2^{21}$→Fft32、≤$2^{25}$→Fft4、其余→Fft5 | >0 且 batch*(nx+2) ≤ $2^{31}$ | 横向 | **仅前向** | 实数（aclfftReal） |
@@ -282,7 +282,7 @@ aclfftResult aclfftExecC2R(aclfftHandle     plan,
 
 ### Ascend 950（arch35）
 
-> 注：Ascend 950 暂不支持纵向（VERTICAL）1D FFT，纵向 plan 执行时返回 `ACLFFT_NOT_IMPLEMENTED`。
+> 注：Ascend 950 暂不支持多列的纵向（VERTICAL）1D FFT。`batch > 1` 时执行返回 `ACLFFT_NOT_IMPLEMENTED`；`batch == 1` 时步长为 1，执行时按下表的连续布局选核。
 
 | 算子 | Kernel（接口） | 触发条件 | fftSize(nx) | batch | 横向/纵向 | 前向/后向 | 输入类型 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -296,15 +296,15 @@ aclfftResult aclfftExecC2R(aclfftHandle     plan,
 
 **910B C2C 横向 kernel 选择**
 
-910B 横向 C2C 实际使用的 kernel 受 batch 和 nx 共同影响：
+910B 横向 C2C 先按 batch 和 nx 查表。下表列出配置表命中的点数，区间内只取 2 的幂。未命中时再按表后规则选核。
 
-| batch 范围 | DFT 支持的 nx | FFTB 支持的 nx | FFTN 支持的 nx |
+| batch 范围 | DFT 命中的 nx | FFTB 命中的 nx | FFTN 命中的 nx |
 | :--- | :--- | :--- | :--- |
 | [8, 96) | {256, 512, 1024} | {2048, 4096, 8192, 16384} | {32768 ~ $2^{22}$} |
 | [96, 1024) | {256, 512} | {1024 ~ 16384} | — |
 | [1024, 65537) | {256} | {512 ~ 16384} | — |
 
-batch 不在上述范围或 nx 未命中时按以下规则兜底：`nx ≤ 256 → DFT`；`2 的幂且 < 32768 → FFTB`；`2 的幂且 ≥ 32768 → FFTN`；`含非 2 质因子（radix==mix）且 nx > 256 → Mix（aclfftFft1DMix）`；其余不支持。因此 DFT 在小 batch 时可处理更大的 nx（如 batch∈[8,96) 时 DFT 可处理的 nx 上界为 1024，即该档 DFT 支持的 nx 集合 {256, 512, 1024}）
+batch 不在上述范围或 nx 未命中时按以下规则兜底：`nx ≤ 256 → DFT`；`2 的幂且 < 32768 → FFTB`；`2 的幂且 ≥ 32768 → FFTN`；`含非 2 质因子（radix==mix）且 nx > 256 → Mix（aclfftFft1DMix）`；其余不支持。例如 `batch = 96` 时，`nx = 512` 命中 DFT，`nx = 1024` 命中 FFTB，`nx = 1536` 未命中配置表，走 Mix。
 
 **910B R2C / C2R 选核**
 
@@ -476,8 +476,13 @@ int main()
 
     std::vector<aclfftComplex> inputHostData(inSize, {0.0f, 0.0f});  // 复数输入（共轭对称频谱）
     std::vector<aclfftReal> outputHostData(outSize, 0.0f);            // 实数输出
-    for (int64_t i = 0; i < inSize; i++) {
-        inputHostData[i] = {static_cast<float>(i), static_cast<float>(i + 1)};
+    const int64_t halfLen = Nfft / 2 + 1;
+    for (int64_t b = 0; b < batch; b++) {
+        for (int64_t k = 0; k < halfLen; k++) {
+            const int64_t idx = b * halfLen + k;
+            const bool isRealBin = (k == 0) || (Nfft % 2 == 0 && k == Nfft / 2);
+            inputHostData[idx] = {static_cast<float>(idx), isRealBin ? 0.0f : static_cast<float>(idx + 1)};
+        }
     }
 
     aclfftHandle plan;
