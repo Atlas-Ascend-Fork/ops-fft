@@ -191,7 +191,8 @@ extern "C" __global__ __aicore__ void dft_c2r(
                 if (M == 1 || m_actual == 1 && !trans_a) {
                     AscendC::LoadData(
                         l0a_tensor, a_l1_tensor[k_part_idx * k_part_len],
-                        AscendC::LoadData2dParams(0, (k0_round + CUBE_MATRIX_SIZE - 1) / CUBE_MATRIX_SIZE, 1, 0, 0, false, inc)
+                            AscendC::LoadData2dParams(0, (k0_round + CUBE_MATRIX_SIZE - 1) / CUBE_MATRIX_SIZE, 1, 0, 0,
+                                                      false, inc)
                     );
                 } else {
                     if (trans_a) {

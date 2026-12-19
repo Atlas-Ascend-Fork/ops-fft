@@ -72,6 +72,7 @@ aclfftResult aclfftExecC2C_2D(aclfftHandle plan,
 {
     // 宿主异常穿透防护（issue #664）：补齐 1D 五个 exec 入口同款公共包装，
     // 2D 入口为六个 exec 入口中最后一个未设防的
-    return AclfftExecGuardExceptions("aclfftExecC2C_2D", [&] { return AclfftExecC2C2DInner(plan, idata, odata, direction); });
+    return AclfftExecGuardExceptions("aclfftExecC2C_2D",
+                                     [&] { return AclfftExecC2C2DInner(plan, idata, odata, direction); });
 }
 } // extern "C"
