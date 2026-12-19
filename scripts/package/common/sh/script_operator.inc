@@ -57,7 +57,12 @@ get_setenv_path_regex() {
     # 必须以/${package}/bin/setenv.${shell_type}结尾
     local _path_regex="\/\(.\+\/\)\?${_package}\/bin\/setenv.${_shell_type}"
 
-    eval "${_outvar}=\"${_path_regex}\""
+    # 原 eval "${_outvar}=\"${_path_regex}\"" 对派生值二次展开，_package 含 shell
+    # 元字符时构成命令注入面（同 #454/#456 已修复模式）。改用 IFS= read -r 赋值，
+    # 值按数据保留（含反斜杠正则字面量与首尾空白）。
+    IFS= read -r "${_outvar}" <<EOF
+${_path_regex}
+EOF
 }
 
 # 创建setenv文件
@@ -130,7 +135,10 @@ get_setenv_filepath() {
     local _install_path="$2"
     local _shell_type="$3"
 
-    eval "${_outvar}=\"${_install_path}/bin/setenv.${_shell_type}\""
+    # eval 二次展开注入面同 get_setenv_path_regex（_install_path 派生值），移除。
+    IFS= read -r "${_outvar}" <<EOF
+${_install_path}/bin/setenv.${_shell_type}
+EOF
 }
 
 # setenv.[shell]总脚本中添加一条语句
@@ -406,7 +414,10 @@ remove_path_docker_root() {
     local _docker_root="$3"
     local _path_rpdr="$(echo "${_path}" | sed "s/^.\{${#_docker_root}\}//")"
 
-    eval "${_outvar}=\"${_path_rpdr}\""
+    # eval 二次展开注入面同 get_setenv_path_regex（_path 派生值），移除。
+    IFS= read -r "${_outvar}" <<EOF
+${_path_rpdr}
+EOF
 }
 
 # 获取脚本路径与脚本真实路径（docker_root）
@@ -428,7 +439,10 @@ get_shell_path_and_shell_path_real() {
         _shell_path="${_shell_path_real}"
     fi
 
-    eval "${_outvar}=\"${_shell_path} ${_shell_path_real}\""
+    # eval 二次展开注入面同 get_setenv_path_regex（_shell_path 派生值），移除。
+    IFS= read -r "${_outvar}" <<EOF
+${_shell_path} ${_shell_path_real}
+EOF
 }
 
 # 失败时回滚 prereq_check 的半完成编辑：清除新建文件或恢复既有文件原权限（尽力而为，不掩盖原错误码）。
@@ -503,7 +517,11 @@ add_prereq_check() {
         local shell_path_pair shell_path shell_path_real
 
         get_shell_path_and_shell_path_real "shell_path_pair" "${install_path}" "${package}" "prereq_check.${type}" "${docker_root}"
-        __index_list "${shell_path_pair}" 0 "shell_path" 1 "shell_path_real"
+        # #846 检视意见：拆对不再经 __index_list（其内部 eval 会把上方按数据保留的
+        # 派生值二次展开执行，注入执行点只是搬移）；改 IFS read 拆分，值保持为数据。
+        IFS=' ' read -r shell_path shell_path_real <<EOF
+${shell_path_pair}
+EOF
         [ ! -f "${shell_path_real}" ] && continue
 
         local common_path=${install_path}/bin/prereq_check.${type}
@@ -536,7 +554,10 @@ del_prereq_check() {
         local shell_path_pair shell_path shell_path_real
 
         get_shell_path_and_shell_path_real "shell_path_pair" "${install_path}" "${package}" "prereq_check.${type}" "${docker_root}"
-        __index_list "${shell_path_pair}" 0 "shell_path" 1 "shell_path_real"
+        # #846 检视意见：同 add_prereq_check，拆对不经 __index_list 的 eval，值保持为数据。
+        IFS=' ' read -r shell_path shell_path_real <<EOF
+${shell_path_pair}
+EOF
 
         local common_path="${install_path}/bin/prereq_check.${type}"
 
