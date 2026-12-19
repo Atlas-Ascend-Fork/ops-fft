@@ -28,6 +28,17 @@ PACKAGE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PACKAGE)
 
 
+@pytest.mark.parametrize(
+    "filename,guard",
+    [("ops-fft.h", "OPS_FFT_H"), ("2d.h", "CANN_2D_H"), ("fft.h", "FFT_H")],
+)
+def test_version_header_uses_valid_macro_name(filename, guard):
+    config = {"value": filename, "content": {"FFT_FEATURE": "1"}}
+    lines = list(PACKAGE.generate_version_header_content(config))
+    assert lines[:2] == [f"#ifndef {guard}", f"#define {guard}"]
+    assert lines[-2] == f"#endif /* {guard} */"
+
+
 @pytest.mark.parametrize("value", ["linux-x86_64 extra", "linux-aarch64 ", "linux\t-x86_64"])
 def test_os_arch_rejects_whitespace(value):
     from common.py.pkg_parser import ParseOsArchError, parse_os_arch

@@ -15,6 +15,7 @@ import sys
 import argparse
 import traceback
 import csv
+import re
 from argparse import Namespace
 from collections import namedtuple
 from datetime import datetime, timezone
@@ -130,7 +131,9 @@ def generate_info_content(target_conf, ext_name) -> List[str]:
 
 def generate_version_header_content(target_conf) -> Iterator[str]:
     """生成version_header内容。"""
-    guard_name = target_conf['value'].replace('.', '_').upper()
+    guard_name = re.sub(r'[^a-zA-Z0-9_]', '_', target_conf['value']).upper()
+    if guard_name and guard_name[0].isdigit():
+        guard_name = 'CANN_' + guard_name
     yield f'#ifndef {guard_name}'
     yield f'#define {guard_name}'
     yield ''
