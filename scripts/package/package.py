@@ -456,12 +456,10 @@ def check_add_dir(package_path, dirs, limit_list, ret=True):
     参数: path, limit_list
     返回值: False/True
     """
-    for limit_path in limit_list:
-        if dirs == os.path.join(os.path.split(dirs)[0], limit_path):
-            return ret
+    # Entries are relative to the release root, not to the current parent.
     for dir_file in os.listdir(dirs):
         path = os.path.join(dirs, dir_file)
-        relative_path = path.replace(package_path, "")
+        relative_path = os.path.relpath(path, package_path).replace(os.sep, "/")
         if os.path.isfile(path) and relative_path not in limit_list:
             CommLog.cilog_error("{0} is not in limit.csv file and is newly added.".format(path))
             ret = False
