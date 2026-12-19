@@ -417,7 +417,9 @@ def processing_csv_file(release_dir, package_name, chip_name, build_type):
         return limit_list, ret
     with open(limit_path, "r") as file:
         reader = csv.reader(file)
-        next(reader)
+        if next(reader, None) is None:
+            CommLog.cilog_warning("The limit.csv file is empty.")
+            return limit_list, ret
         for data in reader:
             if not data:
                 CommLog.cilog_warning("The limit.csv file contains empty lines.")
@@ -431,7 +433,10 @@ def processing_csv_file(release_dir, package_name, chip_name, build_type):
                         len(data), data))
                 continue
             if is_match_line(package_name, chip_name, product, build_type, data):
-                if data[1][-1] == "/":
+                if not data[1].strip():
+                    CommLog.cilog_warning("Skipping limit.csv row with empty path.")
+                    continue
+                if data[1].endswith("/"):
                     limit_list.append(data[1][:-1])
                 else:
                     limit_list.append(data[1])

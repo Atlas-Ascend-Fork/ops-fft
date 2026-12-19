@@ -47,6 +47,24 @@ def test_os_arch_rejects_whitespace(value):
         parse_os_arch(value)
 
 
+@pytest.mark.parametrize("empty_file", [True, False])
+def test_size_check_handles_missing_csv_content(tmp_path, monkeypatch, empty_file):
+    monkeypatch.setattr(PACKAGE, "CONFIG_SCRIPT_PATH", str(tmp_path))
+    config = tmp_path / "common" / "limit.csv"
+    config.parent.mkdir()
+    release = tmp_path / "product" / "fft"
+    release.mkdir(parents=True)
+    (release / "large").write_bytes(b"x" * 1025)
+    rows = (
+        "name,path,a,b,max,chip,product,type\n"
+        "fft,,,,1,soc,product,release\n"
+        "fft,large,,,1,soc,product,release\n"
+    )
+    config.write_text("" if empty_file else rows, encoding="utf-8")
+    result = PACKAGE.processing_csv_file(str(release), "fft", "soc", "release")
+    assert result == (([], True) if empty_file else (["large"], False))
+
+
 @pytest.mark.parametrize(
     "xml_check,cli_check",
     [
