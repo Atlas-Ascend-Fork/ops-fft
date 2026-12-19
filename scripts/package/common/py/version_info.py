@@ -140,7 +140,7 @@ class Interval(NamedTuple):
         input_str = input_str[1:-1]
         if input_str.count(',') > 1:
             return False
-        return True
+        return all(Version.match(part.strip()) for part in input_str.split(',') if part.strip())
 
     @classmethod
     def parse(cls, input_str):

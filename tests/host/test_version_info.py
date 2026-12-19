@@ -71,3 +71,16 @@ def test_require_sort_versions_handles_unbounded_interval():
     req = vi.Require(pkg_name="cann", versions=items)
     assert req.sort_versions() is True
     assert items[0] == vi.Interval.parse("(,)")
+
+
+@pytest.mark.parametrize("value", ["[8.0!,9.0)", "(8.0,>=9.0]", "[8.0,9 0)"])
+def test_collect_requires_rejects_invalid_interval_endpoint(value):
+    item = vi.ItemElement("runtime", value)
+    config = vi.VersionXml("8.0", "8", {"fft": vi.CompatibleElement([item])})
+    with pytest.raises(vi.CollectRequiresFailed):
+        config.collect_requires("fft")
+
+
+@pytest.mark.parametrize("value", ["(, 9.0]", "[8.0.RC1, )", "[8.0, 9.0)"])
+def test_interval_allows_unbounded_and_spaced_endpoints(value):
+    assert isinstance(vi.VersionXml.parse_version(value), vi.Interval)
