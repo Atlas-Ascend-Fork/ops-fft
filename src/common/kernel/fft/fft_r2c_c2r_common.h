@@ -87,12 +87,15 @@ __aicore__ __inline__ void R2C_odd(
 
                 AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(event_id);
                 //  **********搬入输入***************
-                AscendC::DataCopyPad(buf0_ub_tensor, input_gm_tensor[offset + offset_loopc], AscendC::DataCopyExtParams(1, actual_n * sizeof(float), 0, 0, 0), AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
+                AscendC::DataCopyPad(buf0_ub_tensor, input_gm_tensor[offset + offset_loopc],
+                                     AscendC::DataCopyExtParams(1, actual_n * sizeof(float), 0, 0, 0),
+                                     AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
 
                 AscendC::SetFlag<AscendC::HardEvent::MTE2_MTE3>(event_id);
                 AscendC::WaitFlag<AscendC::HardEvent::MTE2_MTE3>(event_id);
                 //  **********搬出***************
-                AscendC::DataCopyPad(output_gm_tensor[offset_out + offset_loopc], buf0_ub_tensor, AscendC::DataCopyExtParams(1, actual_n * sizeof(float), 0, 0, 0));
+                AscendC::DataCopyPad(output_gm_tensor[offset_out + offset_loopc], buf0_ub_tensor,
+                                     AscendC::DataCopyExtParams(1, actual_n * sizeof(float), 0, 0, 0));
                 AscendC::SetFlag<AscendC::HardEvent::MTE3_MTE2>(event_id);
                 ping = 1 - ping;
             }
@@ -149,27 +152,40 @@ __aicore__ __inline__ void C2R_even(
         // 开多核
         AsdopsBuffer<ArchType::ASCEND_V220> buf;
         AscendC::LocalTensor<float> UB_INPUT1_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(0 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_R1_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(2 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_I1_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(3 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_R1_REVERSE_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(4 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_I1_REVERSE_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(5 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_R1_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(2 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_I1_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(3 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_R1_REVERSE_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(4 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_I1_REVERSE_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(5 * UB_VEC_SIZE);
         AscendC::LocalTensor<float> tvub1_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(6 * UB_VEC_SIZE);
         AscendC::LocalTensor<float> tvub2_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(7 * UB_VEC_SIZE);
 
         AscendC::LocalTensor<float> UB_INPUT2_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(8 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_R2_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(10 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_I2_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(11 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_R2_REVERSE_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(12 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_I2_REVERSE_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(13 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_R2_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(10 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_I2_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(11 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_R2_REVERSE_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(12 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_I2_REVERSE_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(13 * UB_VEC_SIZE);
         AscendC::LocalTensor<float> tvub3_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(14 * UB_VEC_SIZE);
         AscendC::LocalTensor<float> tvub4_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(15 * UB_VEC_SIZE);
 
-        AscendC::LocalTensor<float> MatrixA_Real_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(16 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> MatrixA_Imag_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(17 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> MatrixB_Real_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(18 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> MatrixB_Imag_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(19 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> MatrixA_Real_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(16 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> MatrixA_Imag_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(17 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> MatrixB_Real_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(18 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> MatrixB_Imag_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(19 * UB_VEC_SIZE);
 
-        AscendC::LocalTensor<uint32_t> reverse_index_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, uint32_t>(20 * UB_VEC_SIZE);
+        AscendC::LocalTensor<uint32_t> reverse_index_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, uint32_t>(20 * UB_VEC_SIZE);
 
         int64_t out_imag_real_offset = (batch_id_end - batch_id_begin) * N / 2;
 
@@ -210,7 +226,9 @@ __aicore__ __inline__ void C2R_even(
             AscendC::DataCopyPad(MatrixA_Imag_ub_tensor, a_gm_tensor[offset_loopc / 2 + N / 2 + 1], AscendC::DataCopyExtParams(1, (chunk_in / 2) * sizeof(float), 0, 0, 0), AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));       // 搬对应的N-2个数进来, 虚部表起始偏移含 Nyquist 端点占位（issue #322，对齐 host tableStride 布局）
             AscendC::PipeBarrier<PIPE_MTE2>();
 
-            AscendC::DataCopyPad(MatrixB_Real_ub_tensor, b_gm_tensor[offset_loopc / 2], AscendC::DataCopyExtParams(1, (chunk_in / 2) * sizeof(float), 0, 0, 0), AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
+            AscendC::DataCopyPad(MatrixB_Real_ub_tensor, b_gm_tensor[offset_loopc / 2],
+                                 AscendC::DataCopyExtParams(1, (chunk_in / 2) * sizeof(float), 0, 0, 0),
+                                 AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
             AscendC::PipeBarrier<PIPE_MTE2>();      // 搬对应的N-2个数进来
             AscendC::DataCopyPad(MatrixB_Imag_ub_tensor, b_gm_tensor[offset_loopc / 2 + N / 2 + 1], AscendC::DataCopyExtParams(1, (chunk_in / 2) * sizeof(float), 0, 0, 0), AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));      // 搬对应的N-2个数进来, 同 A 表（issue #322）
             AscendC::PipeBarrier<PIPE_MTE2>();
@@ -244,8 +262,11 @@ __aicore__ __inline__ void C2R_even(
                 AscendC::WaitFlag<AscendC::HardEvent::V_MTE2>(event_id);
                 // **********搬入***************
                 int batch_in = in_len;                  // 单批输入搬入长度（N+2 基按 chunk 截断，无 4096 特判，与外层 chunk_in 区分，issue #404）
-                batch_in = batch_in < BIASC ? batch_in : ((loop + 1) * BIASC <= batch_in ? BIASC : (batch_in - loop * BIASC));
-                AscendC::DataCopyPad(buf0_ub_tensor, input_gm_tensor[offset + offset_loopc], AscendC::DataCopyExtParams(1, batch_in * sizeof(float), 0, 0, 0), AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
+                batch_in = batch_in < BIASC ? batch_in
+                                            : ((loop + 1) * BIASC <= batch_in ? BIASC : (batch_in - loop * BIASC));
+                AscendC::DataCopyPad(buf0_ub_tensor, input_gm_tensor[offset + offset_loopc],
+                                     AscendC::DataCopyExtParams(1, batch_in * sizeof(float), 0, 0, 0),
+                                     AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
                 AscendC::SetFlag<AscendC::HardEvent::MTE2_V>(event_id);
                 AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(event_id);
                 AscendC::WaitFlag<AscendC::HardEvent::MTE3_V>(event_id);
@@ -253,7 +274,8 @@ __aicore__ __inline__ void C2R_even(
                 // 使用带mask的vsub将首位虚部以及末位虚部置为0
                 if (loop == 0) {
                     set_vector_mask(-1, 0x0000000000000002);
-                    AscendC::Sub<float, false>(buf0_ub_tensor, buf0_ub_tensor, buf0_ub_tensor, AscendC::MASK_PLACEHOLDER, 1, {1, 1, 1, 8, 8, 8});
+                    AscendC::Sub<float, false>(buf0_ub_tensor, buf0_ub_tensor, buf0_ub_tensor,
+                                               AscendC::MASK_PLACEHOLDER, 1, {1, 1, 1, 8, 8, 8});
                     set_vector_mask(-1, -1);
                 }
                 AscendC::PipeBarrier<PIPE_V>();
@@ -263,11 +285,17 @@ __aicore__ __inline__ void C2R_even(
                     int mask_offset = remain_len - 1;
                     if (batch_in % 64 == 0) {
                         set_vector_mask(0x0, 0x8000000000000000);
-                        AscendC::Sub<float, false>(buf0_ub_tensor[(setzero_offset - 1) * 64], buf0_ub_tensor[(setzero_offset - 1) * 64], buf0_ub_tensor[(setzero_offset - 1) * 64], AscendC::MASK_PLACEHOLDER, 1, {1, 1, 1, 8, 8, 8});
+                        AscendC::Sub<float, false>(buf0_ub_tensor[(setzero_offset - 1) * 64],
+                                                   buf0_ub_tensor[(setzero_offset - 1) * 64],
+                                                   buf0_ub_tensor[(setzero_offset - 1) * 64], AscendC::MASK_PLACEHOLDER,
+                                                   1, {1, 1, 1, 8, 8, 8});
                     }
                     else {
                         set_vector_mask(0x0, (uint64_t) 1 << mask_offset);
-                        AscendC::Sub<float, false>(buf0_ub_tensor[setzero_offset * 64], buf0_ub_tensor[setzero_offset * 64], buf0_ub_tensor[setzero_offset * 64], AscendC::MASK_PLACEHOLDER, 1, {1, 1, 1, 8, 8, 8});
+                        AscendC::Sub<float, false>(buf0_ub_tensor[setzero_offset * 64],
+                                                   buf0_ub_tensor[setzero_offset * 64],
+                                                   buf0_ub_tensor[setzero_offset * 64], AscendC::MASK_PLACEHOLDER, 1,
+                                                   {1, 1, 1, 8, 8, 8});
                     }
                     set_vector_mask(-1, -1);
                 }
@@ -301,9 +329,13 @@ __aicore__ __inline__ void C2R_even(
                 if(N < BIASC && repeat_times == 1) {
                     // 一个UB块就能完成
                     // FI倒序
-                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf4_ub_tensor.GetPhyAddr(0)), reinterpret_cast<__ubuf__ uint32_t *>(reverse_index_ub_tensor.GetPhyAddr(0)), index1 * UB_VEC_SIZE, 8, repeat);
+                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf4_ub_tensor.GetPhyAddr(0)),
+                            reinterpret_cast<__ubuf__ uint32_t *>(reverse_index_ub_tensor.GetPhyAddr(0)),
+                            index1 * UB_VEC_SIZE, 8, repeat);
                     // FR倒序
-                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf5_ub_tensor.GetPhyAddr(0)), reinterpret_cast<__ubuf__ uint32_t *>(reverse_index_ub_tensor.GetPhyAddr(0)), index2 * UB_VEC_SIZE, 8, repeat);
+                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf5_ub_tensor.GetPhyAddr(0)),
+                            reinterpret_cast<__ubuf__ uint32_t *>(reverse_index_ub_tensor.GetPhyAddr(0)),
+                            index2 * UB_VEC_SIZE, 8, repeat);
                     AscendC::PipeBarrier<PIPE_V>();
                     // FI共轭
                     AscendC::Muls(buf4_ub_tensor, buf4_ub_tensor, -1.0f, vecMask, repeat, {1, 1, 8, 8});
@@ -314,14 +346,17 @@ __aicore__ __inline__ void C2R_even(
                     int64_t offset_loopc_rev = (N + 2) - offset_block;
                     AscendC::SetFlag<AscendC::HardEvent::V_MTE2>(event_id);
                     AscendC::WaitFlag<AscendC::HardEvent::V_MTE2>(event_id);
-                    AscendC::DataCopyPad(buf0_ub_tensor, input_gm_tensor[offset + offset_loopc_rev], AscendC::DataCopyExtParams(1, batch_in * sizeof(float), 0, 0, 0), AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
+                    AscendC::DataCopyPad(buf0_ub_tensor, input_gm_tensor[offset + offset_loopc_rev],
+                                         AscendC::DataCopyExtParams(1, batch_in * sizeof(float), 0, 0, 0),
+                                         AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
 
                     AscendC::SetFlag<AscendC::HardEvent::MTE2_V>(event_id);
                     AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(event_id);
                     // 大于 UB_VEC_SIZE, 需要倒着读一块， 然后把这块倒着读回来参与计算
                     if (loop == 0) {
                         set_vector_mask(0x0, 0x8000000000000000);
-                        AscendC::Sub<float, false>(buf0_ub_tensor[4032], buf0_ub_tensor[4032], buf0_ub_tensor[4032], AscendC::MASK_PLACEHOLDER, 1, {1, 1, 1, 8, 8, 8});
+                        AscendC::Sub<float, false>(buf0_ub_tensor[4032], buf0_ub_tensor[4032], buf0_ub_tensor[4032],
+                                                   AscendC::MASK_PLACEHOLDER, 1, {1, 1, 1, 8, 8, 8});
                         set_vector_mask(-1, -1);
                     }
                     AscendC::PipeBarrier<PIPE_V>();
@@ -349,9 +384,13 @@ __aicore__ __inline__ void C2R_even(
                     );
                     AscendC::PipeBarrier<PIPE_V>();
                     // FI 倒序
-                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf4_ub_tensor.GetPhyAddr(0)), reinterpret_cast<__ubuf__ uint32_t *>(reverse_index_ub_tensor.GetPhyAddr(0)), index4 * UB_VEC_SIZE, 8, repeat);
+                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf4_ub_tensor.GetPhyAddr(0)),
+                            reinterpret_cast<__ubuf__ uint32_t *>(reverse_index_ub_tensor.GetPhyAddr(0)),
+                            index4 * UB_VEC_SIZE, 8, repeat);
                     // FR 倒序
-                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf5_ub_tensor.GetPhyAddr(0)), reinterpret_cast<__ubuf__ uint32_t *>(reverse_index_ub_tensor.GetPhyAddr(0)), index3 * UB_VEC_SIZE, 8, repeat);
+                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf5_ub_tensor.GetPhyAddr(0)),
+                            reinterpret_cast<__ubuf__ uint32_t *>(reverse_index_ub_tensor.GetPhyAddr(0)),
+                            index3 * UB_VEC_SIZE, 8, repeat);
                     AscendC::PipeBarrier<PIPE_V>();
                     // FI共轭
                     AscendC::Muls(buf4_ub_tensor, buf4_ub_tensor, -1.0f, vecMask, repeat, {1, 1, 8, 8});
@@ -364,14 +403,20 @@ __aicore__ __inline__ void C2R_even(
                 // UB_BUF4：FI_REV;   UB_BUF5: FR_REV;   UB_BUF2:FR;    UB_BUF1:FI
                 // UB_BUF6: AI;   UB_BUF7: AR
                 // FR的计算
-                AscendC::Mul(temp1_ub_tensor, buf1_ub_tensor, MatrixA_Real_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8});
-                AscendC::Mul(temp2_ub_tensor, buf2_ub_tensor, MatrixA_Real_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8});
-                AscendC::Mul(buf1_ub_tensor, buf1_ub_tensor, MatrixA_Imag_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8});
-                AscendC::Mul(buf2_ub_tensor, buf2_ub_tensor, MatrixA_Imag_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8});
+                AscendC::Mul(temp1_ub_tensor, buf1_ub_tensor, MatrixA_Real_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8});
+                AscendC::Mul(temp2_ub_tensor, buf2_ub_tensor, MatrixA_Real_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8});
+                AscendC::Mul(buf1_ub_tensor, buf1_ub_tensor, MatrixA_Imag_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8});
+                AscendC::Mul(buf2_ub_tensor, buf2_ub_tensor, MatrixA_Imag_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8});
                 AscendC::PipeBarrier<PIPE_V>();
 
-                AscendC::Sub(buf1_ub_tensor, temp2_ub_tensor, buf1_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FR * AR - FI * AI
-                AscendC::Add(buf2_ub_tensor, temp1_ub_tensor, buf2_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FR * AI + FI * AR
+                AscendC::Sub(buf1_ub_tensor, temp2_ub_tensor, buf1_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FR * AR - FI * AI
+                AscendC::Add(buf2_ub_tensor, temp1_ub_tensor, buf2_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FR * AI + FI * AR
                 AscendC::PipeBarrier<PIPE_V>();
 
                 // B的计算
@@ -381,19 +426,27 @@ __aicore__ __inline__ void C2R_even(
                 // UB_BUF6: BI;   UB_BUF7: BR
                 // FrevR的计算
 
-                AscendC::Mul(temp1_ub_tensor, buf5_ub_tensor, MatrixB_Real_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FrevR * BR
-                AscendC::Mul(temp2_ub_tensor, buf4_ub_tensor, MatrixB_Real_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FrevI * BR
-                AscendC::Mul(buf5_ub_tensor, buf5_ub_tensor, MatrixB_Imag_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8});  // FrevR * BI
-                AscendC::Mul(buf4_ub_tensor, buf4_ub_tensor, MatrixB_Imag_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8});  // FrevI * BI
+                AscendC::Mul(temp1_ub_tensor, buf5_ub_tensor, MatrixB_Real_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FrevR * BR
+                AscendC::Mul(temp2_ub_tensor, buf4_ub_tensor, MatrixB_Real_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FrevI * BR
+                AscendC::Mul(buf5_ub_tensor, buf5_ub_tensor, MatrixB_Imag_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8});  // FrevR * BI
+                AscendC::Mul(buf4_ub_tensor, buf4_ub_tensor, MatrixB_Imag_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8});  // FrevI * BI
                 AscendC::PipeBarrier<PIPE_V>();
-                AscendC::Sub(buf4_ub_tensor, temp1_ub_tensor, buf4_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FrevR * BR - FrevI * BI
-                AscendC::Add(buf5_ub_tensor, temp2_ub_tensor, buf5_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FrevR * BI + FrevI * BR
+                AscendC::Sub(buf4_ub_tensor, temp1_ub_tensor, buf4_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FrevR * BR - FrevI * BI
+                AscendC::Add(buf5_ub_tensor, temp2_ub_tensor, buf5_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FrevR * BI + FrevI * BR
                 AscendC::PipeBarrier<PIPE_V>();
 
                 // **********虚实结合***************
                 // A和B结果组合
-                AscendC::Add(buf1_ub_tensor, buf1_ub_tensor, buf4_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FR * AR - FI * AI
-                AscendC::Add(buf2_ub_tensor, buf2_ub_tensor, buf5_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FR * AI + FI * AR
+                AscendC::Add(buf1_ub_tensor, buf1_ub_tensor, buf4_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FR * AR - FI * AI
+                AscendC::Add(buf2_ub_tensor, buf2_ub_tensor, buf5_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FR * AI + FI * AR
                 AscendC::PipeBarrier<PIPE_V>();
                 // UB_BUF8实数， UB_BUF9虚数，结果组合
                 // 结果在UB_BUF0里面
@@ -402,9 +455,13 @@ __aicore__ __inline__ void C2R_even(
                 AscendC::SetFlag<AscendC::HardEvent::V_MTE2>(event_id);
                 // **********搬出***************
                 int out_len = N;                        // N 基输出长度（与输入 N+2 基区分，原 actual_n 搬出阶段复用处，issue #404 拆分）
-                int chunk_out = out_len < BIASC ? out_len : ((loop + 1) * BIASC <= out_len ? BIASC : (out_len - loop * BIASC));
-                AscendC::DataCopyPad(output_gm_tensor[offset_out / 2 + offset_loopc / 2], buf1_ub_tensor, AscendC::DataCopyExtParams(1, chunk_out / 2 * sizeof(float), 0, 0, 0));
-                AscendC::DataCopyPad(output_gm_tensor[offset_out / 2 + offset_loopc / 2 + out_imag_real_offset], buf2_ub_tensor, AscendC::DataCopyExtParams(1, chunk_out / 2 * sizeof(float), 0, 0, 0));
+                int chunk_out = out_len < BIASC ? out_len
+                                                : ((loop + 1) * BIASC <= out_len ? BIASC : (out_len - loop * BIASC));
+                AscendC::DataCopyPad(output_gm_tensor[offset_out / 2 + offset_loopc / 2], buf1_ub_tensor,
+                                     AscendC::DataCopyExtParams(1, chunk_out / 2 * sizeof(float), 0, 0, 0));
+                AscendC::DataCopyPad(output_gm_tensor[offset_out / 2 + offset_loopc / 2 + out_imag_real_offset],
+                                     buf2_ub_tensor,
+                                     AscendC::DataCopyExtParams(1, chunk_out / 2 * sizeof(float), 0, 0, 0));
                 AscendC::SetFlag<AscendC::HardEvent::MTE3_V>(event_id);
                 ping = 1 - ping;
             }
@@ -458,7 +515,8 @@ __aicore__ __inline__ void R2C_even(
         // output_index 表实际条目数 = index_size*2（与 host GenOutputIndex 同式，N 即完整变换点数），
         // N<4096 时表小于 4096 项，固定按 16KB 搬入会越界读设备缓冲（issue #344）
         uint64_t out_index_entries = static_cast<uint64_t>(index_size) * 2;
-        uint64_t burst_out_index_entries = out_index_entries < static_cast<uint64_t>(BIASC) ? out_index_entries : static_cast<uint64_t>(BIASC);
+        uint64_t burst_out_index_entries =
+            out_index_entries < static_cast<uint64_t>(BIASC) ? out_index_entries : static_cast<uint64_t>(BIASC);
         uint64_t lenBurstOutIndex = (burst_out_index_entries + 7) / 8;
         // 每次vector乘加需要的次数
         uint8_t repeat = (num / 2 + 63) / 64; // repeat 上限 32（num 受 BIASC=4096 封顶），无越界（issue #317 更正陈旧警示）
@@ -475,28 +533,42 @@ __aicore__ __inline__ void R2C_even(
         // 开多核
         AsdopsBuffer<ArchType::ASCEND_V220> buf;
         AscendC::LocalTensor<float> UB_INPUT1_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(0 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_R1_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(2 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_I1_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(3 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_R1_REVERSE_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(4 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_I1_REVERSE_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(5 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_R1_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(2 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_I1_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(3 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_R1_REVERSE_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(4 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_I1_REVERSE_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(5 * UB_VEC_SIZE);
         AscendC::LocalTensor<float> tvub1_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(6 * UB_VEC_SIZE);
         AscendC::LocalTensor<float> tvub2_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(7 * UB_VEC_SIZE);
 
         AscendC::LocalTensor<float> UB_INPUT2_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(8 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_R2_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(10 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_I2_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(11 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_R2_REVERSE_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(12 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> UB_INPUT_I2_REVERSE_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(13 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_R2_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(10 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_I2_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(11 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_R2_REVERSE_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(12 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> UB_INPUT_I2_REVERSE_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(13 * UB_VEC_SIZE);
         AscendC::LocalTensor<float> tvub3_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(14 * UB_VEC_SIZE);
         AscendC::LocalTensor<float> tvub4_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(15 * UB_VEC_SIZE);
 
-        AscendC::LocalTensor<float> MatrixA_Real_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(16 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> MatrixA_Imag_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(17 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> MatrixB_Real_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(18 * UB_VEC_SIZE);
-        AscendC::LocalTensor<float> MatrixB_Imag_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, float>(19 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> MatrixA_Real_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(16 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> MatrixA_Imag_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(17 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> MatrixB_Real_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(18 * UB_VEC_SIZE);
+        AscendC::LocalTensor<float> MatrixB_Imag_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, float>(19 * UB_VEC_SIZE);
 
-        AscendC::LocalTensor<uint32_t> reverse_index_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, uint32_t>(20 * UB_VEC_SIZE);
-        AscendC::LocalTensor<uint32_t> vgather_index_ub_tensor = buf.GetBuffer<BufferType::ASCEND_UB, uint32_t>(21 * UB_VEC_SIZE);
+        AscendC::LocalTensor<uint32_t> reverse_index_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, uint32_t>(20 * UB_VEC_SIZE);
+        AscendC::LocalTensor<uint32_t> vgather_index_ub_tensor =
+            buf.GetBuffer<BufferType::ASCEND_UB, uint32_t>(21 * UB_VEC_SIZE);
 
         AscendC::DataCopy(vgather_index_ub_tensor, output_index_gm_tensor, AscendC::DataCopyParams(1, lenBurstOutIndex, 0, 0)); // 搬入 output_index 表实际条目数（≤4096，见 lenBurstOutIndex 计算）
         AscendC::PipeBarrier<PIPE_MTE2>();
@@ -532,9 +604,13 @@ __aicore__ __inline__ void R2C_even(
             AscendC::DataCopyPad(MatrixA_Imag_ub_tensor, a_gm_tensor[offset_loopc / 2 + N / 2 + 1], AscendC::DataCopyExtParams(1, (actual_n / 2) * sizeof(float), 0, 0, 0), AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));       // 搬对应的N-2个数进来
             AscendC::PipeBarrier<PIPE_MTE2>();
 
-            AscendC::DataCopyPad(MatrixB_Real_ub_tensor, b_gm_tensor[offset_loopc / 2 + 1], AscendC::DataCopyExtParams(1, (actual_n / 2) * sizeof(float), 0, 0, 0), AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
+            AscendC::DataCopyPad(MatrixB_Real_ub_tensor, b_gm_tensor[offset_loopc / 2 + 1],
+                                 AscendC::DataCopyExtParams(1, (actual_n / 2) * sizeof(float), 0, 0, 0),
+                                 AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
             AscendC::PipeBarrier<PIPE_MTE2>();
-            AscendC::DataCopyPad(MatrixB_Imag_ub_tensor, b_gm_tensor[offset_loopc / 2 + N / 2 + 1], AscendC::DataCopyExtParams(1, (actual_n / 2) * sizeof(float), 0, 0, 0), AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
+            AscendC::DataCopyPad(MatrixB_Imag_ub_tensor, b_gm_tensor[offset_loopc / 2 + N / 2 + 1],
+                                 AscendC::DataCopyExtParams(1, (actual_n / 2) * sizeof(float), 0, 0, 0),
+                                 AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
             AscendC::PipeBarrier<PIPE_MTE2>();
 
             for(uint64_t loopN = batch_id_begin; loopN < batch_id_end; loopN+=1) {  // Batch方向的循环
@@ -566,8 +642,13 @@ __aicore__ __inline__ void R2C_even(
                 AscendC::WaitFlag<AscendC::HardEvent::V_MTE2>(event_id);
                 //  **********搬入输入***************
 
-                AscendC::DataCopyPad(buf2_ub_tensor, input_gm_tensor[offset / 2 + offset_loopc / 2], AscendC::DataCopyExtParams(1, actual_n / 2 * sizeof(float), 0, 0, 0), AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
-                AscendC::DataCopyPad(buf1_ub_tensor, input_gm_tensor[out_imag_real_offset + offset / 2 + offset_loopc / 2], AscendC::DataCopyExtParams(1, actual_n / 2 * sizeof(float), 0, 0, 0), AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
+                AscendC::DataCopyPad(buf2_ub_tensor, input_gm_tensor[offset / 2 + offset_loopc / 2],
+                                     AscendC::DataCopyExtParams(1, actual_n / 2 * sizeof(float), 0, 0, 0),
+                                     AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
+                AscendC::DataCopyPad(buf1_ub_tensor,
+                                     input_gm_tensor[out_imag_real_offset + offset / 2 + offset_loopc / 2],
+                                     AscendC::DataCopyExtParams(1, actual_n / 2 * sizeof(float), 0, 0, 0),
+                                     AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
 
                 AscendC::SetFlag<AscendC::HardEvent::MTE2_V>(event_id);
                 AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(event_id);
@@ -580,10 +661,14 @@ __aicore__ __inline__ void R2C_even(
                     // 一个UB块就能完成
                     // FI倒序
                     // todo GatherMask
-                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf4_ub_tensor.GetPhyAddr(0)), (__ubuf__ unsigned int *)reverse_index_ub_tensor.GetPhyAddr(0), index1 * UB_VEC_SIZE, 8, repeat);
+                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf4_ub_tensor.GetPhyAddr(0)),
+                            (__ubuf__ unsigned int *)reverse_index_ub_tensor.GetPhyAddr(0), index1 * UB_VEC_SIZE, 8,
+                            repeat);
                     // FR倒序
                     // todo GatherMask
-                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf5_ub_tensor.GetPhyAddr(0)), (__ubuf__ unsigned int *)reverse_index_ub_tensor.GetPhyAddr(0), index2 * UB_VEC_SIZE, 8, repeat);
+                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf5_ub_tensor.GetPhyAddr(0)),
+                            (__ubuf__ unsigned int *)reverse_index_ub_tensor.GetPhyAddr(0), index2 * UB_VEC_SIZE, 8,
+                            repeat);
                     AscendC::PipeBarrier<PIPE_V>();
                     // FI共轭
                     AscendC::Muls(buf4_ub_tensor, buf4_ub_tensor, -1.0f, vecMask, repeat, {1, 1, 8, 8});
@@ -594,17 +679,26 @@ __aicore__ __inline__ void R2C_even(
                     int64_t offset_loopc_rev = (N - 2) - offset_block;
                     AscendC::SetFlag<AscendC::HardEvent::V_MTE2>(event_id);
                     AscendC::WaitFlag<AscendC::HardEvent::V_MTE2>(event_id);
-                    AscendC::DataCopyPad(temp1_ub_tensor, input_gm_tensor[offset / 2 + offset_loopc_rev / 2], AscendC::DataCopyExtParams(1, actual_n / 2 * sizeof(float), 0, 0, 0), AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
-                    AscendC::DataCopyPad(temp2_ub_tensor, input_gm_tensor[out_imag_real_offset + offset / 2 + offset_loopc_rev / 2], AscendC::DataCopyExtParams(1, actual_n / 2 * sizeof(float), 0, 0, 0), AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
+                    AscendC::DataCopyPad(temp1_ub_tensor, input_gm_tensor[offset / 2 + offset_loopc_rev / 2],
+                                         AscendC::DataCopyExtParams(1, actual_n / 2 * sizeof(float), 0, 0, 0),
+                                         AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
+                    AscendC::DataCopyPad(temp2_ub_tensor, input_gm_tensor[out_imag_real_offset + offset / 2 +
+                                                                                     offset_loopc_rev / 2],
+                                         AscendC::DataCopyExtParams(1, actual_n / 2 * sizeof(float), 0, 0, 0),
+                                         AscendC::DataCopyPadExtParams<float>(false, 0, 0, 0));
 
                     AscendC::SetFlag<AscendC::HardEvent::MTE2_V>(event_id);
                     AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(event_id);
                     // 大于 UB_VEC_SIZE, 需要倒着读一块， 然后把这块倒着读回来参与计算
                     AscendC::PipeBarrier<PIPE_V>();
                     // FI 倒序
-                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf4_ub_tensor.GetPhyAddr(0)), (__ubuf__ unsigned int *)reverse_index_ub_tensor.GetPhyAddr(0), index4 * UB_VEC_SIZE, 8, repeat);
+                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf4_ub_tensor.GetPhyAddr(0)),
+                            (__ubuf__ unsigned int *)reverse_index_ub_tensor.GetPhyAddr(0), index4 * UB_VEC_SIZE, 8,
+                            repeat);
                     // FR 倒序
-                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf5_ub_tensor.GetPhyAddr(0)), (__ubuf__ unsigned int *)reverse_index_ub_tensor.GetPhyAddr(0), index3 * UB_VEC_SIZE, 8, repeat);
+                    vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf5_ub_tensor.GetPhyAddr(0)),
+                            (__ubuf__ unsigned int *)reverse_index_ub_tensor.GetPhyAddr(0), index3 * UB_VEC_SIZE, 8,
+                            repeat);
                     AscendC::PipeBarrier<PIPE_V>();
                     // FI共轭
                     AscendC::Muls(buf4_ub_tensor, buf4_ub_tensor, -1.0f, vecMask, repeat, {1, 1, 8, 8});
@@ -617,14 +711,20 @@ __aicore__ __inline__ void R2C_even(
                 // UB_BUF4：FI_REV;   UB_BUF5: FR_REV;   UB_BUF2:FR;    UB_BUF1:FI
                 // UB_BUF6: AI;   UB_BUF7: AR
                 // FR的计算
-                AscendC::Mul(temp1_ub_tensor, buf1_ub_tensor, MatrixA_Real_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8});
-                AscendC::Mul(temp2_ub_tensor, buf2_ub_tensor, MatrixA_Real_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8});
-                AscendC::Mul(buf1_ub_tensor, buf1_ub_tensor, MatrixA_Imag_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8});
-                AscendC::Mul(buf2_ub_tensor, buf2_ub_tensor, MatrixA_Imag_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8});
+                AscendC::Mul(temp1_ub_tensor, buf1_ub_tensor, MatrixA_Real_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8});
+                AscendC::Mul(temp2_ub_tensor, buf2_ub_tensor, MatrixA_Real_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8});
+                AscendC::Mul(buf1_ub_tensor, buf1_ub_tensor, MatrixA_Imag_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8});
+                AscendC::Mul(buf2_ub_tensor, buf2_ub_tensor, MatrixA_Imag_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8});
                 AscendC::PipeBarrier<PIPE_V>();
 
-                AscendC::Sub(buf1_ub_tensor, temp2_ub_tensor, buf1_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FR * AR - FI * AI
-                AscendC::Add(buf2_ub_tensor, temp1_ub_tensor, buf2_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FR * AI + FI * AR
+                AscendC::Sub(buf1_ub_tensor, temp2_ub_tensor, buf1_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FR * AR - FI * AI
+                AscendC::Add(buf2_ub_tensor, temp1_ub_tensor, buf2_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FR * AI + FI * AR
                 AscendC::PipeBarrier<PIPE_V>();
 
                 // B的计算
@@ -634,30 +734,41 @@ __aicore__ __inline__ void R2C_even(
                 // UB_BUF6: BI;   UB_BUF7: BR
                 // FrevR的计算
 
-                AscendC::Mul(temp1_ub_tensor, buf5_ub_tensor, MatrixB_Real_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FrevR * BR
-                AscendC::Mul(temp2_ub_tensor, buf4_ub_tensor, MatrixB_Real_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FrevI * BR
-                AscendC::Mul(buf5_ub_tensor, buf5_ub_tensor, MatrixB_Imag_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8});  // FrevR * BI
-                AscendC::Mul(buf4_ub_tensor, buf4_ub_tensor, MatrixB_Imag_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8});  // FrevI * BI
+                AscendC::Mul(temp1_ub_tensor, buf5_ub_tensor, MatrixB_Real_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FrevR * BR
+                AscendC::Mul(temp2_ub_tensor, buf4_ub_tensor, MatrixB_Real_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FrevI * BR
+                AscendC::Mul(buf5_ub_tensor, buf5_ub_tensor, MatrixB_Imag_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8});  // FrevR * BI
+                AscendC::Mul(buf4_ub_tensor, buf4_ub_tensor, MatrixB_Imag_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8});  // FrevI * BI
                 AscendC::PipeBarrier<PIPE_V>();
 
-                AscendC::Sub(buf4_ub_tensor, temp1_ub_tensor, buf4_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FrevR * BR - FrevI * BI
-                AscendC::Add(buf5_ub_tensor, temp2_ub_tensor, buf5_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FrevR * BI + FrevI * BR
+                AscendC::Sub(buf4_ub_tensor, temp1_ub_tensor, buf4_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FrevR * BR - FrevI * BI
+                AscendC::Add(buf5_ub_tensor, temp2_ub_tensor, buf5_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FrevR * BI + FrevI * BR
                 AscendC::PipeBarrier<PIPE_V>();
 
                 //  **********虚实结合***************
                 // A和B结果组合
-                AscendC::Add(buf1_ub_tensor, buf1_ub_tensor, buf4_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FR * AR - FI * AI
-                AscendC::Add(buf2_ub_tensor, buf2_ub_tensor, buf5_ub_tensor, vecMask, repeat, {1, 1, 1, 8, 8, 8}); // FR * AI + FI * AR
+                AscendC::Add(buf1_ub_tensor, buf1_ub_tensor, buf4_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FR * AR - FI * AI
+                AscendC::Add(buf2_ub_tensor, buf2_ub_tensor, buf5_ub_tensor, vecMask, repeat,
+                             {1, 1, 1, 8, 8, 8}); // FR * AI + FI * AR
                 AscendC::PipeBarrier<PIPE_V>();
                 // A/B 组合结果在 buf1/buf2（:654-655），经 vgather 按 output_index
                 // 从 buf1/buf2 收集全量实数谱到 buf4（:659），随后搬出（:665）
-                vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf4_ub_tensor.GetPhyAddr(0)), (__ubuf__ unsigned int *)vgather_index_ub_tensor.GetPhyAddr(0), index1 * UB_VEC_SIZE, 8, repeat_out);
+                vgather(reinterpret_cast<__ubuf__ uint32_t *>(buf4_ub_tensor.GetPhyAddr(0)),
+                        (__ubuf__ unsigned int *)vgather_index_ub_tensor.GetPhyAddr(0), index1 * UB_VEC_SIZE, 8,
+                        repeat_out);
                 AscendC::SetFlag<AscendC::HardEvent::V_MTE3>(event_id);
                 AscendC::WaitFlag<AscendC::HardEvent::V_MTE3>(event_id);
                 AscendC::SetFlag<AscendC::HardEvent::V_MTE2>(event_id);
                 //  **********搬出***************
 
-                AscendC::DataCopyPad(output_gm_tensor[offset_out + offset_loopc], buf4_ub_tensor, AscendC::DataCopyExtParams(1, actual_n * sizeof(float), 0, 0, 0));
+                AscendC::DataCopyPad(output_gm_tensor[offset_out + offset_loopc], buf4_ub_tensor,
+                                     AscendC::DataCopyExtParams(1, actual_n * sizeof(float), 0, 0, 0));
 
                 AscendC::SetFlag<AscendC::HardEvent::MTE3_V>(event_id);
                 ping = 1 - ping;
