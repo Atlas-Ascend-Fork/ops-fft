@@ -214,7 +214,7 @@ ACLFFT_API aclfftResult aclfftCreate(aclfftHandle* plan);
   *  @param[in] type FFT type.
   *  @param[in] batch Number of batched transforms to compute.
   *  @param[in] dimType Dimension direction, must be ACLFFT_HORIZONTAL or ACLFFT_VERTICAL.
-  *  @param[out] workSize Pointer to work area size (returned value).
+  *  @param[out] workSize Optional size in bytes. On success, a non-null output is set to zero. Unchanged on failure.
   */
  ACLFFT_API aclfftResult aclfftMakePlan1d(aclfftHandle plan,
                                           int          nx,
@@ -236,7 +236,7 @@ ACLFFT_API aclfftResult aclfftCreate(aclfftHandle* plan);
  *  @param[in] nx Number of elements in the x-direction (slow index).
  *  @param[in] ny Number of elements in the y-direction (fast index).
  *  @param[in] type FFT type.
- *  @param[out] workSize Pointer to work area size (returned value).
+ *  @param[out] workSize Optional size in bytes. On success, a non-null output is set to zero. Unchanged on failure.
  *
  *  @note 参数顺序与 aclfftPlan2d 相同（issue #266）：签名为
  *  (plan, batch, nx, ny, type, workSize)，batch 是第 2 个参数。
