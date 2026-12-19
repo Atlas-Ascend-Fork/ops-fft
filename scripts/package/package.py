@@ -369,7 +369,8 @@ def checksum_value(limit_value, release_dir):
     """
     功能描叙: 校验传入的文件或目录大小是否合格
     参数:
-    limit_value: limit.csv中的一行数据如[compiler/bin, 3976, 110%]
+    limit_value: limit.csv中的一行数据，第2列（下标1）为相对 release_dir 的路径，
+    第5列（下标4）为大小上限（单位 KB）
     返回值: True/False
     """
     path = os.path.join(release_dir, limit_value[1])
@@ -385,18 +386,21 @@ def checksum_value(limit_value, release_dir):
     if not os.path.exists(path):
         CommLog.cilog_warning("{0} doesn't exist, Please check limit.csv.".format(path))
         return True
+    # 只统计常规文件内容大小：目录项的 getsize 是文件系统元数据（ext4/xfs 上
+    # 每个目录 4096B，且随文件系统而异），不是包内容；此前把每层目录的元数据
+    # 计入总量，目录越多虚高越大，按 KB 标定的 limit 上限会被误穿（真实内容
+    # 未超限却报"size exceeds maximum"）。符号链接文件维持既有排除口径。
     size = 0
-    for root, dirs, files in os.walk(path):
-        size += os.path.getsize(root)
+    if os.path.isfile(path) and not os.path.islink(path):
+        size = os.path.getsize(path)
+    for root, _, files in os.walk(path):
         for f in files:
             filepath = os.path.join(root, f)
             if os.path.islink(filepath):
                 continue
             if not os.path.exists(filepath):
                 continue
-            size += os.path.getsize(os.path.join(root, f))
-    if size == 0:
-        size = os.path.getsize(path)
+            size += os.path.getsize(filepath)
     if size > max_value * 1024:
         CommLog.cilog_error(f"\n{path} size {size} bytes exceeds maximum {max_value * 1024} bytes")
         return False
