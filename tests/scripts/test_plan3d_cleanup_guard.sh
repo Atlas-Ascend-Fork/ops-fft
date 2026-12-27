@@ -73,6 +73,7 @@ int main()
 EOF
 
 g++ -std=c++17 \
+    -DACLFFT_EXPORTS \
     -I"$tmp_dir/stubs" \
     -I"$repo_root/include" \
     -I"$repo_root/lib" \
