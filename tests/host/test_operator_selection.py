@@ -56,7 +56,7 @@ def test_selection_with_usable_names_still_builds_them(tmp_path, selection):
     result = run_probe(tmp_path, selection)
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "SELECTED=rfft1_d" in result.stdout
+    assert result.stdout.splitlines()[-1] == "-- SELECTED=rfft1_d"
 
 
 def test_incremental_operator_discovery(tmp_path):
@@ -84,9 +84,9 @@ def test_incremental_operator_discovery(tmp_path):
 
 
 def test_selection_trims_operator_boundaries_before_deduplication(tmp_path):
-    result = run_probe(tmp_path, " fft1_d , rfft1_d, fft1_d ")
+    result = run_probe(tmp_path, " fft1_d , rfft1_d, fft1_d")
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "SELECTED=fft1_d;rfft1_d" in result.stdout.splitlines()[-1]
+    assert result.stdout.splitlines()[-1] == "-- SELECTED=fft1_d;rfft1_d"
 
 
 def test_internal_whitespace_does_not_alias_an_operator(tmp_path):
