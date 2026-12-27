@@ -27,6 +27,7 @@ def test_smoke_requires_at_least_one_changed_path(tmp_path, content):
     result = subprocess.run(
         [bash, "scripts/ci/run_smoke.sh", str(paths)],
         cwd=ROOT,
+        env=dict(os.environ, CDPATH="."),
         capture_output=True,
         text=True,
         timeout=15,

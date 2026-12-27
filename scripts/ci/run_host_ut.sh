@@ -9,7 +9,7 @@
 # Run all Host pytest/bash regressions without an NPU, bounded by a wall-clock deadline.
 set -euo pipefail
 
-ROOT_PATH=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+ROOT_PATH=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 PYTHON_BIN=${PYTHON:-python3}
 case "$PYTHON_BIN" in
     /*|[a-zA-Z]:/*) ;;

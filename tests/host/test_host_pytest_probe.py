@@ -38,6 +38,7 @@ def test_final_pytest_probe_uses_host_environment_and_propagates_failure(tmp_pat
         cwd=tmp_path,
         env=dict(
             os.environ,
+            CDPATH=".",
             PYTHON="./python-probe",
             LD_LIBRARY_PATH="sdk/lib",
             TORCH_DEVICE_BACKEND_AUTOLOAD="1",

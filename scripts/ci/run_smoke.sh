@@ -16,7 +16,7 @@ case "${sdk_path//\\//}" in
     *) export ASCEND_HOME_PATH="$PWD/$ASCEND_HOME_PATH" ;;
 esac
 
-ROOT_PATH=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+ROOT_PATH=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 PYTHON_BIN=${PYTHON:-python3}
 if [[ "${PYTHON_BIN}" == */* && "${PYTHON_BIN}" != /* && "${PYTHON_BIN}" != [a-zA-Z]:* ]]; then
     PYTHON_BIN="${PWD}/${PYTHON_BIN}"

@@ -55,6 +55,7 @@ def test_missing_binary_requires_all_selected_skips(tmp_path, skips, expected):
             PYTHON_BIN=sys.executable,
             ASCEND_HOME_PATH=str(tmp_path),
             SMOKE_TEST_TIMEOUT_SECONDS="420",
+            CDPATH=".",
             SKIPS=skips,
         ),
         capture_output=True,

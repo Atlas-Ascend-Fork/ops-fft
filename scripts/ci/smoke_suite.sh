@@ -11,7 +11,7 @@ set -euo pipefail
 
 : "${SOC_VERSION:?required}" "${DEVICE_ID:?required}" "${PYTHON_BIN:?required}"
 : "${SMOKE_TEST_TIMEOUT_SECONDS:?required}"
-ROOT_PATH=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+ROOT_PATH=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "${ROOT_PATH}"
 # all_ops_test links every enabled operator library; operator suites also call
 # sibling public APIs (fft1_d tests exercise rfft1_d/irfft1_d and vice versa).
