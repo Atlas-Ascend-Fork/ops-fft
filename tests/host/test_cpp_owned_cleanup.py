@@ -147,7 +147,10 @@ def test_repeated_case_cannot_hide_failed_callback(runner, tmp_path):
     assert result.stdout.count("NPU execution failed") == 1
 
 
-@pytest.mark.parametrize("name", ["", "   ", "first,second", " fft_case"])
+@pytest.mark.parametrize(
+    "name",
+    ["", "   ", "first,second", " fft_case", ".", "..", "../other", "dir/case", r"..\other", "C:other", "case:1"],
+)
 def test_invalid_batch_name_does_not_launch_generator(runner, tmp_path, name):
     data = tmp_path / "selected/tests/selected_data"
     data.mkdir(parents=True)
@@ -156,5 +159,19 @@ def test_invalid_batch_name_does_not_launch_generator(runner, tmp_path, name):
                FIXTURE_CASE_NAME=name)
     result = subprocess.run([str(runner)], env=env, capture_output=True, text=True, check=False)
     assert not (data / "ran").exists()
+    assert result.returncode == 1
+    assert "Invalid batch case name" in result.stdout
+
+
+def test_path_traversal_case_name_preserves_outside_files(runner, tmp_path):
+    data = tmp_path / "selected/tests/selected_data"
+    data.mkdir(parents=True)
+    outside = tmp_path / "selected/tests/other_output.bin"
+    outside.write_bytes(b"preserve outside data_dir")
+    (data / "gen_data.py").write_text("raise SystemExit(1)\n", encoding="utf-8")
+    env = dict(os.environ, OPS_FFT_TEST_DATA_ROOT=str(tmp_path), OPS_FFT_TEST_FILTER="selected",
+               FIXTURE_CASE_NAME="../other")
+    result = subprocess.run([str(runner)], env=env, capture_output=True, text=True, check=False)
+    assert outside.exists() and outside.read_bytes() == b"preserve outside data_dir"
     assert result.returncode == 1
     assert "Invalid batch case name" in result.stdout

@@ -518,7 +518,8 @@ inline BatchCompareOutcome BatchCompareAllData(const std::string& data_dir,
 
 inline bool IsBatchCaseNameValid(const std::string& name) {
     const char* whitespace = " \t\r\n\v\f";
-    return !name.empty() && name.find(',') == std::string::npos &&
+    return !name.empty() && name != "." && name != ".." &&
+           name.find_first_of(",/\\:") == std::string::npos &&
            name.find_first_not_of(whitespace) == 0 &&
            name.find_last_not_of(whitespace) == name.size() - 1;
 }
