@@ -15,7 +15,8 @@ set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 source_file="${repo_root}/src/fft1_d/arch32/fft_b/fft1_d_b.cpp"
-grep -q 'InitRadixB' "$source_file" && grep -q 'SCRATCH_SIZES_B' "$source_file"
+grep -q 'InitRadixB' "$source_file" || { echo "FAIL: InitRadixB missing" >&2; exit 1; }
+grep -q 'SCRATCH_SIZES_B' "$source_file" || { echo "FAIL: SCRATCH_SIZES_B missing" >&2; exit 1; }
 if ! command -v g++ >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
     printf 'test_fft1d_b_host_tables_contract: SKIP (g++/python3 required)\n'; exit 0
 fi
