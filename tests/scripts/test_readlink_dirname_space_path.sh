@@ -24,6 +24,7 @@ trap 'rm -rf "${tmpdir}"' EXIT
 
 space_dir="${tmpdir}/dir with spaces"
 mkdir -p "${space_dir}"
+expected_dir=$(readlink -f -- "${space_dir}")
 
 check_curpath_formula() {
     local file="$1" line output count=0
@@ -34,8 +35,8 @@ check_curpath_formula() {
             printf 'printf "%%s" "${curpath}"\n'
         } > "${space_dir}/probe.sh"
         output=$(bash "${space_dir}/probe.sh" 2>/dev/null || true)
-        if [ "${output}" != "${space_dir}" ]; then
-            echo "expected curpath=${space_dir}, got: ${output} (expression #${count} from ${file})" >&2
+        if [ "${output}" != "${expected_dir}" ]; then
+            echo "expected curpath=${expected_dir}, got: ${output} (expression #${count} from ${file})" >&2
             exit 1
         fi
     done < <(grep 'curpath=' "${file}" | sed 's/^[[:space:]]*//')
