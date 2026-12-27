@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -19,8 +20,6 @@ PACKAGES = ("runtime", "opbase", "metadef", "ge-compiler", "bisheng-compiler", "
 
 
 def test_unknown_package_cannot_pass_dependency_gate(tmp_path):
-    import sys
-
     cmake = shutil.which("cmake") or pytest.skip("CMake is required")
     script = tmp_path / "unknown.cmake"
     script.write_text(
@@ -37,8 +36,6 @@ def test_unknown_package_cannot_pass_dependency_gate(tmp_path):
 
 
 def test_dependency_gate_never_ignores_second_package(tmp_path):
-    import sys
-
     cmake = shutil.which("cmake") or pytest.skip("CMake required")
     script = tmp_path / "multiple.cmake"
     script.write_text(
@@ -85,14 +82,14 @@ def test_dependency_check_uses_selected_sdk(tmp_path, cmake_source, selected_ver
     write_sdk(other, "9.0.0" if selected_version == "8.4.0" else "8.4.0")
     script = tmp_path / "check.cmake"
     script.write_text(
-        f'include("{ROOT / "cmake/func.cmake"}")\n'
-        f'include("{ROOT / "version.cmake"}")\n'
+        f'include("{ROOT.as_posix()}/cmake/func.cmake")\n'
+        f'include("{ROOT.as_posix()}/version.cmake")\n'
         "check_pkg_build_deps(ops_fft)\n", encoding="utf-8")
     env = os.environ.copy()
     env.pop("ASCEND_HOME_PATH", None)
     if environment != "unset":
         env["ASCEND_HOME_PATH"] = {"empty": "", "matching": str(selected), "other": str(other)}[environment]
-    command = [cmake]
+    command = [cmake, f"-DOPS_FFT_PYTHON_EXECUTABLE={sys.executable}"]
     if cmake_source != "unset":
         cmake_paths = {"selected": str(selected), "empty": "", "missing": str(tmp_path / "missing sdk")}
         command.append(f"-DASCEND_HOME_PATH={cmake_paths.get(cmake_source)}")
@@ -102,6 +99,8 @@ def test_dependency_check_uses_selected_sdk(tmp_path, cmake_source, selected_ver
     assert (result.returncode == 0) == success, result.stdout + result.stderr
     if not success and selected_version == "8.4.0" and cmake_source != "missing":
         assert "runtime version is 8.4.0" in result.stderr
+    if cmake_source in ("unset", "empty") and environment in ("unset", "empty"):
+        assert "Missing Ascend install path" in result.stderr
     if cmake_source == "missing":
         assert "missing sdk" in result.stderr
 
@@ -159,8 +158,6 @@ def test_package_fields_do_not_expand_into_lists(tmp_path, declaration):
 
 
 def test_dependency_gate_locates_its_scripts_outside_source_tree(tmp_path):
-    import sys
-
     cmake = shutil.which("cmake") or pytest.skip("CMake required")
     sdk = tmp_path / "test sdk"
     write_sdk(sdk, "9.0.0")
