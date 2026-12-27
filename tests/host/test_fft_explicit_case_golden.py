@@ -10,7 +10,6 @@ from pathlib import Path
 import sys
 
 import numpy as np
-import pytest
 
 
 SOURCE = Path(__file__).resolve().parents[2] / 'src/common/host/test_helper.py'

@@ -24,7 +24,7 @@ from functools import partial
 from io import StringIO
 from pathlib import PureWindowsPath
 from itertools import chain
-from operator import attrgetter, itemgetter, methodcaller
+from operator import attrgetter, methodcaller
 from typing import (
     Any, Callable, Dict, Iterable, Iterator, List, NamedTuple, Optional, Set, Tuple, Union
 )
