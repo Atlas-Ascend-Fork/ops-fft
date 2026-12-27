@@ -541,6 +541,17 @@ inline bool ValidateBatchCases(const std::vector<CaseT>& cases, TestStats& stats
     return true;
 }
 
+template <typename CaseT>
+inline bool HasUnexplainedCompareExit(const BatchCompareOutcome& compare, const std::vector<CaseT>& cases) {
+    // A normal mismatch exits 1 and already has a failed case. A nonzero exit
+    // with only PASS results would otherwise go unreported in the test stats.
+    return compare.scriptExit != 0 &&
+        std::all_of(cases.begin(), cases.end(), [&compare](const CaseT& tc) {
+            const auto it = compare.cases.find(tc.name);
+            return it != compare.cases.end() && it->second.passed;
+        });
+}
+
 // Generic batch test runner: gen all → run all → compare all → report → cleanup
 // CaseT: test case struct type (must have .name field)
 // RunFunc: bool(aclrtStream, const CaseT&) — returns true on NPU success
@@ -575,6 +586,7 @@ inline void RunBatchTests(aclrtStream stream, TestStats& stats,
 
     auto compare = BatchCompareAllData(data_dir, cases_arg);
     const auto& compare_results = compare.cases;
+    const bool inconsistentExit = HasUnexplainedCompareExit(compare, cases);
 
     for (size_t i = 0; i < cases.size(); ++i) {
         const auto& tc = cases[i];
@@ -596,7 +608,9 @@ inline void RunBatchTests(aclrtStream stream, TestStats& stats,
             }
             continue;
         }
-        if (it->second.passed) {
+        if (inconsistentExit) {
+            TEST_CASE_FAIL_DETAIL(stats, tc.name, "Comparison script exited " + std::to_string(compare.scriptExit));
+        } else if (it->second.passed) {
             TEST_CASE_PASS_DETAIL(stats, tc.name, it->second.detail);
         } else {
             TEST_CASE_FAIL_DETAIL(stats, tc.name, it->second.detail);

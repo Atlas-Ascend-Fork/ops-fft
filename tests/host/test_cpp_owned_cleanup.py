@@ -28,6 +28,7 @@ void run_selected(aclrtStream stream, OpsFftTest::TestStats& stats) {
     std::vector<Case> cases;
     const char* name = std::getenv("FIXTURE_CASE_NAME");
     if (!std::getenv("FIXTURE_EMPTY_BATCH")) cases.push_back({name ? name : "fft_case"});
+    if (std::getenv("FIXTURE_SECOND_CASE")) cases.push_back({"other"});
     OpsFftTest::RunBatchTests(stream, stats, "selected", cases,
         [](aclrtStream, const Case&) { return std::getenv("FIXTURE_RUN_FAIL") == nullptr; });
 }
@@ -134,6 +135,37 @@ def test_batch_comparison_preserves_failure(runner, tmp_path, first, second):
     env.pop("FIXTURE_RUN_FAIL", None)
     result = subprocess.run([str(runner)], env=env, capture_output=True, check=False)
     assert result.returncode == 1
+
+
+@pytest.mark.parametrize("exit_code", [1, 3])
+def test_comparison_cannot_exit_unsuccessfully_after_all_pass(runner, tmp_path, exit_code):
+    data = tmp_path / "selected/tests/selected_data"
+    data.mkdir(parents=True)
+    (data / "gen_data.py").write_text("pass\n", encoding="utf-8")
+    (data / "compare_data.py").write_text(
+        f"print('[PASS] fft_case: fixture')\nraise SystemExit({exit_code})\n", encoding="utf-8"
+    )
+    env = dict(os.environ, OPS_FFT_TEST_DATA_ROOT=str(tmp_path), OPS_FFT_TEST_FILTER="selected")
+    result = subprocess.run([str(runner)], env=env, capture_output=True, text=True, check=False)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert f"Comparison script exited {exit_code}" in result.stdout
+    assert "[PASS] fixture" not in result.stdout
+
+
+def test_comparison_exit_one_preserves_individual_results(runner, tmp_path):
+    data = tmp_path / "selected/tests/selected_data"
+    data.mkdir(parents=True)
+    (data / "gen_data.py").write_text("pass\n", encoding="utf-8")
+    (data / "compare_data.py").write_text(
+        "print('[PASS] fft_case: valid')\nprint('[FAIL] other: mismatch')\nraise SystemExit(1)\n",
+        encoding="utf-8",
+    )
+    env = dict(os.environ, OPS_FFT_TEST_DATA_ROOT=str(tmp_path), OPS_FFT_TEST_FILTER="selected",
+               FIXTURE_SECOND_CASE="1")
+    result = subprocess.run([str(runner)], env=env, capture_output=True, text=True, check=False)
+    assert result.returncode == 1
+    assert "[PASS] valid" in result.stdout
+    assert "[FAIL] mismatch" in result.stdout
 
 
 def test_repeated_case_cannot_hide_failed_callback(runner, tmp_path):
