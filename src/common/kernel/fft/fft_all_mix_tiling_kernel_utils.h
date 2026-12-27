@@ -45,21 +45,21 @@ inline __aicore__ void InitTilingData(const __gm__ uint8_t *p_tilingdata, OpsFft
     int32_t tilingBlockNum = (sizeof(OpsFft::FftAllMixTilingData) + 31) / 32;
     copy_gm_to_ubuf(((__ubuf__ uint8_t *)tilingdata_in_ub), p_tilingdata, 0, 1, tilingBlockNum, 0, 0);
     AscendC::PipeBarrier<PIPE_ALL>();
-    tilingdata->batchSize = (*(const __gm__ int64_t *)((__ubuf__ uint8_t *)tilingdata_in_ub + batch_size_offset));
-    tilingdata->fftN = (*(const __gm__ int64_t *)((__ubuf__ uint8_t *)tilingdata_in_ub + fftN_offset));
+    tilingdata->batchSize = (*(const __ubuf__ int64_t *)((__ubuf__ uint8_t *)tilingdata_in_ub + batch_size_offset));
+    tilingdata->fftN = (*(const __ubuf__ int64_t *)((__ubuf__ uint8_t *)tilingdata_in_ub + fftN_offset));
     tilingdata->radixListLen =
-        (*(const __gm__ int32_t *)((__ubuf__ uint8_t *)tilingdata_in_ub + radix_list_len_offset));
-    tilingdata->isInverse = (*(const __gm__ int32_t *)((__ubuf__ uint8_t *)tilingdata_in_ub + is_inverse_offset));
+        (*(const __ubuf__ int32_t *)((__ubuf__ uint8_t *)tilingdata_in_ub + radix_list_len_offset));
+    tilingdata->isInverse = (*(const __ubuf__ int32_t *)((__ubuf__ uint8_t *)tilingdata_in_ub + is_inverse_offset));
     tilingdata->workspaceOffsets[0] =
-        (*(const __gm__ int64_t *)((__ubuf__ uint8_t *)tilingdata_in_ub + workspace_offsets_offset));
-    tilingdata->workspaceOffsets[1] =
-        (*(const __gm__ int64_t *)((__ubuf__ uint8_t *)tilingdata_in_ub + workspace_offsets_offset + sizeof(int64_t)));
-    tilingdata->workspaceOffsets[2] = (*(const __gm__ int64_t *)((__ubuf__ uint8_t *)tilingdata_in_ub +
-                                                                 workspace_offsets_offset + sizeof(int64_t) * 2));
-    tilingdata->workspaceOffsets[3] = (*(const __gm__ int64_t *)((__ubuf__ uint8_t *)tilingdata_in_ub +
-                                                                 workspace_offsets_offset + sizeof(int64_t) * 3));
-    tilingdata->workspaceOffsets[4] = (*(const __gm__ int64_t *)((__ubuf__ uint8_t *)tilingdata_in_ub +
-                                                                 workspace_offsets_offset + sizeof(int64_t) * 4));
+        (*(const __ubuf__ int64_t *)((__ubuf__ uint8_t *)tilingdata_in_ub + workspace_offsets_offset));
+    tilingdata->workspaceOffsets[1] = (*(const __ubuf__ int64_t *)((__ubuf__ uint8_t *)tilingdata_in_ub +
+                                                                   workspace_offsets_offset + sizeof(int64_t)));
+    tilingdata->workspaceOffsets[2] = (*(const __ubuf__ int64_t *)((__ubuf__ uint8_t *)tilingdata_in_ub +
+                                                                   workspace_offsets_offset + sizeof(int64_t) * 2));
+    tilingdata->workspaceOffsets[3] = (*(const __ubuf__ int64_t *)((__ubuf__ uint8_t *)tilingdata_in_ub +
+                                                                   workspace_offsets_offset + sizeof(int64_t) * 3));
+    tilingdata->workspaceOffsets[4] = (*(const __ubuf__ int64_t *)((__ubuf__ uint8_t *)tilingdata_in_ub +
+                                                                   workspace_offsets_offset + sizeof(int64_t) * 4));
     AscendC::PipeBarrier<PIPE_ALL>();
 #endif
 }
