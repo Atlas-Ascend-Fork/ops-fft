@@ -49,13 +49,18 @@ if [ -e /usr/local/Ascend/ops_fft/version.info ]; then
 else
     noinfo_script_dir="${tmpdir}/share/info/other/script"
     mkdir -p "${noinfo_script_dir}"
-    cp "${repo_root}/scripts/package/ops_fft/scripts/ver_check.sh" "${noinfo_script_dir}/ver_check.sh"
-    cp "${repo_root}/scripts/package/ops_fft/scripts/opp_common.sh" "${noinfo_script_dir}/opp_common.sh"
+    # 复用完整脚本包（含 common_func.inc）并向 stdin 喂入 "y"，避免缺库提前 exit 1 或
+    # read EOF 掩盖 check_opp_version_file 回退后的穿透执行。
+    cp "${pkg_script_dir}/"* "${noinfo_script_dir}/"
     rc=0
     noinfo_log="${tmpdir}/noinfo.log"
-    bash "${noinfo_script_dir}/ver_check.sh" "--checkpath=${atc_dir}" < /dev/null > "${noinfo_log}" 2>&1 || rc=$?
+    bash "${noinfo_script_dir}/ver_check.sh" "--checkpath=${atc_dir}" <<< "y" > "${noinfo_log}" 2>&1 || rc=$?
     [ "${rc}" != "0" ] || { echo "FAIL: ver_check.sh succeeded with own version.info missing"; exit 1; }
     grep -q "version.info not exists" "${noinfo_log}" || { echo "FAIL: missing deterministic error message"; exit 1; }
+    if grep -Eq "common_func\.inc|do you want to continue|check successfully" "${noinfo_log}"; then
+        echo "FAIL: ver_check.sh fell through past missing own version.info check"
+        exit 1
+    fi
 fi
 
 # issue #779：仅含空白的 checkpath 拆分后没有组件，必须与空路径一样非零失败。
