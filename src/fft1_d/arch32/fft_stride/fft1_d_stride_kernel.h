@@ -12,6 +12,9 @@
 #define FFT1_D_STRIDE_KERNEL_H
 
 #include "kernel/fft_common_kernel.h"
+// tiling 入口校验抽取独立头（issue #1156，对齐 fft1_d_b_tiling_guard.h 先例）：
+// 校验函数与内核体共用，宿主负向单测仅需编译 guard 头
+#include "fft1_d_stride_tiling_guard.h"
 
 namespace FFT1DStrideKernel {
 
@@ -671,27 +674,6 @@ __aicore__ __inline__ void TransposeAndMatmul(__gm__ float *__restrict__ gm_c, _
     WAIT_FLAG(FIX, M, EVENT_ID1);
 
     PIPE_BARRIER(ALL);
-}
-
-__aicore__ inline bool ValidateFft1DStrideTiling(const __gm__ int32_t *tiling_para)
-{
-    const int32_t batch_size = tiling_para[0];
-    const int32_t fft_length = tiling_para[1];
-    const int32_t fft_stride = tiling_para[2];
-    const int32_t iter_count = tiling_para[4];
-    const int32_t S0 = tiling_para[10];
-    const int32_t maxS0 = static_cast<int32_t>(UB_BUF_REAL1_OFFSET / (COMPLEX_DOUBLE * sizeof(float)));
-    if (batch_size <= 0 || fft_length <= 0 || fft_stride <= 0 || iter_count <= 0 || iter_count > 5 ||
-        S0 <= 0 || S0 > maxS0 || static_cast<int64_t>(AscendC::GetBlockNum()) <= 0 ||
-        static_cast<int64_t>(AscendC::GetTaskRation()) <= 0) {
-        return false;
-    }
-    for (int32_t i = 0; i < iter_count; i++) {
-        if (tiling_para[5 + i] <= 0) {
-            return false;
-        }
-    }
-    return true;
 }
 
 extern "C" __global__ __aicore__ void fft_stride(__gm__ uint8_t *__restrict__ ffts_addr,
