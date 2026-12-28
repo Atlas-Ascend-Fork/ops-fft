@@ -301,8 +301,10 @@ parse_operators() {
     if [ "$ops_str" = "all" ]; then
         echo "all"
     else
-        IFS=',' read -ra OPS <<< "$ops_str"
-        printf '%s\n' "${OPS[@]}"
+        # 末尾补 "," 保留尾随空段（如 "fft1_d,"），避免 read -ra 吞掉空算子名
+        local ops_arr=()
+        IFS=',' read -ra ops_arr <<< "${ops_str},"
+        printf '%s\n' "${ops_arr[@]}"
     fi
 }
 
@@ -320,12 +322,27 @@ get_available_operators() {
 
 # 验证指定的算子是否存在
 validate_operators() {
-    local ops=($1)
+    local ops=("$@")
     local available_ops=($(get_available_operators))
     local invalid_ops=()
+    local op=""
+    local found=false
+    local avail_op=""
+
+    if [ ${#ops[@]} -eq 0 ]; then
+        log_error "--ops requires a non-empty operator list; use --ops=all to build all operators"
+        exit 1
+    fi
 
     for op in "${ops[@]}"; do
-        local found=false
+        op="${op#"${op%%[![:space:]]*}"}"
+        op="${op%"${op##*[![:space:]]}"}"
+        if [ -z "$op" ]; then
+            local empty_err="--ops contains an empty operator name;"
+            log_error "${empty_err} remove leading, trailing, or consecutive commas"
+            exit 1
+        fi
+        found=false
         for avail_op in "${available_ops[@]}"; do
             if [ "$op" = "$avail_op" ]; then
                 found=true
@@ -605,17 +622,36 @@ resolve_path() {
     fi
 }
 
+# 校验并规范化 --ops 参数值，拒绝空列表与空算子段
+normalize_ops_argument() {
+    local raw_ops="$1"
+    local normalized_ops=""
+    normalized_ops=$(printf '%s' "${raw_ops}" | LC_ALL=C tr -d ',[:space:]')
+    if [ -z "${normalized_ops}" ]; then
+        log_error "--ops requires a non-empty operator list; use --ops=all to build all operators"
+        exit 1
+    fi
+    local trimmed_ops=""
+    trimmed_ops=$(
+        printf '%s' "${raw_ops}" | LC_ALL=C sed -E \
+            's/^[[:space:]]+//; s/[[:space:]]+$//; s/[[:space:]]*,[[:space:]]*/,/g'
+    )
+    case ",${trimmed_ops}," in
+        *,,*)
+            local empty_err="--ops contains an empty operator name;"
+            log_error "${empty_err} remove leading, trailing, or consecutive commas"
+            exit 1
+            ;;
+    esac
+    BUILD_OPERATORS="${trimmed_ops}"
+}
+
 # 解析命令行参数
 parse_arguments() {
     while [[ $# -gt 0 ]]; do
         case $1 in
             --ops=*)
-                # 提取等号后的值
-                BUILD_OPERATORS="${1#*=}"
-                if [ -z "${BUILD_OPERATORS}" ]; then
-                    log_error "--ops requires a non-empty operator list; use --ops=all to build all operators"
-                    exit 1
-                fi
+                normalize_ops_argument "${1#*=}"
                 shift
                 ;;
             --run)
@@ -859,13 +895,14 @@ main() {
     # 原内联拆分与死函数 parse_operators 同构两处维护，收敛为函数单点实现）
     # 兼容 bash 3.2（issue #332）：mapfile 是 bash 4.0+ 内建，macOS 自带
     # /bin/bash 3.2 下报 command not found（127）直接中断构建；改用 while
-    # read 循环填充数组（parse_operators 输出无尾随空行，POSIX 兼容写法）
+    # read 循环填充数组（parse_operators 保留末尾逗号对应的空行交由
+    # validate_operators 报错，POSIX 兼容写法）
     OPS=()
     while IFS= read -r op_line; do
         OPS+=("$op_line")
     done < <(parse_operators "$BUILD_OPERATORS")
     if [ "$BUILD_OPERATORS" != "all" ]; then
-        validate_operators "${OPS[*]}"
+        validate_operators "${OPS[@]}"
     fi
 
     # 显示执行计划

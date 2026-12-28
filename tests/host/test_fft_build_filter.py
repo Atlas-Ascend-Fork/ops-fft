@@ -207,5 +207,130 @@ class BuildFilterTest(unittest.TestCase):
                     self.assertEqual(build_res.returncode, 0, build_res.stdout + build_res.stderr)
 
 
+def _run_build_ops(ops_arg: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["bash", str(BUILD_SCRIPT), f"--ops={ops_arg}", "--help"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _parse_and_validate_call(ops_value: str) -> str:
+    return (
+        "OPS=()\n"
+        "while IFS= read -r line; do\n"
+        '    OPS+=("$line")\n'
+        f'done < <(parse_operators "{ops_value}")\n'
+        'validate_operators "${OPS[@]}"'
+    )
+
+
+def _run_operator_helpers(call: str) -> subprocess.CompletedProcess:
+    build_text = BUILD_SCRIPT.read_text(encoding="utf-8")
+    # Extract parse_operators..validate_operators without running main
+    start = build_text.index("parse_operators()")
+    end = build_text.index("clean_build()")
+    snippet = build_text[start:end]
+    script = (
+        "#!/bin/bash\n"
+        "set -euo pipefail\n"
+        'log_info() { echo "$*"; }\n'
+        'log_error() { echo "[ERROR] $*" >&2; }\n'
+        f"{snippet}\n"
+        "get_available_operators() { echo fft1_d; echo rfft1_d; }\n"
+        f"{call}\n"
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        helper_path = Path(tmp) / "run_ops_helper.sh"
+        helper_path.write_text(script, encoding="utf-8", newline="\n")
+        return subprocess.run(
+            ["bash", str(helper_path)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+
+EMPTY_SEGMENT_OPS_CASES = (
+    "fft1_d,",
+    "fft1_d, ",
+    ",fft1_d",
+    " , fft1_d",
+    "fft1_d,,rfft1_d",
+    "fft1_d, , rfft1_d",
+)
+
+
+class BuildOpsValidationTest(unittest.TestCase):
+    def test_empty_and_separator_only_ops_are_rejected(self):
+        for ops_arg in ("", ",", ",,,", "   ", ", ,"):
+            with self.subTest(ops_arg=ops_arg):
+                result = _run_build_ops(ops_arg)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 1, output)
+                self.assertIn(
+                    "--ops requires a non-empty operator list",
+                    output,
+                )
+
+    def test_empty_segment_ops_are_rejected(self):
+        for ops_arg in EMPTY_SEGMENT_OPS_CASES:
+            with self.subTest(ops_arg=ops_arg):
+                result = _run_build_ops(ops_arg)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 1, output)
+                self.assertIn(
+                    "--ops contains an empty operator name",
+                    output,
+                )
+
+    def test_validate_operators_rejects_empty_array_and_empty_element(self):
+        empty_list_msg = "--ops requires a non-empty operator list"
+        empty_name_msg = "--ops contains an empty operator name"
+        cases = (
+            ("empty_list", "validate_operators", empty_list_msg),
+            ("single_empty_arg", 'validate_operators ""', empty_name_msg),
+            (
+                "whitespace_only_arg",
+                'validate_operators "fft1_d" "   "',
+                empty_name_msg,
+            ),
+            (
+                "trailing_empty_from_parse",
+                _parse_and_validate_call("fft1_d,"),
+                empty_name_msg,
+            ),
+        )
+        for label, call, expected_msg in cases:
+            with self.subTest(case=label):
+                result = _run_operator_helpers(call)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 1, output)
+                self.assertIn(expected_msg, output)
+
+    def test_validate_operators_accepts_valid_and_spaced_lists(self):
+        cases = (
+            ("single_op", "validate_operators fft1_d"),
+            ("multi_ops", "validate_operators fft1_d rfft1_d"),
+            (
+                "spaced_ops_from_parse",
+                _parse_and_validate_call("fft1_d, rfft1_d"),
+            ),
+        )
+        for label, call in cases:
+            with self.subTest(case=label):
+                result = _run_operator_helpers(call)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 0, output)
+
+    def test_valid_ops_still_accepted(self):
+        for ops_arg in ("all", "fft1_d", "fft1_d,rfft1_d", "fft1_d, rfft1_d"):
+            with self.subTest(ops_arg=ops_arg):
+                result = _run_build_ops(ops_arg)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 0, output)
+
+
 if __name__ == "__main__":
     unittest.main()
