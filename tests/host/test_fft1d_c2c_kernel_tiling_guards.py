@@ -133,6 +133,44 @@ int main()
     FillTiling(tiling, 2, 0, 2, goodR, goodM, 2);
     assert(RunCase(tiling) == 0);
 
+    // Reject oversized factor product (would overflow workspace buffer)
+    const int32_t bigR[2] = {4, 4};
+    FillTiling(tiling, 2, 4, 2, bigR, goodM, 2);
+    assert(RunCase(tiling) == 0);
+
+    // Reject huge radices that would overflow int64 tempBatch multiplication
+    const int32_t hugeR[4] = {1000000, 1000000, 1000000, 1000000};
+    const int64_t unitM[4] = {1, 1, 1, 1};
+    FillTiling(tiling, 2, 4, 4, hugeR, unitM, 4);
+    assert(RunCase(tiling) == 0);
+
+    // Reject truncated factorization (product != fftN)
+    const int64_t truncM[2] = {4, 2};
+    FillTiling(tiling, 2, 8, 2, goodR, truncM, 2);
+    assert(RunCase(tiling) == 0);
+
+    // Reject mismatched M_arr stride chain
+    const int64_t badM[2] = {1, 1};
+    FillTiling(tiling, 2, 4, 2, goodR, badM, 2);
+    assert(RunCase(tiling) == 0);
+
+    // Reject degenerate radix == 1 and fftN == 1
+    const int32_t oneR[2] = {1, 4};
+    const int64_t oneM[2] = {4, 1};
+    FillTiling(tiling, 2, 4, 2, oneR, oneM, 2);
+    assert(RunCase(tiling) == 0);
+
+    const int32_t singleR[1] = {1};
+    const int64_t singleM[1] = {1};
+    FillTiling(tiling, 2, 1, 1, singleR, singleM, 1);
+    assert(RunCase(tiling) == 0);
+
+    // Positive control: valid 3-stage mixed-radix factorization (2 * 3 * 5 == 30)
+    const int32_t mixR[3] = {2, 3, 5};
+    const int64_t mixM[3] = {15, 5, 1};
+    FillTiling(tiling, 2, 30, 3, mixR, mixM, 3);
+    assert(RunCase(tiling) == 8);
+
     std::cout << "C2C_TILING_GUARD_PASS\n";
     return 0;
 }

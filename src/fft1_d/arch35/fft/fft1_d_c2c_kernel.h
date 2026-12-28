@@ -251,15 +251,29 @@ __aicore__ inline bool ValidateC2CTilingParams(
     __gm__ int32_t * __restrict__ gmRadixArr,
     __gm__ int64_t * __restrict__ gmMArr)
 {
-    if (batchSize <= 0 || fftN <= 0 || radixListLen <= 0 || radixListLen > MAX_FFT_STAGES) {
+    if (batchSize <= 0 || fftN <= 1 || radixListLen <= 0 || radixListLen > MAX_FFT_STAGES) {
         return false;
     }
+    if (gmRadixArr == nullptr || gmMArr == nullptr) {
+        return false;
+    }
+    int64_t remaining = fftN;
     for (int32_t step = 0; step < radixListLen; step++) {
-        if (gmRadixArr[step] <= 0 || gmMArr[step] <= 0) {
+        const int64_t radix = static_cast<int64_t>(gmRadixArr[step]);
+        const int64_t mVal = gmMArr[step];
+        if (radix == 0 || radix < 2 || mVal <= 0) {
             return false;
         }
+        if ((remaining % radix) != 0) {
+            return false;
+        }
+        const int64_t expectedM = remaining / radix;
+        if (mVal != expectedM) {
+            return false;
+        }
+        remaining = expectedM;
     }
-    return true;
+    return remaining == 1;
 }
 
 __aicore__ inline void FftC2CKernelMultiCore::Init(
