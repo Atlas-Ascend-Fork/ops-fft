@@ -579,6 +579,12 @@ __aicore__ __inline__ void SeparateRIwithCalculation(__gm__ float *__restrict__ 
     // restrict M to 4 (radix 2)
     int32_t N0 = 2048;  // 2 * (2048 * 2) * 4B = 32KB
 
+    // 除零守卫补齐（issue #1162，同文件同形态收敛）：batchSize 为批内索引分解除数，
+    // guard 已保证 iBatch ≥ 1，非法 tiling 到达即早退而非除零挂死
+    if (batchSize == 0) {
+        return;
+    }
+
     // 需要注意N < 2048的场景，会报错
     int32_t n_loop = (N + N0 - 1) / N0;
     int32_t loop = batchSize * n_loop;
@@ -796,10 +802,8 @@ __aicore__ __inline__ void SeparateRI(__gm__ float *__restrict__ gm_input, __gm_
 
     int32_t N0 = 4096;
     int32_t realN = 2 * inputN;
+    // 原 n_loop==0→1 兜底删除（issue #1162）：inputN 由 guard 保证 ≥ 1，本式恒 ≥ 1
     int32_t n_loop = (inputN + N0 - 1) / N0;
-    if (n_loop == 0) {
-        n_loop = 1;
-    }
 
     int32_t loop = batchSize * n_loop;
 
@@ -903,8 +907,10 @@ __aicore__ __inline__ void ppmatmul(__gm__ T_INPUT *__restrict__ gm_a, __gm__ T_
                                     __gm__ T_OUTPUT *__restrict__ gm_c, int32_t batchSize, int32_t M, int32_t K,
                                     int32_t N, int32_t layout, int32_t lessTCopy, int32_t syncTilingNum)
 {
-    if (batchSize <= 0) {
-        batchSize = 1;
+    // 零值兜底改显式拒绝（issue #1162）：batchSize 为批内索引分解除数（guard 已保证
+    // iBatch ≥ 1），保留除零守卫形态，非法 tiling 到达即早退
+    if (batchSize == 0) {
+        return;
     }
     uint64_t flag_id;
     uint64_t mode;
@@ -946,9 +952,7 @@ __aicore__ __inline__ void ppmatmul(__gm__ T_INPUT *__restrict__ gm_a, __gm__ T_
     bool first_batch_idx = true;
 
     int32_t n_loop = (N + N0 - 1) / N0;
-    if (n_loop == 0) {
-        n_loop = 1;
-    }
+    // 原 n_loop==0→1 兜底删除（issue #1162）：N ≥ 1（因子链乘积 == inputN 的余项），本式恒 ≥ 1
     int32_t loop = batchSize * n_loop;
 
     int32_t ping_flag = 1;
@@ -1205,14 +1209,16 @@ __aicore__ __inline__ void ppmatmul_stride(__gm__ T_INPUT *__restrict__ gm_a, __
                                            int32_t matmulBatchsize, int32_t matmulLoop, int32_t M, int32_t K,
                                            int32_t N, int32_t lessTCopy, int32_t syncTilingNum)
 {
+    // 零值兜底改显式拒绝（issue #1162）：matmulLoop/matmulBatchsize/batchSize 均为
+    // 索引分解除数（guard 已保证因子/批量非零），保留除零守卫形态，到达即早退
     if (matmulLoop == 0) {
-        matmulLoop = 1;
+        return;
     }
     if (matmulBatchsize == 0) {
-        matmulBatchsize = 1;
+        return;
     }
     if (batchSize == 0) {
-        batchSize = 1;
+        return;
     }
     uint64_t flag_id;
     uint64_t mode;
@@ -1476,13 +1482,12 @@ __aicore__ __inline__ void ppmatmul_stride(__gm__ T_INPUT *__restrict__ gm_a, __
 __aicore__ __inline__ void ppmatmul_transpose(__gm__ T_INPUT *__restrict__ gm_a, __gm__ T_INPUT *__restrict__ gm_b,
                                               __gm__ T_OUTPUT *__restrict__ gm_c, int32_t inputN, int32_t batchSize,
                                               int32_t matmulBatchsize, int32_t M, int32_t K, int32_t N,
-                                              int32_t syncTilingNum)
+                                               int32_t syncTilingNum)
 {
+    // 零值兜底改显式拒绝（issue #1162）：matmulBatchsize 为批内索引分解除数；
+    // batchSize 仅作乘数，原 ==0→1 兜底为死代码直接删除（guard 已保证非零）
     if (matmulBatchsize == 0) {
-        matmulBatchsize = 1;
-    }
-    if (batchSize == 0) {
-        batchSize = 1;
+        return;
     }
     uint64_t flag_id;
     uint64_t mode;
@@ -1528,13 +1533,8 @@ __aicore__ __inline__ void ppmatmul_transpose(__gm__ T_INPUT *__restrict__ gm_a,
     bool first_batch_idx = true;
 
     int32_t m_loop = (M + M0 - 1) / M0;
-    if (m_loop == 0) {
-        m_loop = 1;
-    }
     int32_t n_loop = (N + N0 - 1) / N0;
-    if (n_loop == 0) {
-        n_loop = 1;
-    }
+    // 原 m_loop/n_loop==0→1 兜底删除（issue #1162）：M = radix*2 ≥ 2、N ≥ 1，本式恒 ≥ 1
     int32_t k_loop = (K + K0 - 1) / K0;
     int32_t loop = batchSize * matmulBatchsize * m_loop * n_loop;
 
@@ -1769,8 +1769,10 @@ __aicore__ __inline__ void complex_mul(__gm__ float *__restrict__ gm_a, __gm__ f
                                        __gm__ float *__restrict__ gm_c, int32_t fftDirection, int32_t batchSize,
                                        int32_t M, int32_t N, int32_t lessTCopy, int32_t syncTilingNum)
 {
+    // 零值兜底改显式拒绝（issue #1162）：batchSize 为批内索引分解除数（guard 已保证
+    // iBatch ≥ 1），保留除零守卫形态，到达即早退
     if (batchSize == 0) {
-        batchSize = 1;
+        return;
     }
 
     AscendC::SetAtomicNone();
@@ -1781,9 +1783,7 @@ __aicore__ __inline__ void complex_mul(__gm__ float *__restrict__ gm_a, __gm__ f
     int32_t N0 = M < 128 ? 256 : 128;
 
     int32_t n_loop = (N + N0 - 1) / N0;
-    if (n_loop == 0) {
-        n_loop = 1;
-    }
+    // 原 n_loop==0→1 兜底删除（issue #1162）：N ≥ 1，本式恒 ≥ 1
     int32_t loop = batchSize * n_loop;
     N0 = N < N0 ? N : N0;
 
@@ -2048,16 +2048,18 @@ __aicore__ __inline__ void complex_mul(__gm__ float *__restrict__ gm_a, __gm__ f
 __aicore__ __inline__ void complex_mul_stride(__gm__ float *__restrict__ gm_a, __gm__ float *__restrict__ gm_b,
                                               __gm__ float *__restrict__ gm_c, int32_t fftDirection, int32_t inputN,
                                               int32_t batchSize, int32_t matmulBatchsize, int32_t matmulLoop,
-                                              int32_t M, int32_t N, int32_t lessTCopy, int32_t syncTilingNum)
+                                               int32_t M, int32_t N, int32_t lessTCopy, int32_t syncTilingNum)
 {
+    // 零值兜底改显式拒绝（issue #1162）：matmulLoop/matmulBatchsize/batchSize 均为
+    // 索引分解除数（guard 已保证因子/批量非零），保留除零守卫形态，到达即早退
     if (matmulLoop == 0) {
-        matmulLoop = 1;
+        return;
     }
     if (matmulBatchsize == 0) {
-        matmulBatchsize = 1;
+        return;
     }
     if (batchSize == 0) {
-        batchSize = 1;
+        return;
     }
     AscendC::SetAtomicNone();
     AscendC::SetMaskNorm();
@@ -2320,8 +2322,10 @@ __aicore__ __inline__ void combine_RI(__gm__ float *__restrict__ gm_input, __gm_
                                       __gm__ int32_t *__restrict__ gm_index, int32_t inputN, int32_t batchSize,
                                       int32_t matmulBatchsize, int32_t M, int32_t N, int32_t syncTilingNum)
 {
+    // 零值兜底改显式拒绝（issue #1162）：matmulBatchsize 为批内索引分解除数（guard
+    // 已保证因子非零），保留除零守卫形态，到达即早退
     if (matmulBatchsize == 0) {
-        matmulBatchsize = 1;
+        return;
     }
 
     AscendC::SetAtomicNone();
@@ -2332,9 +2336,7 @@ __aicore__ __inline__ void combine_RI(__gm__ float *__restrict__ gm_input, __gm_
     int32_t N0 = M < 128 ? 256 : 128;
 
     int32_t n_loop = (N + N0 - 1) / N0;
-    if (n_loop == 0) {
-        n_loop = 1;
-    }
+    // 原 n_loop==0→1 兜底删除（issue #1162）：N ≥ 1，本式恒 ≥ 1
     int32_t loop = batchSize * matmulBatchsize * n_loop;
     N0 = N < N0 ? N : N0;
 
@@ -2539,7 +2541,9 @@ __aicore__ inline bool ValidateFft1DNTiling(const __gm__ int32_t *tiling_para)
     const int32_t batchSize = tiling_para[1];
     const int32_t repeatBatchSize = tiling_para[2];
     const int32_t iterCount = tiling_para[3];
-    if (inputN <= 0 || batchSize <= 0 || repeatBatchSize < 0 || iterCount < 2 || iterCount > 5 ||
+    // repeatBatchSize 契约收敛（issue #1162）：host ComputeRepeatBatchSize 恒生成 ≥ 1，
+    // 0 值原放行后依赖内核 0→1 补丁避除零，改为 guard 统一拒绝（与 #849 校验拒绝口径一致）
+    if (inputN <= 0 || batchSize <= 0 || repeatBatchSize <= 0 || iterCount < 2 || iterCount > 5 ||
         static_cast<int64_t>(AscendC::GetBlockNum()) <= 0 || static_cast<int64_t>(get_block_num()) <= 0) {
         return false;
     }
@@ -2586,18 +2590,13 @@ extern "C" __global__ __aicore__ void fft_n(__gm__ uint8_t *__restrict__ ffts_ad
     }
     int32_t inputN = tiling_para[0];
     int32_t batchSize = tiling_para[1];
+    // 原 repeatBatchSize==0→1 补丁删除（issue #1162）：guard 已统一拒绝 0 值，
+    // nRepeats 除法不再依赖兜底
     int32_t repeatBatchSize = tiling_para[2];
-    if (repeatBatchSize == 0) {
-        repeatBatchSize = 1;
-    }
     int32_t iterCount = tiling_para[3];
 
+    // 原 N1==0→1 兜底删除（issue #1162）：guard 已保证 tiling_para[4..8] 每级因子非零
     int32_t N1 = tiling_para[4];
-    if (N1 == 0) {
-        // N1==0 防护修正（issue #300）：原为自赋值空操作（复制粘贴笔误），异常
-        // tiling 到达时后续 N = inputN / N1 除零；与同函数 VEC 分支 N1=1 口径一致
-        N1 = 1;
-    }
     int32_t N2 = tiling_para[5];
     int32_t N3 = tiling_para[6];
     int32_t N4 = tiling_para[7];
@@ -2637,14 +2636,9 @@ extern "C" __global__ __aicore__ void fft_n(__gm__ uint8_t *__restrict__ ffts_ad
             gmStepIn = isOutputHbm[iter_i] ? gm_output : gm_input;
 
             if (iter_i == iterCount - 1) {
+                // 原 pre_radix/radix==0→1 兜底删除（issue #1162）：guard 已保证各级因子非零
                 int32_t pre_radix = tiling_para[4 + iter_i - 1];
-                if (pre_radix == 0) {
-                    pre_radix = 1;
-                }
                 int32_t radix = tiling_para[4 + iter_i];
-                if (radix == 0) {
-                    radix = 1;
-                }
                 matmulBatchsize = pre_radix;  // N1 * .. Ni-2
                 M = radix * 2;
                 K = M;
@@ -2714,23 +2708,16 @@ extern "C" __global__ __aicore__ void fft_n(__gm__ uint8_t *__restrict__ ffts_ad
     }
     int32_t inputN = tiling_para[0];
     int32_t batchSize = tiling_para[1];
+    // 原 repeatBatchSize==0→1 补丁删除（issue #1162）：guard 已统一拒绝 0 值
     int32_t repeatBatchSize = tiling_para[2];
-    if (repeatBatchSize == 0) {
-        repeatBatchSize = 1;
-    }
     int32_t iterCount = tiling_para[3];
 
     __gm__ float *__restrict__ gmStepIn;
     __gm__ float *__restrict__ gmStepOut;
 
+    // 原 N1/N2==0→1 兜底删除（issue #1162）：guard 已保证各级因子非零
     int32_t N1 = tiling_para[4];
-    if (N1 == 0) {
-        N1 = 1;
-    }
     int32_t N2 = tiling_para[5];
-    if (N2 == 0) {
-        N2 = 1;
-    }
     int32_t N3 = tiling_para[6];
     int32_t N4 = tiling_para[7];
     int32_t N5 = tiling_para[8];
@@ -2764,14 +2751,9 @@ extern "C" __global__ __aicore__ void fft_n(__gm__ uint8_t *__restrict__ ffts_ad
             gmStepOut = isOutputHbm[iter_i] ? gm_output : gm_input;
 
             if (iter_i == iterCount - 1) {
+                // 原 pre_radix/radix==0→1 兜底删除（issue #1162）：guard 已保证各级因子非零
                 int32_t pre_radix = tiling_para[4 + iter_i - 1];
-                if (pre_radix == 0) {
-                    pre_radix = 1;
-                }
                 int32_t radix = tiling_para[4 + iter_i];
-                if (radix == 0) {
-                    radix = 1;
-                }
 
                 matmulBatchsize = pre_radix;  // N1 * .. Ni-2
 
@@ -2832,18 +2814,11 @@ extern "C" __global__ __aicore__ void fft_n(__gm__ uint8_t *__restrict__ ffts_ad
             } else {
                 FftsCrossCoreSync<PIPE_MTE3, CV_SYNC_MODE>(VC_SYNC_FLAG_ID);
 
-                matmulBatchsize *= tiling_para[4 + iter_i - 2];
-                if (matmulBatchsize == 0) {
-                    matmulBatchsize = 1;
-                }  // N1 * .. Ni-2
-                matmulLoop = tiling_para[4 + iter_i - 1];
-                if (matmulLoop == 0) {
-                    matmulLoop = 1;
-                }  // Ni-1
+                // 原 matmulBatchsize/matmulLoop/radix==0→1 兜底删除（issue #1162）：
+                // guard 已保证各级因子非零，乘积派生量随之为正
+                matmulBatchsize *= tiling_para[4 + iter_i - 2];  // N1 * .. Ni-2
+                matmulLoop = tiling_para[4 + iter_i - 1];        // Ni-1
                 int32_t radix = tiling_para[4 + iter_i];
-                if (radix == 0) {
-                    radix = 1;
-                }
                 M = radix * 2;
                 N = inputN / (matmulBatchsize * matmulLoop * radix);  // inputN / (N1 * N2 * N3)
                 t_bias += (int64_t)inputN * 2 / matmulBatchsize;     // t_bias / N1 / N2
