@@ -23,11 +23,11 @@
 #include "simd.h"
 #include "utils.h"
 
-// radix 因子零值防护（issue #446）：radix 缓冲异常置 1 避免除零挂死，正常路径因子非零返回值不变
-__aicore__ __inline__ int32_t guard_radix_zero(int32_t radix)
-{
-    return (radix == 0) ? 1 : radix;
-}
+#include "fft_all_mix_tiling_guard.h"
+
+// 原 radix 因子零值防护 guard_radix_zero 删除（issue #1160）：mix 路径四入口已由
+// ValidateFftAllMixTiling 在任何计算前校验因子链（每级 ∈ [2, 128] / fftN==1 仅 {1}），
+// 不一致 tiling 由校验拒绝，非法 radix 不再静默置 1（对齐 #849「删除兜底、改由校验拒绝」口径）
 
 __aicore__ __inline__ void __attribute__((always_inline))
 fft_matmul(__gm__ float *gm_dft_matrix, __gm__ float *gm_input, __gm__ float *gm_output, __gm__ float *workspace,
@@ -97,9 +97,15 @@ __aicore__ __inline__ __attribute__((always_inline)) void stock_fft_mix_aic(
     __gm__ float *__restrict__ gm_auxil, int64_t batch_size, int64_t N, int32_t radix_list_len,
     int32_t fftDirection, int64_t max_floats = (1 << 21))
 {
-    // 除0整改
+    // tiling 入口校验（issue #1160，对齐 fft_b #849/fft_n #841/dft #848/fft_stride #1156
+    // 防线口径）：batch/N/因子链一致性校验，不一致 tiling 由校验拒绝；下方 N==0 显式
+    // 拒绝保留除零守卫形态（批循环派生除法以形参 N 为除数），原 N==0→1、N1==0→1、
+    // batch_part_len==0→1 静默兜底已删除
     if (N == 0) {
-        N = 1;
+        return;
+    }
+    if (!ValidateFftAllMixTiling(batch_size, N, radix_list_len, gm_radix_list)) {
+        return;
     }
     set_ctrl(sbitset0(get_ctrl(), 48));
     int32_t step_len = radix_list_len;
@@ -111,9 +117,6 @@ __aicore__ __inline__ __attribute__((always_inline)) void stock_fft_mix_aic(
     // 让每次处理的数据小于 2 ^ 21 次方
     int64_t L2_CACHE_MAX_FLOAT = max_floats;
     int64_t batch_part_len = (L2_CACHE_MAX_FLOAT + N - 1) / N;
-    if (batch_part_len == 0) {
-        batch_part_len = 1;
-    }
     int64_t batch_loop = (batch_size + batch_part_len - 1) / batch_part_len;
     int64_t batch_remain = batch_size % batch_part_len;
 
@@ -149,10 +152,8 @@ __aicore__ __inline__ __attribute__((always_inline)) void stock_fft_mix_aic(
 
         int64_t per_N0 = -1;
         for (int32_t step_index = 0; step_index < step_len; step_index++) {
+            // 因子链一致性已由入口 ValidateFftAllMixTiling 保证（issue #1160），原 N1==0→1 兜底删除
             N1 = gm_radix_list[step_index];
-            if (N1 == 0) {
-                N1 = 1;
-            }
             N2 = N / N1 / N0;
 
             get_tile(N1, (N2 > 1) ? N2 : N0, step_index, step_len, tile_M0, tile_N0, tile_K0);
@@ -194,8 +195,14 @@ stock_fft_mix_aiv(__gm__ float *__restrict__ gm_input, __gm__ float *__restrict_
                   __gm__ float *__restrict__ gm_auxil, int64_t batch_size, int64_t N, int32_t radix_list_len,
                   int32_t fftDirection, int32_t odd_combination = 0, int32_t odd_split = 0)
 {
+    // tiling 入口校验（issue #1160，对齐 fft_b #849/fft_n #841/dft #848/fft_stride #1156
+    // 防线口径）：batch/N/因子链一致性校验，不一致 tiling 由校验拒绝；下方 N==0 显式
+    // 拒绝保留除零守卫形态，原 N==0→1、N1==0→1、batch_part_len==0→1 静默兜底已删除
     if (N == 0) {
-        N = 1;
+        return;
+    }
+    if (!ValidateFftAllMixTiling(batch_size, N, radix_list_len, gm_radix_list)) {
+        return;
     }
     set_ctrl(sbitset0(get_ctrl(), 48));
     int32_t step_len = radix_list_len;
@@ -206,9 +213,6 @@ stock_fft_mix_aiv(__gm__ float *__restrict__ gm_input, __gm__ float *__restrict_
     // 让每次处理的数据小于 2 ^ 21 次方
     int64_t L2_CACHE_MAX_FLOAT = ((int64_t)1 << 21);
     int64_t batch_part_len = (L2_CACHE_MAX_FLOAT + N - 1) / N;
-    if (batch_part_len == 0) {
-        batch_part_len = 1;
-    }
     int64_t batch_loop = (batch_size + batch_part_len - 1) / batch_part_len;
     int64_t batch_remain = batch_size % batch_part_len;
 
@@ -237,10 +241,8 @@ stock_fft_mix_aiv(__gm__ float *__restrict__ gm_input, __gm__ float *__restrict_
         __gm__ float *gm_tmp_output = gm_workspace_output;
 
         int64_t N0 = 1;
+        // 因子链一致性已由入口 ValidateFftAllMixTiling 保证（issue #1160），原 N1==0→1 兜底删除
         int32_t N1 = gm_radix_list[0];
-        if (N1 == 0) {
-            N1 = 1;
-        }
         int64_t N2 = N / N1 / N0;
 
         get_tile(N1, (N2 > 1) ? N2 : N0, 0, step_len, tile_M0, tile_N0, tile_K0);
@@ -268,7 +270,8 @@ stock_fft_mix_aiv(__gm__ float *__restrict__ gm_input, __gm__ float *__restrict_
         auto now_tw_matrix_array = gm_tw_matrix_array;
         for (int32_t step_index = 0; step_index < step_len; step_index++) {
             if (step_index != 0) {
-                N1 = guard_radix_zero(gm_radix_list[step_index]);
+                // 因子链一致性已由入口校验保证（issue #1160），原 guard_radix_zero 兜底删除
+                N1 = gm_radix_list[step_index];
                 N2 = N / N1 / N0;
 
                 get_tile(N1, (N2 > 1) ? N2 : N0, step_index, step_len, tile_M0, tile_N0, tile_K0);
@@ -327,9 +330,14 @@ __aicore__ __inline__  __attribute__((always_inline)) void stock_fft_c2r_mix_eve
     int32_t fftDirection,
     int64_t max_floats = (1 << 21)
 ) {
-    // 除0整改：对齐 stock_fft_mix_aic/stock_fft_mix_aiv 双道防护（issue #375）
+    // tiling 入口校验（issue #1160，对齐 fft_b #849/fft_n #841/dft #848/fft_stride #1156
+    // 防线口径）：batch/N/因子链一致性校验，不一致 tiling 由校验拒绝；下方 N==0 显式
+    // 拒绝保留除零守卫形态，原 N==0→1、batch_part_len==0→1 静默兜底已删除
     if (N == 0) {
-        N = 1;
+        return;
+    }
+    if (!ValidateFftAllMixTiling(batch_size, N, radix_list_len, gm_radix_list)) {
+        return;
     }
     set_ctrl(sbitset0(get_ctrl(), 48));
     int32_t step_len = radix_list_len;
@@ -343,9 +351,6 @@ __aicore__ __inline__  __attribute__((always_inline)) void stock_fft_c2r_mix_eve
     // 让每次处理的数据小于 2 ^ 21 次方
     int64_t L2_CACHE_MAX_FLOAT = max_floats;
     int64_t batch_part_len = (L2_CACHE_MAX_FLOAT + N - 1) / N;
-    if (batch_part_len == 0) {
-        batch_part_len = 1;
-    }
     int64_t batch_loop = (batch_size + batch_part_len - 1) / batch_part_len;
     int64_t batch_remain = batch_size % batch_part_len;
 
@@ -378,7 +383,8 @@ __aicore__ __inline__  __attribute__((always_inline)) void stock_fft_c2r_mix_eve
         __gm__ float * gm_current_input_imag = gm_input + batch_size * N + batch_index * batch_part_len * N;
 
         int64_t N0 = 1;
-        int32_t N1 = guard_radix_zero(gm_radix_list[0]);
+        // 因子链一致性已由入口 ValidateFftAllMixTiling 保证（issue #1160），原 guard_radix_zero 兜底删除
+        int32_t N1 = gm_radix_list[0];
         int64_t N2 = N / N1 / N0;
 
         get_tile(
@@ -402,7 +408,8 @@ __aicore__ __inline__  __attribute__((always_inline)) void stock_fft_c2r_mix_eve
         auto now_tw_matrix_array = gm_tw_matrix_array;
         for (int64_t step_index = 0; step_index < step_len; step_index++) {
             if (step_index != 0) {
-                N1 = guard_radix_zero(gm_radix_list[step_index]);
+                // 因子链一致性已由入口校验保证（issue #1160），原 guard_radix_zero 兜底删除
+                N1 = gm_radix_list[step_index];
                 N2 = N / N1 / N0;
 
                 get_tile(
@@ -465,9 +472,14 @@ __aicore__ __inline__  __attribute__((always_inline)) void stock_fft_r2c_mix_eve
     int32_t fftDirection,
     int64_t max_floats = (1 << 21)
 ) {
-    // 除0整改：对齐 stock_fft_mix_aic/stock_fft_mix_aiv 双道防护（issue #375）
+    // tiling 入口校验（issue #1160，对齐 fft_b #849/fft_n #841/dft #848/fft_stride #1156
+    // 防线口径）：batch/N/因子链一致性校验，不一致 tiling 由校验拒绝；下方 N==0 显式
+    // 拒绝保留除零守卫形态，原 N==0→1、batch_part_len==0→1 静默兜底已删除
     if (N == 0) {
-        N = 1;
+        return;
+    }
+    if (!ValidateFftAllMixTiling(batch_size, N, radix_list_len, gm_radix_list)) {
+        return;
     }
     set_ctrl(sbitset0(get_ctrl(), 48));
     int32_t step_len = radix_list_len;
@@ -481,9 +493,6 @@ __aicore__ __inline__  __attribute__((always_inline)) void stock_fft_r2c_mix_eve
     // 让每次处理的数据小于 2 ^ 21 次方
     int64_t L2_CACHE_MAX_FLOAT = max_floats;
     int64_t batch_part_len = (L2_CACHE_MAX_FLOAT + N - 1) / N;
-    if (batch_part_len == 0) {
-        batch_part_len = 1;
-    }
     int64_t batch_loop = (batch_size + batch_part_len - 1) / batch_part_len;
     int64_t batch_remain = batch_size % batch_part_len;
 
@@ -513,7 +522,8 @@ __aicore__ __inline__  __attribute__((always_inline)) void stock_fft_r2c_mix_eve
         __gm__ float * gm_tmp_output = gm_workspace_output;
 
         int64_t N0 = 1;
-        int32_t N1 = guard_radix_zero(gm_radix_list[0]);
+        // 因子链一致性已由入口 ValidateFftAllMixTiling 保证（issue #1160），原 guard_radix_zero 兜底删除
+        int32_t N1 = gm_radix_list[0];
         int64_t N2 = N / N1 / N0;
 
         get_tile(
@@ -545,7 +555,8 @@ __aicore__ __inline__  __attribute__((always_inline)) void stock_fft_r2c_mix_eve
         auto now_tw_matrix_array = gm_tw_matrix_array;
         for (int64_t step_index = 0; step_index < step_len; step_index++) {
             if (step_index != 0) {
-                N1 = guard_radix_zero(gm_radix_list[step_index]);
+                // 因子链一致性已由入口校验保证（issue #1160），原 guard_radix_zero 兜底删除
+                N1 = gm_radix_list[step_index];
                 N2 = N / N1 / N0;
 
                 get_tile(

@@ -49,6 +49,11 @@ __aicore__ __inline__ void C2R_odd(
 
         uint32_t aiv_id = AscendC::GetBlockIdx();
         uint32_t aiv_num = AscendC::GetBlockNum() * 2;
+        // 除零自保护（issue #1160）：aiv_num 为批内取模分发除数，异常环境（GetBlockNum
+        // 为 0）归 1 防取模挂死；正常路径 GetBlockNum ≥ 1，分发行为不变
+        if (aiv_num == 0) {
+            aiv_num = 1;
+        }
 
         // 每次取N个数, 执行batch_size次
         int32_t real_len = (N / 2 + 1) * 2;     // 结果为N + 1，实际输入长度
