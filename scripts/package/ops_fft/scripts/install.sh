@@ -468,7 +468,7 @@ clean_before_reinstall() {
   if [ "${installed_path}" = "${TARGET_VERSION_DIR}" ]; then
       logandprint "[INFO]: Clean the installed ops_fft module before install."
       if [ -f "${UNINSTALL_SHELL_FILE}" ]; then
-          bash "${UNINSTALL_SHELL_FILE}" "${TARGET_VERSION_DIR}" "upgrade" "${IS_QUIET}" "${IN_FEATURE}" "${IS_DOCKER_INSTALL}" "${DOCKER_ROOT}" "$PKG_VERSION_DIR"
+          bash "${UNINSTALL_SHELL_FILE}" "${TARGET_INSTALL_PATH}" "upgrade" "${IS_QUIET}" "${IN_FEATURE}" "${IS_DOCKER_INSTALL}" "${DOCKER_ROOT}" "$PKG_VERSION_DIR"
           if [ "$?" != "0" ]; then
               logandprint "[ERROR]: Failed to clean installed directory."
               return 1
@@ -575,7 +575,9 @@ main() {
   check_opts
   init_env
   check_pre_install
-  mkdir_install_path
+  if [ "${IS_INSTALL}" = "y" ] || [ "${IS_UPGRADE}" = "y" ]; then
+      mkdir_install_path
+  fi
   install_package
   uninstall_package
   exitlog
