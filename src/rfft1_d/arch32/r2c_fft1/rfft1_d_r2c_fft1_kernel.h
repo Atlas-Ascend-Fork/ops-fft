@@ -57,6 +57,8 @@
 #define __aicore__ [aicore]
 #endif
 
+#include "rfft1_d_r2c_fft1_tiling_guard.h"
+
 namespace Rfft1DR2CFft1Kernel {
 
 using namespace::AscendC;
@@ -376,12 +378,16 @@ extern "C" __global__ __aicore__ void fft1_r2c(
 {
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_1_2);
     // tiling 由 host 以 uint32 写入，读取端按同类型解读后再转 int32（issue #219）；
-    // N/batch 非法则静默返回，防止 blockN = 常量/N 等有符号运算产生负值循环边界。
+    // 校验 N 为 [2, 128] 内 2 的幂及 batch/blockNum 上下界，防止 L1 越界与非法分支执行。
+    if (tiling_para_gm == nullptr) {
+        return;
+    }
     auto tiling_para_u = reinterpret_cast<__gm__ uint32_t *>(tiling_para_gm);
     int32_t N = static_cast<int32_t>(tiling_para_u[0]);
     int32_t batch = static_cast<int32_t>(tiling_para_u[1]);
     int blockNum = GetBlockNum();
-    if (N < 2 || batch <= 0 || blockNum <= 0) {
+    const Rfft1DR2CFft1Kernel::Fft1TilingParams tilingParams{N, batch, blockNum};
+    if (!Rfft1DR2CFft1Kernel::IsValidFft1Tiling(tilingParams)) {
         return;
     }
 
