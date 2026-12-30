@@ -247,15 +247,35 @@ __aicore__ inline bool ValidateC2RTilingParams(
     __gm__ int32_t * __restrict__ gmRadixArr,
     __gm__ int64_t * __restrict__ gmMArr)
 {
-    if (batchSize <= 0 || fftN <= 0 || radixListLen <= 0 || radixListLen > MAX_FFT_STAGES) {
+    if (batchSize <= 0 || fftN <= 1 || radixListLen <= 0 || radixListLen > MAX_FFT_STAGES) {
         return false;
     }
+    if (gmRadixArr == nullptr || gmMArr == nullptr) {
+        return false;
+    }
+    // Stockham 因子链一致性校验（issue #1155，对齐 43618f5 在 C2C 的实现口径）：
+    // 分解对象为 fftN 本身（host SetTilingData 以 tempN=fftN 逐级分解并校验收敛），
+    // 各级 radix >= 2、remaining 整除 radix、M == remaining/radix、末级 remaining == 1。
+    // 消费侧 FftC2RStockhamForwardStage/FftC2RTransposeStage 按 currentBatch×radix×M
+    // 与 tempBatch /= radix 展开 workspace 双缓冲写入，不一致链（如 radix=2、M=9999）
+    // 通过正性校验后按错误几何越过缓冲边界造成 GM 越界写
+    int64_t remaining = fftN;
     for (int32_t step = 0; step < radixListLen; step++) {
-        if (gmRadixArr[step] <= 0 || gmMArr[step] <= 0) {
+        const int64_t radix = static_cast<int64_t>(gmRadixArr[step]);
+        const int64_t mVal = gmMArr[step];
+        if (radix < 2 || mVal <= 0) {
             return false;
         }
+        if ((remaining % radix) != 0) {
+            return false;
+        }
+        const int64_t expectedM = remaining / radix;
+        if (mVal != expectedM) {
+            return false;
+        }
+        remaining = expectedM;
     }
-    return true;
+    return remaining == 1;
 }
 
 __aicore__ inline void FftC2RKernelMultiCore::Init(
