@@ -505,6 +505,17 @@ build_package() {
     cd "$SCRIPT_DIR"
 }
 
+find_test_python() {
+    local candidate
+    for candidate in python3 python; do
+        if command -v "$candidate" &> /dev/null; then
+            echo "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
 # 运行测试
 run_tests() {
     log_info "Running tests (timeout: ${TEST_TIMEOUT}s)..."
@@ -558,13 +569,14 @@ run_tests() {
     fi
     # host/python 两个 pytest 回归目录（issue #255）：随 --run 自动执行，
     # 保证存量用例"有人跑"；pytest 未安装时跳过并告警，不影响 NPU 测试结论
-    if command -v python3 &> /dev/null && python3 -m pytest --version &> /dev/null; then
+    local python_cmd
+    if python_cmd=$(find_test_python) && "$python_cmd" -m pytest --version &> /dev/null; then
         for pt_dir in tests/host tests/python; do
             if [ -d "$SCRIPT_DIR/$pt_dir" ] && ls "$SCRIPT_DIR/$pt_dir"/test_*.py &> /dev/null; then
                 log_info "Running pytest suite: $pt_dir"
                 # 同上（issue #285）：pytest 失败不得中止后续回归目录
                 set +e
-                (cd "$SCRIPT_DIR" && TORCH_DEVICE_BACKEND_AUTOLOAD=0 python3 -m pytest -q "$pt_dir")
+                (cd "$SCRIPT_DIR" && TORCH_DEVICE_BACKEND_AUTOLOAD=0 "$python_cmd" -m pytest -q "$pt_dir")
                 pytest_result=$?
                 set -e
                 if [ $pytest_result -ne 0 ]; then
@@ -840,15 +852,12 @@ check_dependencies() {
     fi
 
     # 检查Python (用于测试脚本)
-    if ! command -v python3 &> /dev/null && ! command -v python &> /dev/null; then
+    local python_cmd
+    if ! python_cmd=$(find_test_python); then
         log_warning "Python is not installed, some test scripts may not run"
     else
-        local python_cmd="python3"
-        if ! command -v python3 &> /dev/null; then
-            python_cmd="python"
-        fi
         local python_version=""
-        if python_version=$($python_cmd --version 2>&1) && [ -n "$python_version" ]; then
+        if python_version=$("$python_cmd" --version 2>&1) && [ -n "$python_version" ]; then
             log_success "Python is installed ($python_version)"
         else
             log_error "Python is installed but '$python_cmd --version' failed or printed nothing: $python_version"
