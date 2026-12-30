@@ -23,7 +23,7 @@ def _unique_fields(pairs):
     fields = {}
     for key, value in pairs:
         if key in fields:
-            raise ValueError(f'duplicate JSON key: {key!r}')
+            raise ValueError(f"duplicate JSON key: {key!r}")
         fields[key] = value
     return fields
 
@@ -31,13 +31,17 @@ def _unique_fields(pairs):
 def _validate_binary_lists(content: dict) -> None:
     """Check list types before merging either input into the index."""
     for name, config in content.items():
-        if isinstance(config, dict) and "binaryList" in config and not isinstance(config["binaryList"], list):
+        if (
+            isinstance(config, dict)
+            and "binaryList" in config
+            and not isinstance(config["binaryList"], list)
+        ):
             raise ValueError(f"{name}.binaryList must be an array")
 
 
 def load_json_file(json_file: str):
     """加载json文件。"""
-    with open(json_file, encoding='utf-8-sig') as file:
+    with open(json_file, encoding="utf-8-sig") as file:
         try:
             content = json.load(file, object_pairs_hook=_unique_fields)
             if not isinstance(content, dict):
@@ -45,17 +49,17 @@ def load_json_file(json_file: str):
             _validate_binary_lists(content)
             return content
         except ValueError as error:
-            raise ValueError(f'{json_file}: {error}') from error
+            raise ValueError(f"{json_file}: {error}") from error
 
 
 def save_json_file(output_file: str, content):
     """保存json文件。"""
     output_dir = os.path.dirname(output_file)
-    if not os.path.exists(output_dir):
+    if output_dir and not os.path.exists(output_dir):
         os.makedirs(output_dir, exist_ok=True)
 
     serialized = json.dumps(content, ensure_ascii=True, indent=2, allow_nan=False)
-    with open(output_file, 'w', encoding='utf-8') as file:
+    with open(output_file, "w", encoding="utf-8") as file:
         file.write(serialized)
 
 
@@ -73,7 +77,9 @@ def update_config(base_content, update_content):
         is_update_dict = isinstance(update_op, dict)
 
         if is_base_dict and "binaryList" in base_op and not is_update_dict:
-            raise ValueError(f"Cannot overwrite {op}.binaryList with a non-object update")
+            raise ValueError(
+                f"Cannot overwrite {op}.binaryList with a non-object update"
+            )
 
         if not (is_base_dict and is_update_dict):
             merged[op] = _select_value(update_content, base_content, op)
@@ -133,16 +139,18 @@ def _get_merged_field_value(update_op, base_op, field):
 def parse_args(argv: List[str]):
     """入参解析。"""
     parser = argparse.ArgumentParser()
-    parser.add_argument('--base-file',
-                        required=True,
-                        help='the basic binary_info_config file')
-    parser.add_argument('--update-file',
-                        required=True,
-                        help='the update binary_info_config file')
-    parser.add_argument('--output-file',
-                        required=True,
-                        type=os.path.realpath,
-                        help='the output binary_info_config file')
+    parser.add_argument(
+        "--base-file", required=True, help="the basic binary_info_config file"
+    )
+    parser.add_argument(
+        "--update-file", required=True, help="the update binary_info_config file"
+    )
+    parser.add_argument(
+        "--output-file",
+        required=True,
+        type=os.path.realpath,
+        help="the output binary_info_config file",
+    )
     args = parser.parse_args(argv)
     return args
 
@@ -157,6 +165,6 @@ def main(argv: List[str]) -> bool:
     return True
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     if not main(sys.argv[1:]):  # pragma: no cover
         sys.exit(1)  # pragma: no cover

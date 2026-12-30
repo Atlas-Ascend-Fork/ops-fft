@@ -15,13 +15,24 @@ import sys
 import pytest
 
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts/package/common/py/merge_binary_info_config.py"
+SCRIPT = (
+    Path(__file__).resolve().parents[2]
+    / "scripts/package/common/py/merge_binary_info_config.py"
+)
 
 
 def _merge(base, update, output):
     return subprocess.run(
-        [sys.executable, str(SCRIPT), "--base-file", str(base), "--update-file", str(update),
-         "--output-file", str(output)],
+        [
+            sys.executable,
+            str(SCRIPT),
+            "--base-file",
+            str(base),
+            "--update-file",
+            str(update),
+            "--output-file",
+            str(output),
+        ],
         text=True,
         capture_output=True,
         check=False,
@@ -32,17 +43,20 @@ def _merge(base, update, output):
 def test_nonfinite_field_keeps_previous_index(tmp_path, number):
     base, update, output = tmp_path / "base", tmp_path / "update", tmp_path / "merged"
     base.write_text("{}", encoding="utf-8")
-    update.write_text('{"FFT":{"scale":' + number + '}}', encoding="utf-8")
+    update.write_text('{"FFT":{"scale":' + number + "}}", encoding="utf-8")
     output.write_text("previous", encoding="utf-8")
     assert _merge(base, update, output).returncode != 0
     assert output.read_text(encoding="utf-8") == "previous"
 
 
 @pytest.mark.parametrize("which", ["base", "update"])
-@pytest.mark.parametrize("content", [
-    '{"FFT": {}, "FFT": {}}',
-    '{"FFT": {"binaryList": [1], "binaryList": [2]}}',
-])
+@pytest.mark.parametrize(
+    "content",
+    [
+        '{"FFT": {}, "FFT": {}}',
+        '{"FFT": {"binaryList": [1], "binaryList": [2]}}',
+    ],
+)
 def test_duplicate_keeps_old_output(tmp_path, which, content):
     base, update, output = tmp_path / "base", tmp_path / "update", tmp_path / "merged"
     base.write_text("{}", encoding="utf-8")
@@ -51,7 +65,9 @@ def test_duplicate_keeps_old_output(tmp_path, which, content):
     output.write_text("previous", encoding="utf-8")
     result = _merge(base, update, output)
     assert result.returncode != 0
-    assert "duplicate JSON key" in result.stderr and str(tmp_path / which) in result.stderr
+    assert (
+        "duplicate JSON key" in result.stderr and str(tmp_path / which) in result.stderr
+    )
     assert output.read_text(encoding="utf-8") == "previous"
 
 
@@ -73,19 +89,24 @@ def test_same_key_across_files_is_valid(tmp_path):
     update.write_text('{"FFT": {"binaryList": [2], "version": 2}}', encoding="utf-8")
     result = _merge(base, update, output)
     assert result.returncode == 0, result.stderr
-    assert json.loads(output.read_text(encoding="utf-8")) == {"FFT": {"binaryList": [1, 2], "version": 2}}
+    assert json.loads(output.read_text(encoding="utf-8")) == {
+        "FFT": {"binaryList": [1, 2], "version": 2}
+    }
 
 
 @pytest.mark.parametrize("which", ["base", "update"])
-@pytest.mark.parametrize("raw, expected", [
-    ("[]", "expected a JSON object"),
-    ('""', "expected a JSON object"),
-    ("null", "expected a JSON object"),
-    ('{"FFT":{"binaryList":null}}', "FFT.binaryList"),
-    ('{"FFT":{"binaryList":{}}}', "FFT.binaryList"),
-    ('{"FFT":{"binaryList":"invalid"}}', "FFT.binaryList"),
-    ('{"FFT":{"binaryList":false}}', "FFT.binaryList"),
-])
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("[]", "expected a JSON object"),
+        ('""', "expected a JSON object"),
+        ("null", "expected a JSON object"),
+        ('{"FFT":{"binaryList":null}}', "FFT.binaryList"),
+        ('{"FFT":{"binaryList":{}}}', "FFT.binaryList"),
+        ('{"FFT":{"binaryList":"invalid"}}', "FFT.binaryList"),
+        ('{"FFT":{"binaryList":false}}', "FFT.binaryList"),
+    ],
+)
 def test_invalid_index_preserves_previous_output(tmp_path, which, raw, expected):
     base, update, output = tmp_path / "base", tmp_path / "update", tmp_path / "merged"
     for path in (base, update):
@@ -107,4 +128,21 @@ def test_bom_in_either_index_keeps_both_binary_lists(tmp_path, which):
         path.write_text(json.dumps(payload), encoding=encoding)
     result = _merge(base, update, output)
     assert result.returncode == 0, result.stderr
-    assert json.loads(output.read_text(encoding="utf-8"))["FFT"]["binaryList"] == ["base", "update"]
+    assert json.loads(output.read_text(encoding="utf-8"))["FFT"]["binaryList"] == [
+        "base",
+        "update",
+    ]
+
+
+def test_bare_relative_output_filename(tmp_path, monkeypatch):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("merge_binary_info_config", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    monkeypatch.chdir(tmp_path)
+    module.save_json_file("out.json", {"FFT": {"binaryList": [1]}})
+    assert json.loads((tmp_path / "out.json").read_text(encoding="utf-8")) == {
+        "FFT": {"binaryList": [1]}
+    }
