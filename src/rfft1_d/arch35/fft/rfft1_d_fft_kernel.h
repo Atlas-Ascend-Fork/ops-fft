@@ -357,12 +357,32 @@ __aicore__ inline bool ValidateR2CTilingParams(
     if (batchSize <= 0 || fftN <= 0 || fftPointCount <= 0 || radixListLen <= 0 || radixListLen > MAX_FFT_STAGES) {
         return false;
     }
+    if (gmRadixArr == nullptr || gmMArr == nullptr) {
+        return false;
+    }
+    // Stockham 因子链一致性校验（issue #1154，对齐 43618f5 在 C2C 的实现口径）：
+    // 各级 radix >= 2、remaining 整除 radix、M == remaining/radix、末级 remaining == 1。
+    // 消费侧 FftR2CStockhamForwardStage/FftR2CTransposeStage 按 currentBatch×radix×M
+    // 展开 workspace 写入，不一致链（如 radix=2、M=9999 而 fftPointCount=512）会越过
+    // 按 fftPointCount 规划的双缓冲切片边界造成 GM 越界写；host 正常生成（SetTilingData
+    // 以 tempN=isOddN?n:n/2 逐级分解并校验收敛）恒满足本链
+    int64_t remaining = fftPointCount;
     for (int32_t step = 0; step < radixListLen; step++) {
-        if (gmRadixArr[step] <= 0 || gmMArr[step] <= 0) {
+        const int64_t radix = static_cast<int64_t>(gmRadixArr[step]);
+        const int64_t mVal = gmMArr[step];
+        if (radix < 2 || mVal <= 0) {
             return false;
         }
+        if ((remaining % radix) != 0) {
+            return false;
+        }
+        const int64_t expectedM = remaining / radix;
+        if (mVal != expectedM) {
+            return false;
+        }
+        remaining = expectedM;
     }
-    return true;
+    return remaining == 1;
 }
 
 __aicore__ inline void FftR2CKernelMultiCore::Init(
