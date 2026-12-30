@@ -72,7 +72,7 @@ def test_package_hash_uses_bounded_reads(monkeypatch):
 
     for data in (b"", b"x" * (2 * 1024 * 1024) + b"tail"):
         reader = LimitedReader(data)
-        monkeypatch.setattr(PKG_PARSER, "open", lambda *_: reader, raising=False)
+        monkeypatch.setattr(PKG_PARSER, "open", lambda *_, _reader=reader: _reader, raising=False)
         assert PKG_PARSER.make_hash("file") == hashlib.sha256(data).hexdigest()
 
 
