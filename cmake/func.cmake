@@ -295,8 +295,11 @@ function(check_pkg_build_deps pkg_name)
     if("${_pkg_ascend_home_path}" STREQUAL "")
         set(_pkg_ascend_home_path "$ENV{ASCEND_HOME_PATH}")
     endif()
+    if(NOT OPS_FFT_PYTHON_EXECUTABLE)
+        message(FATAL_ERROR "Python executable not found (python3/python); cannot check ${pkg_name} build dependencies.")
+    endif()
     execute_process(
-        COMMAND ${OPS_FFT_PYTHON_EXECUTABLE} ${_ops_fft_version_root}/scripts/check_build_dependencies.py
+        COMMAND "${OPS_FFT_PYTHON_EXECUTABLE}" "${_ops_fft_version_root}/scripts/check_build_dependencies.py"
                 "${_pkg_ascend_home_path}" ${CANN_VERSION_${pkg_name}_BUILD_DEPS}
         RESULT_VARIABLE result
     )
@@ -315,13 +318,18 @@ endfunction()
 #   - 目标名格式为：version_{pkg_name}_info
 ##############################################################################
 function(add_version_info_targets)
+    if(NOT OPS_FFT_PYTHON_EXECUTABLE)
+        message(FATAL_ERROR "Python executable not found (python3/python); cannot generate version info targets.")
+    endif()
     foreach(pkg_name ${CANN_VERSION_PACKAGES})
-        add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/version.${pkg_name}.info
-            COMMAND ${OPS_FFT_PYTHON_EXECUTABLE} ${_ops_fft_version_root}/scripts/generate_version_info.py --output ${CMAKE_BINARY_DIR}/version.${pkg_name}.info
+        add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/version.${pkg_name}.info"
+            COMMAND "${OPS_FFT_PYTHON_EXECUTABLE}" "${_ops_fft_version_root}/scripts/generate_version_info.py"
+                    --output "${CMAKE_BINARY_DIR}/version.${pkg_name}.info"
                     "${CANN_VERSION_${pkg_name}_VERSION}" ${CANN_VERSION_${pkg_name}_RUN_DEPS}
-            DEPENDS ${_ops_fft_version_root}/version.cmake ${_ops_fft_version_root}/scripts/generate_version_info.py
+            DEPENDS "${_ops_fft_version_root}/version.cmake"
+                    "${_ops_fft_version_root}/scripts/generate_version_info.py"
             VERBATIM
         )
-        add_custom_target(version_${pkg_name}_info ALL DEPENDS ${CMAKE_BINARY_DIR}/version.${pkg_name}.info)
+        add_custom_target(version_${pkg_name}_info ALL DEPENDS "${CMAKE_BINARY_DIR}/version.${pkg_name}.info")
     endforeach()
 endfunction()
