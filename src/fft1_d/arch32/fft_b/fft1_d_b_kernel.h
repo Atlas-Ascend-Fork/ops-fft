@@ -78,11 +78,14 @@ __aicore__ __inline__ void step_ppmatmul_0_1(__gm__ float *__restrict__ gm_a, __
                                              int32_t iter_count, int32_t fft_n, int32_t fft_batch_size, int32_t M,
                                              int32_t K, int32_t N, int32_t batch_id_begin, int32_t batch_id_end)
 {
+    // 零值兜底改显式拒绝（issue #1161，对齐 #849「删除兜底、改由校验拒绝」口径）：
+    // guard 已保证 fft_n/N 非零，批量分档以 fft_n/N_init 为除数，保留除零守卫形态，
+    // 非法 tiling 到达即早退而非静默改写为 128 维计算
     if (fft_n == 0) {
-        fft_n = 128;
+        return;
     }
     if (N == 0) {
-        N = 128;
+        return;
     }
 
     SetPadding(0);
@@ -335,11 +338,12 @@ __aicore__ __inline__ void step_ppmatmul_2itercount_last_iter(__gm__ float *__re
                                                               int32_t fft_batch_size, int32_t M, int32_t K, int32_t N,
                                                               int32_t batch_id_begin, int32_t batch_id_end)
 {
+    // 同 step_ppmatmul_0_1：零值兜底改显式拒绝（issue #1161），保留除零守卫形态
     if (fft_n == 0) {
-        fft_n = 128;
+        return;
     }
     if (N == 0) {
-        N = 128;
+        return;
     }
 
     SetPadding(0);
@@ -601,11 +605,13 @@ __aicore__ __inline__ void step_reduce(__gm__ float *__restrict__ gm_input, __gm
                                        int32_t batch_size, int32_t N, int32_t N_radix, int32_t batch_id_begin,
                                        int32_t batch_id_end)
 {
+    // 零值兜底改显式拒绝（issue #1161）：N/N_radix 为批量分档与 DataCopy 参数的
+    // 除数（guard 已保证非零），保留除零守卫形态，非法 tiling 到达即早退
     if (N == 0) {
-        N = 1;
+        return;
     }
     if (N_radix == 0) {
-        N_radix = 1;
+        return;
     }
 
     AscendC::SetAtomicNone();
@@ -1700,11 +1706,13 @@ __aicore__ __inline__ void step_complex_mul_0_1(__gm__ float *__restrict__ input
                                                 int32_t fft_batch_size, int32_t row, int32_t col,
                                                 int32_t batch_id_begin, int32_t batch_id_end)
 {
+    // 零值兜底改显式拒绝（issue #1161）：fftN 与 col（经 N_radix 别名）为批量分档
+    // 除数（guard 已保证非零），保留除零守卫形态，非法 tiling 到达即早退
     if (fftN == 0) {
-        fftN = 128;
+        return;
     }
     if (col == 0) {
-        col = 128;
+        return;
     }
 
     int32_t complex_rows = row / 2;
@@ -1954,11 +1962,12 @@ __aicore__ __inline__ void step_2iter_count_gather_real_imag(__gm__ float *__res
                                                              int32_t fft_batch_size, int32_t row, int32_t col,
                                                              int32_t fftN, int32_t batch_id_begin, int32_t batch_id_end)
 {
+    // 同 step_complex_mul_0_1：零值兜底改显式拒绝（issue #1161），保留除零守卫形态
     if (fftN == 0) {
-        fftN = 128;
+        return;
     }
     if (col == 0) {
-        col = 128;
+        return;
     }
 
     AscendC::GlobalTensor<float> gm_output_tensor;
@@ -2313,14 +2322,10 @@ extern "C" __global__ __aicore__ void fft_b(__gm__ uint8_t *__restrict__ ffts_ad
     int32_t batch_size = tiling_para[1];
     int32_t fftDirection = tiling_para[2];
     int32_t iter_count = tiling_para[3];
+    // 原零值兜底删除（issue #1161，对齐 #849 口径）：guard 已保证 tiling_para[4..5]
+    // 非零，非法 tiling 由入口校验拒绝，此处不再静默改写
     int32_t tilingPara4 = tiling_para[4];
-    if (tilingPara4 == 0) {
-        tilingPara4 = 1;
-    }
     int32_t tilingPara5 = tiling_para[5];
-    if (tilingPara5 == 0) {
-        tilingPara5 = 1;
-    }
 
     /******分batch*/
     int32_t batch_size_bulk = 0;
