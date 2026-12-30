@@ -115,11 +115,11 @@ message(STATUS "makeself: ${makeself_param_string}")
 message(STATUS "package: ${package_name}")
 
 execute_process(
-    COMMAND bash ${MAKESELF_EXE}
-        --header ${MAKESELF_HEADER_EXE}
+    COMMAND bash "${MAKESELF_EXE}"
+        --header "${MAKESELF_HEADER_EXE}"
         --help-header share/info/ops_fft/script/help.info
         ${makeself_param_string} share/info/ops_fft/script/install.sh
-    WORKING_DIRECTORY ${STAGING_DIR}
+    WORKING_DIRECTORY "${STAGING_DIR}"
     RESULT_VARIABLE EXEC_RESULT
     ERROR_VARIABLE EXEC_ERROR
 )
@@ -142,14 +142,14 @@ endif()
 # 移动安装包到目标目录（issue #243：mkdir/mv 补结果校验 + 产物存在性断言，
 # 任一失败不再以"打包成功"静默收尾）
 execute_process(
-    COMMAND mkdir -p ${CPACK_PACKAGE_DIRECTORY}
+    COMMAND mkdir -p "${CPACK_PACKAGE_DIRECTORY}"
     RESULT_VARIABLE MKDIR_RESULT
 )
 if(NOT MKDIR_RESULT EQUAL 0)
     message(FATAL_ERROR "failed to create package directory ${CPACK_PACKAGE_DIRECTORY}")
 endif()
 execute_process(
-    COMMAND mv ${STAGING_DIR}/${package_name} ${CPACK_PACKAGE_DIRECTORY}/
+    COMMAND mv "${STAGING_DIR}/${package_name}" "${CPACK_PACKAGE_DIRECTORY}/"
     RESULT_VARIABLE MV_RESULT
 )
 if(NOT MV_RESULT EQUAL 0)
