@@ -120,12 +120,29 @@ def test_version_header_rejects_non_ascii_decimal_fields(version):
         dict(render_semver("FFT", version))
 
 
-@pytest.mark.parametrize("version", ["9.0.0-", "9.0.0.", "9.0.0-+123"])
+@pytest.mark.parametrize(
+    "version",
+    [
+        "9.0.0-",
+        "9.0.0.",
+        "9.0.0-+123",
+        "9.0.0-.",
+        "9.0.0-.1",
+        "9.0.0-rc.",
+        "9.0.0-rc..1",
+        '9.0.0-rc"x',
+        '9.0.0-rc"1.0',
+        "9.0.0-rc\n#error",
+        "9.0.0-rc\n#error.1",
+        "9.0.0-rc .1",
+        "9.0.0-rc\\x.1",
+    ],
+)
 def test_version_header_rejects_empty_prerelease(version):
     from common.py.pkg_parser import IllegalVersionDir, render_semver
 
     with pytest.raises(IllegalVersionDir):
-        dict(render_semver("FFT", version))
+        next(render_semver("FFT", version))
 
 
 @pytest.mark.parametrize("version", ["9.0.100", "9.100.0", "9.1.101-rc.1"])

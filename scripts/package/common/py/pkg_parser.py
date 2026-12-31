@@ -293,6 +293,53 @@ def _release_expression(major: int, minor: int, patch: int) -> str:
             f' + ({patch} * {patch_scale})')
 
 
+def _is_ascii_decimal(part: str) -> bool:
+    return part.isascii() and part.isdecimal()
+
+
+def _calc_pre_release(pre_release: str) -> Tuple[int, int]:
+    """校验并计算预发布版本类型权重与序号。"""
+    # SemVer 预发布标识符仅允许非空 ASCII 字母、数字与连字符（含点/不含点路径统一校验），
+    # 拦截空段及引号/换行/空白等会破坏 C 头文件宏字面量的字符
+    if any(not re.fullmatch(r"[A-Za-z0-9-]+", part) for part in pre_release.split('.')):
+        raise IllegalVersionDir(f"无效的预发布版本: {pre_release}")
+
+    # 预发布类型权重（值越小优先级越高）
+    type_weights = {
+        'rc': 100,  # rc优先级最高
+        'beta': 200,  # beta次之
+        'alpha': 300,  # alpha最低
+    }
+
+    if '.' in pre_release:
+        pre_parts = pre_release.split('.')
+        pre_nums = []
+        for part in pre_parts[1:]:
+            if any(char.isdigit() for char in part) and not _is_ascii_decimal(part):
+                raise IllegalVersionDir(f"无效的预发布版本: {pre_release}")
+            if _is_ascii_decimal(part):
+                pre_nums.append(int(part))
+        if not pre_nums:  # 无序号时默认0
+            pre_nums = [0]
+        # 每种预发布类型仅预留 100 个整数槽位（0~99）；多段序号拼接会
+        # 颠倒顺序（alpha.1.11 -> 111 > alpha.2.0 -> 20），必须显式拒绝
+        if len(pre_nums) != 1 or pre_nums[0] >= 100:
+            raise IllegalVersionDir(f"无效的预发布版本: {pre_release}")
+        return type_weights.get(pre_parts[0], 400), pre_nums[0]
+
+    for pre_type, pre_type_weight in type_weights.items():
+        if pre_release.startswith(pre_type):
+            sequence = pre_release[len(pre_type):]
+            if not _is_ascii_decimal(sequence):
+                raise IllegalVersionDir(f"无效的预发布版本: {pre_release}")
+            num_value = int(sequence)
+            if num_value >= 100:
+                raise IllegalVersionDir(f"无效的预发布版本: {pre_release}")
+            return pre_type_weight, num_value
+
+    raise IllegalVersionDir(f"无效的预发布版本: {pre_release}")
+
+
 def render_semver(package_name: str, version: str) -> Iterator[Tuple[str, str]]:
     """
     将语义化版本号转换为可比较的整数表达式，严格遵循SemVer规范
@@ -321,10 +368,7 @@ def render_semver(package_name: str, version: str) -> Iterator[Tuple[str, str]]:
             release_part = release_part[:3]
 
     # 解析正式版本号（主版本.次版本.修订号）
-    def is_decimal_field(part):
-        return part.isascii() and part.isdecimal()
-
-    if not all(is_decimal_field(part) for part in release_part):
+    if not all(_is_ascii_decimal(part) for part in release_part):
         raise IllegalVersionDir(f"无效的版本号格式: {version}")
     try:
         major, minor, patch = map(int, release_part)
@@ -335,81 +379,25 @@ def render_semver(package_name: str, version: str) -> Iterator[Tuple[str, str]]:
     if not (0 <= minor < 100 and 0 <= patch < 100):
         raise IllegalVersionDir(f"Cannot encode minor or patch in VERSION_NUM: {version}")
 
-    yield f'{package_name}_VERSION_STR', f'"{version}"'
-    yield f'{package_name}_MAJOR', str(major)
-    yield f'{package_name}_MINOR', str(minor)
-    yield f'{package_name}_PATCH', str(patch)
     # 计算基础版本值（主版本*10^7 + 次版本*10^5 + 修订号*10^3）
     # 预留10^3空间用于预发布版本，确保不同正式版本区间不重叠
     expr_buffer.write(_release_expression(major, minor, patch))
 
-    # 处理正式版本（无预发布部分）
+    # 预发布版本在任何 yield 之前先行校验与计算，避免非法版本向流式调用方输出宏定义
     if pre_release is None:
-        expr_buffer.write(')')
-        yield f'{package_name}_PRERELEASE', '""'
-        yield f'{package_name}_VERSION_NUM', expr_buffer.getvalue()
-        return
-
-    yield f'{package_name}_PRERELEASE', f'"{pre_release}"'
-
-    # 预发布类型权重（值越小优先级越高）
-    type_weights = {
-        'rc': 100,  # rc优先级最高
-        'beta': 200,  # beta次之
-        'alpha': 300,  # alpha最低
-    }
-
-    def calc_pre_release() -> Tuple[int, int]:
-        """计算预发布版本。"""
-        if '.' in pre_release:
-            pre_parts = pre_release.split('.')
-            pre_type = pre_parts[0]  # 提取预发布类型（rc/beta/alpha等）
-
-            # 提取序号部分（支持多段序号，非数字部分忽略）
-            pre_nums = []
-            for part in pre_parts[1:]:
-                if any(char.isdigit() for char in part) and not is_decimal_field(part):
-                    raise ValueError(f"invalid prerelease sequence: {part}")
-                if is_decimal_field(part):
-                    pre_nums.append(int(part))
-            if not pre_nums:  # 无序号时默认0
-                pre_nums = [0]
-
-            # 未知类型权重设为400（优先级低于alpha）
-            pre_type_weight = type_weights.get(pre_type, 400)
-
-            # 每种预发布类型仅预留 100 个整数槽位（0~99）；多段序号拼接会
-            # 颠倒顺序（alpha.1.11 -> 111 > alpha.2.0 -> 20），必须显式拒绝
-            if len(pre_nums) != 1 or pre_nums[0] >= 100:
-                raise ValueError(f"unrepresentable prerelease sequence: {pre_release}")
-            return pre_type_weight, pre_nums[0]
-
-        for pre_type in type_weights:
-            if pre_release.startswith(pre_type):
-                pre_type_weight = type_weights[pre_type]
-                sequence = pre_release[len(pre_type):]
-                if not is_decimal_field(sequence):
-                    raise ValueError(f"invalid prerelease sequence: {sequence}")
-                num_value = int(sequence)
-                if num_value >= 100:
-                    raise ValueError(f"unrepresentable prerelease sequence: {pre_release}")
-                return pre_type_weight, num_value
-
-        return None, None
-
-    try:
-        pre_type_weight, num_value = calc_pre_release()
-    except (ValueError, TypeError) as ex:
-        raise IllegalVersionDir(f"无效的预发布版本: {pre_release}") from ex
-
-    if not pre_type_weight:
-        raise IllegalVersionDir(f"无效的预发布版本: {pre_release}")
-
-    # 预发布版本最终值 = 基础值 - 类型权重 + 序号值
-    # 确保：预发布值 < 基础值（正式版本）
-    expr_buffer.write(f' - {pre_type_weight} + {num_value}')
+        pre_release_value = '""'
+    else:
+        pre_type_weight, num_value = _calc_pre_release(pre_release)
+        # 预发布版本最终值 = 基础值 - 类型权重 + 序号值，确保预发布值 < 基础值
+        expr_buffer.write(f' - {pre_type_weight} + {num_value}')
+        pre_release_value = f'"{pre_release}"'
     expr_buffer.write(')')
 
+    yield f'{package_name}_VERSION_STR', f'"{version}"'
+    yield f'{package_name}_MAJOR', str(major)
+    yield f'{package_name}_MINOR', str(minor)
+    yield f'{package_name}_PATCH', str(patch)
+    yield f'{package_name}_PRERELEASE', pre_release_value
     yield f'{package_name}_VERSION_NUM', expr_buffer.getvalue()
 
 
