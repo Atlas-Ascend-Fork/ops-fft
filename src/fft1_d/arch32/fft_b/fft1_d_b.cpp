@@ -19,6 +19,7 @@
 
 #include "../../fft1_d.h"
 #include "fft_common_core.h"
+#include "fft_tiny_input.h"
 #include "fft_radix2_host_common.h"
 #include "fft1_d_b_tilingdata.h"
 #include "fft1_d_b_kernel.h"
@@ -252,7 +253,6 @@ static aclError AclfftFft1DBInner(float *x, float *y, uint32_t n, int32_t norm,
     }
 
     size_t inputSize = static_cast<size_t>(n) * batches * sizeof(float) * 2;
-    size_t outputSize = inputSize;
 
     std::vector<float> wMatrixHost;
     std::vector<float> tMatrixHost;
@@ -266,8 +266,10 @@ static aclError AclfftFft1DBInner(float *x, float *y, uint32_t n, int32_t norm,
     size_t totalWorkspaceSize = static_cast<size_t>(SCRATCH_SIZES_B) * static_cast<size_t>(needCoreNum);
 
     Fft1BDevBuffers dev;
-    CHECK_ACL(AllocFft1BDevBuffers(dev, x, inputSize, outputSize, wMatrixHost, wMatrixSize,
-                                   tMatrixHost, tMatrixSize, indexHost, indexSize, totalWorkspaceSize));
+    OpsFft::TinyFftInput scaledInput(x, inputSize);
+    CHECK_ACL(AllocFft1BDevBuffers(
+        dev, scaledInput.Data(), inputSize, inputSize, wMatrixHost, wMatrixSize, tMatrixHost, tMatrixSize, indexHost,
+        indexSize, totalWorkspaceSize));
 
     // 值初始化：radixVec 定长数组仅填 2 项，整结构 memcpy 下发设备前必须清零，
     // 避免携带栈上未初始化内存下发设备（issue #338，对齐 #117/#289 已整改口径）
@@ -286,7 +288,9 @@ static aclError AclfftFft1DBInner(float *x, float *y, uint32_t n, int32_t norm,
         (__gm__ float *)dev.workspace.get(), (__gm__ uint8_t *)dev.tiling.get());
     CHECK_ACL(FftReadLaunchStatus());
 
-    return FftSyncCopyOutput(stream, y, dev.output.get(), outputSize, dev);
+    CHECK_ACL(FftSyncCopyOutput(stream, y, dev.output.get(), inputSize, dev));
+    scaledInput.Restore(y, inputSize);
+    return ACL_SUCCESS;
 }
 
 extern "C" aclError aclfftFft1DB(float *x, float *y, uint32_t n, int32_t norm,

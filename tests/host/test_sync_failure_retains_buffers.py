@@ -202,8 +202,8 @@ def _driver(call_expr: str, entry_header: str) -> str:
         "    assert(argc == 2);\n"
         '    const bool fail = std::strcmp(argv[1], "fail") == 0;\n'
         "    g_sync_error = fail ? " + str(SYNC_ERROR_CODE) + " : 0;\n"
-        "    float in_buf[64] = {};\n"
-        "    float out_buf[64] = {};\n"
+        "    float in_buf[512] = {};\n"
+        "    float out_buf[512] = {};\n"
         "    const aclError err = " + call_expr + ";\n"
         '    std::cout << "STATUS " << err << " FREE " << g_free_count << std::endl;\n'
         "    if (fail) {\n"

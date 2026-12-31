@@ -20,6 +20,7 @@
 
 #include "../../fft1_d.h"
 #include "fft_common_core.h"
+#include "fft_tiny_input.h"
 #include "fft_radix2_host_common.h"
 #include "fft1_d_n_tilingdata.h"
 #include "fft1_d_n_kernel.h"
@@ -338,7 +339,8 @@ static aclError RunFft1DNDevice(
     std::unique_ptr<void, AclrtFreeDeleter> d_workspace_guard(dev_workspace);
     CHECK_ACL(aclrtMalloc(&dev_tiling, sizeof(Fft1DNTilingData), ACL_MEM_MALLOC_HUGE_FIRST));
     std::unique_ptr<void, AclrtFreeDeleter> d_tiling_guard(dev_tiling);
-    CHECK_ACL(aclrtMemcpy(dev_input, inputSize, x, inputSize, ACL_MEMCPY_HOST_TO_DEVICE));
+    OpsFft::TinyFftInput scaledInput(x, inputSize);
+    CHECK_ACL(aclrtMemcpy(dev_input, inputSize, scaledInput.Data(), inputSize, ACL_MEMCPY_HOST_TO_DEVICE));
     CHECK_ACL(aclrtMemcpy(dev_wMatrix, wMatrixSize, wMatrixHost.data(), wMatrixSize, ACL_MEMCPY_HOST_TO_DEVICE));
     CHECK_ACL(aclrtMemcpy(dev_tMatrix, tMatrixSize, tMatrixHost.data(), tMatrixSize, ACL_MEMCPY_HOST_TO_DEVICE));
     CHECK_ACL(aclrtMemcpy(dev_index, indexSize, indexHost.data(), indexSize, ACL_MEMCPY_HOST_TO_DEVICE));
@@ -353,8 +355,11 @@ static aclError RunFft1DNDevice(
         (__gm__ int32_t*)dev_index, (__gm__ float*)dev_output, (__gm__ float*)dev_workspace,
         (__gm__ uint8_t*)dev_tiling);
     CHECK_ACL(FftReadLaunchStatus());
-    return FftSyncCopyOutput(stream, y, dev_output, outputSize, d_input_guard, d_output_guard, d_wMatrix_guard,
-                             d_tMatrix_guard, d_index_guard, d_workspace_guard, d_tiling_guard);
+    CHECK_ACL(FftSyncCopyOutput(
+        stream, y, dev_output, outputSize, d_input_guard, d_output_guard, d_wMatrix_guard, d_tMatrix_guard,
+        d_index_guard, d_workspace_guard, d_tiling_guard));
+    scaledInput.Restore(y, outputSize);
+    return ACL_SUCCESS;
 }
 
 static aclError AclfftFft1DNInner(

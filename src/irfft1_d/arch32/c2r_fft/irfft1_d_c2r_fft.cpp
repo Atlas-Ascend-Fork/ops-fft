@@ -14,6 +14,7 @@
 
 #include "../../irfft1_d.h"
 #include "fft_common_core.h"
+#include "fft_tiny_input.h"
 #include "fft_all_mix_tiling_data.h"
 #include "fft_mix_host_common.h"
 #include "irfft1_d_c2r_fft_kernel.h"
@@ -305,13 +306,16 @@ static aclError AclfftIrfft1DC2RFftInner(float* x, float* y, uint32_t n, int32_t
     // inIdxZeroFallback 统一为 true（issue #309 评估结论）：C2R 设备侧与 R2C 同样
     // 无条件消费索引表，输入索引空表时同样落入未初始化读；当前调用方索引表恒
     // 非空故实际路径零变化，取值与 R2C 对齐消除同族差异
-    CHECK_ACL(FftMixHostCommon::CopyMixFftHostToDevice(dev, x, inputSize, dftHost, twHost, radixListHost,
-                                                       inputIndex, aTable, bTable, outputIndex, tilingData,
-                                                       true));
+    OpsFft::TinyFftInput scaledInput(x, inputSize);
+    CHECK_ACL(FftMixHostCommon::CopyMixFftHostToDevice(
+        dev, scaledInput.Data(), inputSize, dftHost, twHost, radixListHost, inputIndex, aTable, bTable, outputIndex,
+        tilingData, true));
 
     CHECK_ACL(LaunchC2RFftKernel(fftN, radixVec, parity, needCoreNum, stream, dev));
 
-    return FftSyncCopyOutput(stream, y, dev.out.get(), outputSize, dev);
+    CHECK_ACL(FftSyncCopyOutput(stream, y, dev.out.get(), outputSize, dev));
+    scaledInput.Restore(y, outputSize);
+    return ACL_SUCCESS;
 }
 
 extern "C" aclError aclfftIrfft1DC2RFft(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward,

@@ -46,6 +46,7 @@
 
 #include "../rfft1_d.h"
 #include "fft_common_core.h"
+#include "fft_tiny_input.h"
 #include "rfft1_d_r2c_fft2_tilingdata.h"
 #include "rfft1_d_r2c_fft2_kernel.h"
 #include "../rfft1_d_r2c_host_common.h"
@@ -139,15 +140,13 @@ static aclError AclfftRfft1DR2CFft2Inner(float *x, float *y, uint32_t n,
     Rfft1DR2CFftTilingData tilingData{};
     RfftHost::InitializeTiling<2>(tilingData, fftN, batches, n1, n2);
 
-    int64_t halfN = fftN / 2;
     size_t inputSize = static_cast<size_t>(batches) * static_cast<size_t>(fftN) * sizeof(float);
-    size_t outputSize = static_cast<size_t>(batches) * static_cast<size_t>(halfN + 1) * sizeof(float) * 2;
+    size_t outputSize = static_cast<size_t>(batches) * static_cast<size_t>(fftN / 2 + 1) * sizeof(float) * 2;
     size_t twiddleSize =
         static_cast<size_t>(fftN) * 2 * sizeof(float) +
         (static_cast<size_t>(n1) * n1 + static_cast<size_t>(n2) * n2) * 3 * sizeof(float);
     size_t workSize = static_cast<size_t>(fftN) * sizeof(float);
     size_t gatherSize = TILE_LENGTH * 2 * sizeof(uint32_t);
-    uint32_t tilingSize = sizeof(Rfft1DR2CFftTilingData);
 
     // host pinned 缓冲纳入 RAII（issue #223）：任一 CHECK_ACL 早退路径自动释放
     RfftHost::HostBuffers host;
@@ -156,8 +155,9 @@ static aclError AclfftRfft1DR2CFft2Inner(float *x, float *y, uint32_t n,
                    static_cast<uint8_t *>(host.gather.get()));
 
     RfftHost::DeviceBuffers dev;
-    RfftHost::BufferSizes sizes{inputSize, outputSize, workSize, twiddleSize, gatherSize, tilingSize, 0};
-    CHECK_ACL(dev.Prepare(sizes, x, host.twiddle.get(), host.gather.get(), &tilingData));
+    RfftHost::BufferSizes sizes{inputSize, outputSize, workSize, twiddleSize, gatherSize, sizeof(tilingData), 0};
+    OpsFft::TinyFftInput scaledInput(x, inputSize);
+    CHECK_ACL(dev.Prepare(sizes, scaledInput.Data(), host.twiddle.get(), host.gather.get(), &tilingData));
 
     // 输出缓冲清零（issue #293）：UnPack2 每行只覆盖前 N 个 float，Nyquist 实部由
     // SetValueBatch 补写 +N 槽位，+N+1 槽位（Nyquist 虚部，实输入恒 0）无人写入，
@@ -171,7 +171,9 @@ static aclError AclfftRfft1DR2CFft2Inner(float *x, float *y, uint32_t n,
         (__gm__ uint8_t *)dev.twiddle.get(), (__gm__ uint8_t *)dev.gather.get(), (__gm__ uint8_t *)dev.tiling.get());
     CHECK_ACL(FftReadLaunchStatus());
 
-    return RfftHost::CompleteFft(dev, y, outputSize, stream);
+    CHECK_ACL(RfftHost::CompleteFft(dev, y, outputSize, stream));
+    scaledInput.Restore(y, outputSize);
+    return ACL_SUCCESS;
 }
 
 extern "C" aclError aclfftRfft1DR2CFft2(float* x, float* y, uint32_t n, uint32_t batches, int isForward, void* stream)
