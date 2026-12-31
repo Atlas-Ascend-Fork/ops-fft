@@ -17,7 +17,7 @@
 
 using namespace AscendC;
 
-constexpr uint32_t VF_MAX_THREAD_NUM = 256;
+constexpr uint32_t VF_MAX_THREAD_NUM = 1024;
 constexpr int32_t MAX_FFT_STAGES = 32;
 
 __simt_callee__ inline void ComplexMul(
