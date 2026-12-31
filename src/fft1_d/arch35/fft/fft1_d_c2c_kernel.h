@@ -102,6 +102,56 @@ __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftC2CCopyIn(
     }
 }
 
+// radix-2 特化：power-of-2 路由下 radix 恒为 2 且 M 为 2 的幂，
+// DFT 矩阵退化为 [[1,1],[1,-1]]，可一次载入算出 (u=0: a+b, u=1: a-b)
+// 一对输出，并用移位/掩码替代逐元素 64 位整除。
+__simt_callee__ inline void FftC2CStockhamForwardRadix2(
+    __gm__ float * __restrict__ inputBuf,
+    __gm__ float * __restrict__ outputBuf,
+    __gm__ float * __restrict__ twMat,
+    int64_t M,
+    int64_t currentBatch,
+    int32_t step,
+    int32_t radixListLen,
+    int64_t tid,
+    int64_t stride)
+{
+    int64_t mShift = 0;
+    for (int64_t t = M; t > 1; t >>= 1) {
+        ++mShift;
+    }
+    const int64_t n2Mask = M - 1;
+    const int64_t pairCount = currentBatch * M;
+    const bool hasTwiddle = (step < radixListLen - 1);
+    for (int64_t p = tid; p < pairCount; p += stride) {
+        const int64_t batchIdx = p >> mShift;
+        const int64_t n2 = p & n2Mask;
+        const int64_t idx0 = (batchIdx * 2 * M + n2) * 2;
+        const int64_t idx1 = idx0 + 2 * M;
+        const float x0r = inputBuf[idx0];
+        const float x0i = inputBuf[idx0 + 1];
+        const float x1r = inputBuf[idx1];
+        const float x1i = inputBuf[idx1 + 1];
+        const float sRe = x0r + x1r;
+        const float sIm = x0i + x1i;
+        float dRe = x0r - x1r;
+        float dIm = x0i - x1i;
+        if (hasTwiddle) {
+            const float tRe = twMat[2 * M + n2];
+            const float tIm = twMat[3 * M + n2];
+            float tmpRe = 0.0f;
+            float tmpIm = 0.0f;
+            ComplexMul(dRe, dIm, tRe, tIm, tmpRe, tmpIm);
+            dRe = tmpRe;
+            dIm = tmpIm;
+        }
+        outputBuf[idx0] = sRe;
+        outputBuf[idx0 + 1] = sIm;
+        outputBuf[idx1] = dRe;
+        outputBuf[idx1 + 1] = dIm;
+    }
+}
+
 __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftC2CStockhamForwardStage(
     __gm__ float * __restrict__ inputBuf,
     __gm__ float * __restrict__ outputBuf,
@@ -115,6 +165,13 @@ __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftC2CStockhamForwar
 {
     int64_t tid = static_cast<int64_t>(Simt::GetThreadIdx<0>());
     int64_t stride = static_cast<int64_t>(Simt::GetThreadNum<0>());
+
+    if (radix == 2 && M > 0 && (M & (M - 1)) == 0) {
+        FftC2CStockhamForwardRadix2(inputBuf, outputBuf, twMat, M, currentBatch,
+                                    step, radixListLen, tid, stride);
+        return;
+    }
+
     int64_t totalOutputComplex = currentBatch * radix * M;
 
     for (int64_t outIdx = tid; outIdx < totalOutputComplex; outIdx += stride) {
@@ -166,6 +223,29 @@ __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftC2CTransposeStage
     int64_t stride = static_cast<int64_t>(Simt::GetThreadNum<0>());
     int64_t totalComplex = currentBatch * radix * M;
 
+    // radix-2 特化：移位/掩码替代逐元素 64 位整除与取模
+    if (radix == 2 && M > 0 && (M & (M - 1)) == 0) {
+        int64_t mShift = 0;
+        for (int64_t t = M; t > 1; t >>= 1) {
+            ++mShift;
+        }
+        const int64_t remMask = 2 * M - 1;
+        for (int64_t outIdx = tid; outIdx < totalComplex; outIdx += stride) {
+            const int64_t batchIdx = outIdx >> (mShift + 1);
+            const int64_t rem = outIdx & remMask;
+            const int64_t n2 = rem >> 1;
+            const int64_t k1 = rem & 1;
+            const int64_t inComplexIdx = batchIdx * 2 * M + k1 * M + n2;
+            const int64_t inFloatIdx = inComplexIdx * 2;
+            const float re = inputBuf[inFloatIdx];
+            const float im = inputBuf[inFloatIdx + 1];
+            const int64_t outFloatIdx = outIdx * 2;
+            outputBuf[outFloatIdx] = re;
+            outputBuf[outFloatIdx + 1] = im;
+        }
+        return;
+    }
+
     for (int64_t outIdx = tid; outIdx < totalComplex; outIdx += stride) {
         int64_t batchIdx = outIdx / (M * radix);
         int64_t rem = outIdx - batchIdx * (M * radix);
@@ -197,6 +277,22 @@ __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftC2CCopyOut(
     int64_t tid = static_cast<int64_t>(Simt::GetThreadIdx<0>());
     int64_t stride = static_cast<int64_t>(Simt::GetThreadNum<0>());
     int64_t wsFloatOffset = wsOffset / sizeof(float);
+
+    // fftN 为 2 的幂时用移位取 batch 下标
+    if ((fftN & (fftN - 1)) == 0) {
+        int64_t nShift = 0;
+        for (int64_t t = fftN; t > 1; t >>= 1) {
+            ++nShift;
+        }
+        for (int64_t idx = tid; idx < totalComplex; idx += stride) {
+            const float norm = gm_workspace[scaleOffset + (idx >> nShift)];
+            const int64_t wsIdx = wsFloatOffset + idx * 2;
+            gm_output[idx * 2] = gm_workspace[wsIdx] * norm;
+            gm_output[idx * 2 + 1] = gm_workspace[wsIdx + 1] * norm;
+        }
+        return;
+    }
+
     for (int64_t idx = tid; idx < totalComplex; idx += stride) {
         const float norm = gm_workspace[scaleOffset + idx / fftN];
         int64_t wsIdx = wsFloatOffset + idx * 2;
