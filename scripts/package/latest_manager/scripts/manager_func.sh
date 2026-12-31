@@ -55,11 +55,11 @@ remove_manager_refs() {
 # 增加manager引用计数
 inc_manager_refs() {
     local var_path="$1"
-    if [ -f "$var_path/manager_refs" ]; then
-        xargs expr 1 + < "$var_path/manager_refs" | (read -r arg; echo "$arg" > "$var_path/manager_refs")
-    else
-        echo "1" > "$var_path/manager_refs"
-    fi
+    local cnt
+
+    get_manager_refs cnt "$var_path"
+    cnt=$((cnt + 1))
+    echo "$cnt" > "$var_path/manager_refs"
 }
 
 # 减少manager引用计数
@@ -68,11 +68,12 @@ dec_manager_refs() {
     local cnt
 
     if [ -f "$var_path/manager_refs" ]; then
-        xargs expr -1 + < "$var_path/manager_refs" | (read -r arg; echo "$arg" > "$var_path/manager_refs")
-
         get_manager_refs cnt "$var_path"
+        cnt=$((cnt - 1))
         if [ "$cnt" -le 0 ]; then
             rm -f "$var_path/manager_refs"
+        else
+            echo "$cnt" > "$var_path/manager_refs"
         fi
     fi
 }
