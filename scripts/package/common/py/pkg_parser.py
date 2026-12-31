@@ -599,10 +599,18 @@ def get_dst_prefix(file_info: FileInfo, env: ParseEnv) -> str:
     return os.path.join(env.delivery_dir, file_info['dst_path'])
 
 
+def _get_value_basename(value: str) -> str:
+    """获取配置路径末级名称，忽略末尾斜杠。"""
+    target_name = os.path.basename(value.rstrip('/'))
+    if not target_name:
+        raise PackageError(f"Invalid target value: {value!r}")
+    return target_name
+
+
 def get_dst_target(file_info: FileInfo, env: ParseEnv) -> str:
     """获取文件的实际路径。"""
     dst_prefix = get_dst_prefix(file_info, env)
-    return os.path.join(dst_prefix, os.path.basename(file_info.get('value')))
+    return os.path.join(dst_prefix, _get_value_basename(file_info.get('value') or ''))
 
 
 def make_hash(filepath: str) -> str:
@@ -756,8 +764,7 @@ def expand_dir(file_info: FileInfo, get_dst_target_func: Callable[[FileInfo], st
     dir_info_list = []
     dst_target = get_dst_target_func(file_info)
 
-    value_list = file_info.get('value').split('/')
-    target_name = value_list[-1] if value_list[-1] else value_list[-2]
+    target_name = _get_value_basename(file_info.get('value') or '')
 
     # 这里把当前目录也加入到dir_info_list中
     dir_info_copy = file_info.copy()
