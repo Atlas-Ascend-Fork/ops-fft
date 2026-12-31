@@ -290,7 +290,7 @@ aclfftResult aclfftExecC2R(aclfftHandle     plan,
 | C2C | Stockham mixed-radix（`aclfftFft1DC2CMix`，`src/fft1_d/arch35/mix/`） | radix==mix（n 含 3/5/7/11/13/17/19 等非 2 质因子） | 1 < nx ≤ $2^{27}$，质因子 ⊆ {2,3,5,7,11,13,17,19} | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | 前向+后向 | 复数（aclfftComplex） |
 | R2C | FFT（`aclfftRfft1DFft`） | n > 1024 且 radix==mix（**优先级最高**） | 1024 < nx ≤ $2^{27}$，质因子 ⊆ {2,3,5,7} | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | **仅前向** | 实数（aclfftReal） |
 | R2C | FastDFT（`aclfftRfft1D`） | 兜底（**优先级最低**） | 任意正整数，1 ≤ nx ≤ 4096 | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | **仅前向** | 实数（aclfftReal） |
-| C2R | C2R FFT（`aclfftIrfft1DFft`） | radix==mix | 1024 < nx ≤ $2^{27}$，质因子 ⊆ {2,3,5,7} | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | **仅后向** | 复数（aclfftComplex） |
+| C2R | C2R FFT（`aclfftIrfft1DFft`） | radix==mix | 1 ≤ nx ≤ $2^{27}$，质因子 ⊆ {2,3,5,7} | >0 且 ≤ $2^{31}-1$（INT32_MAX） | 横向 | **仅后向** | 复数（aclfftComplex） |
 
 ### 补充说明
 
@@ -325,7 +325,7 @@ batch 不在上述范围或 nx 未命中时按以下规则兜底：`nx ≤ 256 �
 
 **950 C2R 选核**
 
-`n > 1024 且 radix==mix → C2R FFT（aclfftIrfft1DFft，质因子 ⊆ {2,3,5,7}）`。**`n ≤ 1024` 不支持**——950 C2R 无 DFT 兜底（与 910B 不同，910B 的 `n≤1024` 走 DFT）。
+`radix==mix → C2R FFT（aclfftIrfft1DFft，质因子 ⊆ {2,3,5,7}）`，n 域为 `1 ≤ nx ≤ 2^27`（由内核统一校验，issue #1168 修复前仅支持 `nx > 1024`）。950 C2R 无 DFT 兜底档位（与 910B 不同，910B 的 `n≤1024` 走 DFT）。
 
 ## 调用示例
 
@@ -470,7 +470,7 @@ int main()
     auto ret = Init(deviceId, &stream);
     CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("Init acl failed. ERROR: %d\n", ret); return ret);
 
-    int batch = 32, Nfft = 2048;  // 950 的 C2R 仅支持 nx > 1024（见「950 C2R 选核」），910B 上 256 等小 N 亦可
+    int batch = 32, Nfft = 2048;  // 950 的 C2R 支持 1 <= nx <= 2^27（见「950 C2R 选核」），910B 上同样适用
     const int64_t inSize = static_cast<int64_t>(batch) * (Nfft / 2 + 1);
     const int64_t outSize = static_cast<int64_t>(batch) * Nfft;
 

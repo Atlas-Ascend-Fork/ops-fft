@@ -25,6 +25,12 @@ configs = {
     "c2r_dft_n255": {"atol": 1e-2, "rtol": 1e-3},
     "c2r_n2100": {"atol": 1.0, "rtol": 1e-2},
     "c2r_n5040": {"atol": 5.0, "rtol": 1e-2},
+    # issue #1168: small-n C2R on the arch35 dispatch; tolerance aligned with
+    # the c2r_fft_n1536 family (random-spectrum golden, same magnitude scale)
+    "c2r_small_n512": {"atol": 5e-2, "rtol": 1e-2},
+    "c2r_small_n729": {"atol": 5e-2, "rtol": 1e-2},
+    "c2r_small_n1000": {"atol": 5e-2, "rtol": 1e-2},
+    "c2r_small_n1024": {"atol": 5e-2, "rtol": 1e-2},
     "c2r_fft_n1536": {"atol": 5e-2, "rtol": 1e-2},
     "c2r_fft_n8192": {"atol": 5e-2, "rtol": 1e-2},
     "c2r_fft_n8192_nyquist": {"atol": 5e-2, "rtol": 1e-2},

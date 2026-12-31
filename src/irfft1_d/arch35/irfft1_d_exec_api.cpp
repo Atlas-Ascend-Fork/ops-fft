@@ -13,20 +13,22 @@
 
 // 950 分发档位选择（对齐 fft1_d DispatchC2CArch35 先例拆出，控制入口函数规模）：
 // FFT 路径内核仅支持质因子 {2,3,5,7}（FindRadixHost）；RADIX_MIX 放行到 47，
-// 不满足时不再送入必然失败的路径，直接拒绝（issue #96）
+// 不满足时不再送入必然失败的路径，直接拒绝（issue #96）。
+// 不设 n>1024 门禁（issue #1168）：被分发的 aclfftIrfft1DFft 自身校验域为
+// n ∈ (0, 2^27]，原 n > 1024 门禁使质因子 ⊆ {2,3,5,7} 的小规模 n 在 arch35
+// 入口被全量拒绝，与 arch32（n<=1024 -> dft_c2r）及同族 R2C arch35
+//（n<=4096 -> fast_dft）能力面不一致；质因子满足即分发，n 域由内核层统一校验
 static aclError DispatchC2RArch35(
     aclfftHandle_t* impl, aclfftComplex* idata, aclfftReal* odata, uint32_t n, int32_t irfft_norm, uint32_t batch,
     int isForward)
 {
-    static constexpr uint32_t K_N_FFT_1024 = 1024;
-
     std::vector<int64_t> factors = orderedFactorize(n);
     std::vector<int64_t> uniques = deDuplicates(factors);
     int radix = ChooseRadix(impl->type, uniques);
 
     static const std::vector<int64_t> RADIX_FFT_SMALL = {2, 3, 5, 7};
     bool fftPathFactorsOk = Support(uniques, RADIX_FFT_SMALL);
-    if (n > K_N_FFT_1024 && radix == K_RADIX_MIX && fftPathFactorsOk) {
+    if (radix == K_RADIX_MIX && fftPathFactorsOk) {
         return aclfftIrfft1DFft(
             reinterpret_cast<float*>(idata), reinterpret_cast<float*>(odata), n, irfft_norm, batch, isForward,
             impl->stream);

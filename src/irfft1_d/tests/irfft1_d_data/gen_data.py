@@ -31,6 +31,11 @@ configs = [
     {"name": "c2r_dft_n255", "n": 255, "batch": 1},
     {"name": "c2r_n2100", "n": 2100, "batch": 1},
     {"name": "c2r_n5040", "n": 5040, "batch": 1},
+    # issue #1168: small-n C2R on the arch35 dispatch (n<=1024, factors in {2,3,5,7})
+    {"name": "c2r_small_n512", "n": 512, "batch": 1},
+    {"name": "c2r_small_n729", "n": 729, "batch": 1},
+    {"name": "c2r_small_n1000", "n": 1000, "batch": 1},
+    {"name": "c2r_small_n1024", "n": 1024, "batch": 2},
     {"name": "c2r_fft_n1536", "n": 1536, "batch": 4},
     {"name": "c2r_fft_n8192", "n": 8192, "batch": 4},
     {"name": "c2r_fft_n8192_nyquist", "n": 8192, "batch": 1, "nyquist_only": True},

@@ -74,6 +74,13 @@ namespace Irfft1DApiIntegrationTest {
             // c2r radix-mix (n>1024) -> arch35/fft/ : fft_c2r_multi_core
             {"c2r_n2100", 2100, 1},
             {"c2r_n5040", 5040, 1},
+            // c2r small n (n<=1024, issue #1168) -> arch35/fft/ : fft_c2r_multi_core;
+            // mirror the arch32 small-n matrix: power-of-two (512), boundary (1024),
+            // odd pure-3 (729) and mixed {2,5} (1000) representative points
+            {"c2r_small_n512", 512, 1},
+            {"c2r_small_n729", 729, 1},
+            {"c2r_small_n1000", 1000, 1},
+            {"c2r_small_n1024", 1024, 2},
         };
         OpsFftTest::RunBatchTests(stream, stats, "irfft1_d", cases, run_c2r_case);
         run_c2r_vertical_layout_reject_test(stream, stats);
