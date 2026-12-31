@@ -44,8 +44,8 @@ __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftC2RHermitianExpan
     int64_t wsFloatOffset = wsOffset / sizeof(float);
 
     for (int64_t idx = tid; idx < totalComplex; idx += stride) {
-        int64_t b = idx / fftN;
-        int64_t k = idx % fftN;
+        int64_t b = (batchSize == 1) ? 0 : idx / fftN;
+        int64_t k = (batchSize == 1) ? idx : idx % fftN;
 
         int64_t outFloatIdx = wsFloatOffset + (b * fftN + k) * 2;
 

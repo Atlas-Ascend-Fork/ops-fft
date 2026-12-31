@@ -54,8 +54,8 @@ __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftR2CPackRealToComp
     int64_t wsFloatOffset = wsOffset / sizeof(float);
 
     for (int64_t idx = tid; idx < totalComplex; idx += stride) {
-        int64_t b = idx / N_half;
-        int64_t k = idx % N_half;
+        int64_t b = (batchSize == 1) ? 0 : idx / N_half;
+        int64_t k = (batchSize == 1) ? idx : idx % N_half;
 
         int64_t inIdxReal = b * fftN + 2 * k;
         int64_t inIdxImag = b * fftN + 2 * k + 1;
@@ -79,8 +79,8 @@ __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftR2COddPackRealToC
     int64_t wsFloatOffset = wsOffset / sizeof(float);
 
     for (int64_t idx = tid; idx < totalComplex; idx += stride) {
-        int64_t b = idx / fftN;
-        int64_t k = idx % fftN;
+        int64_t b = (batchSize == 1) ? 0 : idx / fftN;
+        int64_t k = (batchSize == 1) ? idx : idx % fftN;
         int64_t outFloatIdx = wsFloatOffset + (b * fftN + k) * 2;
 
         gm_workspace[outFloatIdx]     = gm_input[b * fftN + k];  // Real
@@ -238,8 +238,8 @@ __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftR2CPostProcess(
     int64_t wsFloatOffset = wsOffset / sizeof(float);
 
     for (int64_t idx = tid; idx < batchSize * D; idx += stride) {
-        int64_t b = idx / D;
-        int64_t k = idx % D;
+        int64_t b = (batchSize == 1) ? 0 : idx / D;
+        int64_t k = (batchSize == 1) ? idx : idx % D;
 
         int64_t outFloatIdx = (b * D + k) * 2;
 
@@ -297,8 +297,8 @@ __simt_vf__ LAUNCH_BOUND(VF_MAX_THREAD_NUM) __aicore__ void FftR2COddTruncateOut
     int64_t wsFloatOffset = wsOffset / sizeof(float);
 
     for (int64_t idx = tid; idx < totalOutput; idx += stride) {
-        int64_t b = idx / D;
-        int64_t k = idx % D;
+        int64_t b = (batchSize == 1) ? 0 : idx / D;
+        int64_t k = (batchSize == 1) ? idx : idx % D;
         int64_t inFloatIdx = wsFloatOffset + (b * fftN + k) * 2;
         int64_t outFloatIdx = (b * D + k) * 2;
 
