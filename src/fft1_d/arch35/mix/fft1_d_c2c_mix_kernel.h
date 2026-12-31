@@ -27,10 +27,59 @@ constexpr int THREAD_NUM = 256;
 constexpr int32_t MAX_FFT_STAGES_TILING = 32;
 constexpr int64_t MAX_STOCKHAM_GENERAL_RADIX = 19;
 constexpr int64_t MAX_GENERAL_RADIX = 20;
-constexpr int jTILE = 64;
+constexpr int jTILE = 512;
 constexpr float MIX_OVERFLOW_GUARD = 128.0f;
 constexpr float MIX_OVERFLOW_INV_GUARD = 1.0f / MIX_OVERFLOW_GUARD;
 constexpr float MIX_MAX_FINITE = 3.402823466e+38f;
+
+__simt_callee__ inline void FftMixSplitStockhamIndex(
+    int64_t value, int64_t divisor, int64_t& quotient, int64_t& remainder)
+{
+    if (divisor == 1) {
+        quotient = value;
+        remainder = 0;
+    } else if (divisor == 2) {
+        quotient = value >> 1;
+        remainder = value & 1;
+    } else if (divisor == 4) {
+        quotient = value >> 2;
+        remainder = value & 3;
+    } else if (divisor == 8) {
+        quotient = value >> 3;
+        remainder = value & 7;
+    } else if (divisor == 16) {
+        quotient = value >> 4;
+        remainder = value & 15;
+    } else if (divisor == 32) {
+        quotient = value >> 5;
+        remainder = value & 31;
+    } else if (divisor == 64) {
+        quotient = value >> 6;
+        remainder = value & 63;
+    } else {
+        quotient = value / divisor;
+        remainder = value - quotient * divisor;
+    }
+}
+
+__simt_callee__ inline void FftMixDecodeStockhamIndices(
+    int64_t i, int64_t batch, int64_t perBatch, int64_t blocks, int64_t prev,
+    int64_t& bid, int64_t& block, int64_t& j)
+{
+    int64_t rem;
+    if (batch == 1) {
+        bid = 0;
+        rem = i;
+    } else {
+        FftMixSplitStockhamIndex(i, perBatch, bid, rem);
+    }
+    if (blocks == 1) {
+        block = 0;
+        j = rem;
+        return;
+    }
+    FftMixSplitStockhamIndex(rem, prev, block, j);
+}
 
 __simt_callee__ inline bool IsFiniteMix(float v)
 {
@@ -186,17 +235,18 @@ __simt_callee__ inline void StockhamFixedRadixBody(
     asc_syncthreads();
 
     const float scale = SCALE_OUT ? (1.0f / static_cast<float>(N)) : 1.0f;
-    const int64_t perBatch = (N / len) * prev;
+    const int64_t blocks = N / len;
+    const int64_t perBatch = blocks * prev;
     if (perBatch <= 0) {
         asc_syncthreads();
         return;
     }
     const int64_t total = batch * perBatch;
     for (int64_t i = threadIdx.x; i < total; i += blockDim.x) {
-        const int64_t bid = i / perBatch;
-        const int64_t rem = i - bid * perBatch;
-        const int64_t block = rem / prev;
-        const int64_t j = rem - block * prev;
+        int64_t bid;
+        int64_t block;
+        int64_t j;
+        FftMixDecodeStockhamIndices(i, batch, perBatch, blocks, prev, bid, block, j);
         const int64_t batchBase = bid * N;
         const int64_t base = batchBase + block * prev + j;
 
@@ -242,10 +292,10 @@ __simt_vf__ __launch_bounds__(THREAD_NUM_RAD2) inline void stockhamForwardRadix2
     const float scale = SCALE_OUT ? (1.0f / static_cast<float>(N)) : 1.0f;
 
     for (int64_t i = threadIdx.x; i < total; i += blockDim.x) {
-        const int64_t bid = i / perBatch;
-        const int64_t rem = i - bid * perBatch;
-        const int64_t block = rem / prev;
-        const int64_t j = rem - block * prev;
+        int64_t bid;
+        int64_t block;
+        int64_t j;
+        FftMixDecodeStockhamIndices(i, batch, perBatch, blocks, prev, bid, block, j);
         const int64_t batchBase = bid * N;
         const int64_t base = batchBase + block * prev + j;
         const int64_t inOff0 = base << 1;
@@ -409,12 +459,13 @@ __simt_vf__ __launch_bounds__(THREAD_NUM) inline void stockhamForwardGeneral(
         const int64_t perBatch = blocks * radixTail;
         const int64_t total = batch * perBatch;
         for (int64_t i = threadIdx.x; i < total; i += blockDim.x) {
-            const int64_t bid = i / perBatch;
-            const int64_t rem = i - bid * perBatch;
-            const int64_t block = rem / radixTail;
-            const int64_t r = rem - block * radixTail;
-            const int64_t q = r / tail;
-            const int64_t j = r - q * tail;
+            int64_t bid;
+            int64_t block;
+            int64_t r;
+            FftMixDecodeStockhamIndices(i, batch, perBatch, blocks, radixTail, bid, block, r);
+            int64_t q;
+            int64_t j;
+            FftMixSplitStockhamIndex(r, tail, q, j);
             const int64_t globalJ = jBase + j;
             const int64_t batchBase = bid * N;
             int64_t realBid = 0;
