@@ -9,6 +9,7 @@
  */
 
 #include "../../fft2_d.h"
+#include <cmath>
 #include <exception>
 #include <iostream>
 #include <limits>
@@ -113,6 +114,43 @@ static aclError ValidateFft2DDdParams(const float *x, const float *y, uint32_t f
     return ACL_SUCCESS;
 }
 
+// Each of the two DD stages sums at most 256 real products with
+// coefficients bounded by one. Allow 16 bits of growth plus two guard bits.
+static constexpr float DD_SCALE = 0x1p-18f;
+
+static bool NeedsDdScaling(const float *input, size_t count)
+{
+    bool large = false;
+    for (size_t i = 0; i < count; ++i) {
+        const float magnitude = std::fabs(input[i]);
+        // Do not turn a small nonzero component into a subnormal on the device.
+        if (!std::isfinite(magnitude) || (magnitude != 0.0f && magnitude < 0x1p-108f)) {
+            return false;
+        }
+        large = large || magnitude >= 0x1p110f;
+    }
+    return large;
+}
+
+static std::vector<float> ScaleDdInput(const float *input, size_t count, uint32_t batches,
+                                       std::vector<size_t> &offsets)
+{
+    std::vector<float> scaled;
+    for (size_t offset = 0; offset < batches * count; offset += count) {
+        if (!NeedsDdScaling(input + offset, count)) {
+            continue;
+        }
+        if (scaled.empty()) {
+            scaled.assign(input, input + batches * count);
+        }
+        offsets.push_back(offset);
+        for (size_t i = offset; i < offset + count; ++i) {
+            scaled[i] *= DD_SCALE;
+        }
+    }
+    return scaled;
+}
+
 static aclError AclfftFft2DDdInner(float *x, float *y, uint32_t fftX, uint32_t fftY,
                                    uint32_t batches, int isForward, void *stream) {
     aclError ret = ValidateFft2DDdParams(x, y, fftX, fftY, batches, isForward);
@@ -144,8 +182,19 @@ static aclError AclfftFft2DDdInner(float *x, float *y, uint32_t fftX, uint32_t f
     std::vector<float> pMatrixHost = InitPQMatrix(fftX, isForward != 0, true);
     std::vector<float> qMatrixHost = InitPQMatrix(fftY, isForward != 0, false);
 
-    return RunFft2DDdDevice(x, y, stream, coreNum, fftX, fftY, batches, isForward, batchNumsPerLoop,
-                            pMatrixHost, qMatrixHost);
+    const size_t count = static_cast<size_t>(fftX) * fftY * 2;
+    std::vector<size_t> offsets;
+    auto scaled = ScaleDdInput(x, count, batches, offsets);
+    ret = RunFft2DDdDevice(scaled.empty() ? x : scaled.data(), y, stream, coreNum, fftX, fftY, batches, isForward,
+                           batchNumsPerLoop, pMatrixHost, qMatrixHost);
+    if (ret == ACL_SUCCESS) {
+        for (size_t offset : offsets) {
+            for (size_t i = offset; i < offset + count; ++i) {
+                y[i] *= 1.0f / DD_SCALE;
+            }
+        }
+    }
+    return ret;
 }
 
 // 设备阶段：分配、H2D 拷贝、tiling 下发、内核启动、同步与 D2H 拷回；

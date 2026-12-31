@@ -69,6 +69,8 @@ inline int32_t g_dd_batchNumsPerLoop = -12345;
 inline uint32_t g_dd_coreNum = 0, g_dd_fftX = 0, g_dd_fftY = 0, g_dd_batches = 0;
 inline size_t g_dd_pSize = 0, g_dd_qSize = 0;
 inline float g_dd_pFp = 0, g_dd_qFp = 0;
+inline bool g_probe_range = false;
+inline int g_status = 0;
 EOF
 
 for h in platform/platform_info.h log/log.h kernel_operator.h kernel_tiling/kernel_tiling.h \
@@ -93,6 +95,16 @@ stub_fn = (
     "    g_dd_fftY = fftY; g_dd_batches = batches; g_dd_isForward = isForward;\n"
     "    g_dd_batchNumsPerLoop = batchNumsPerLoop; g_dd_pSize = pMatrixHost.size(); g_dd_qSize = qMatrixHost.size();\n"
     "    g_dd_pFp = pMatrixHost[2 * (2 * fftX) + 1]; g_dd_qFp = qMatrixHost[2 * (2 * fftY) + 1];\n"
+    "    if (g_status != ACL_SUCCESS) return g_status;\n"
+    "    if (g_probe_range) {\n"
+    "        const size_t size = 2 * fftX * fftY;\n"
+    "        for (size_t offset = 0; offset < batches * size; offset += size) {\n"
+    "            const float left = x[offset] - x[offset + 2 * fftY];\n"
+    "            const float right = x[offset + 2] - x[offset + 2 * fftY + 2];\n"
+    "            y[offset + size / 2] = left + right;\n"
+    "            y[offset + size / 2 + fftY] = left - right;\n"
+    "        }\n"
+    "    }\n"
     "    return ACL_SUCCESS;\n}\n"
 )
 start, end = matches[-1].span()
@@ -100,7 +112,30 @@ open(dst, "w", encoding="utf-8").write(text[:start] + stub_fn + text[end:])
 PY
 
 cat > "$tmp_dir/driver_main.cpp" <<'EOF'
-static float xin[8192] = {}, yout[8192] = {};
+static float xin[2 * 128 * 128] = {}, yout[2 * 128 * 128] = {};
+
+// For the four-point pattern the two real bins (nx/2, 0) and (nx/2, ny/2)
+// reduce to a sum and difference of the same two column transforms.
+static bool CheckRange(int nx, int ny, int direction, int exponent)
+{
+    const size_t size = 2 * nx * ny;
+    const float s = std::ldexp(1.0f, exponent);
+    std::vector<float> x(2 * size), y(2 * size);
+    x[0] = x[2] = s;
+    x[2 * ny] = x[2 * ny + 2] = -s;
+    x[size] = 1.0f;
+    const auto original = x;
+    g_probe_range = true;
+    if (aclfftFft2DDd(x.data(), y.data(), nx, ny, 2, direction, nullptr) != 0 || x != original) return false;
+    // A truly overflowing bin may be infinite but must not contaminate the zero bin.
+    if (y[size / 2 + ny] != 0.0f || y[size / 2] != 4.0f * s || y[size + size / 2] != 1.0f) return false;
+    g_status = ACL_ERROR_INTERNAL_ERROR;
+    y[0] = 1.0f;
+    if (aclfftFft2DDd(x.data(), y.data(), nx, ny, 2, direction, nullptr) != g_status || y[0] != 1.0f) return false;
+    g_status = ACL_SUCCESS;
+    if (aclfftFft2DDd(x.data(), x.data(), nx, ny, 2, direction, nullptr) != 0) return false;
+    return x[size / 2 + ny] == 0.0f && x[size / 2] == y[size / 2] && x[size + size / 2] == 1.0f;
+}
 
 static bool Near(float a, double b) { return std::fabs(static_cast<double>(a) - b) <= 1e-5; }
 
@@ -170,6 +205,14 @@ int main()
     if (g_dd_batchNumsPerLoop != 1 || g_dd_isForward != 1 || g_dd_launches != 3) return 33;
     if (aclfftFft2DDd(xin, yout, 128, 128, 0, 0, nullptr) != 100000) return 34;
     if (aclfftFft2DDd(xin, yout, 128, 128, 0x80000000u, 0, nullptr) != 100000) return 35;
+    for (float v : {0x1p-109f, std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()}) {
+        const float mixed[] = {0x1p127f, v};
+        if (NeedsDdScaling(mixed, 2)) return 37;
+    }
+    for (int i = 0; i < 9; ++i)
+        for (int direction : {0, 1})
+            for (int exponent : {124, 125, 126, 127})
+                if (!CheckRange(xs[i], ys[i], direction, exponent)) return 36;
     return 0;
 }
 EOF
@@ -194,6 +237,8 @@ case "$rc" in
     28) echo "FAIL: unsupported shape accepted or stub launched" >&2; exit 1 ;;
     29|30|31) echo "FAIL: P/Q dims or batchNumsPerLoop wrong" >&2; exit 1 ;;
     32|33|34|35) echo "FAIL: entry orchestration or batches bound wrong (rc=$rc)" >&2; exit 1 ;;
+    36) echo "FAIL: four-point DD overflow guard, batch isolation or failed transfer (issue #1133)" >&2; exit 1 ;;
+    37) echo "FAIL: mixed-range or nonfinite inputs should keep their original scale" >&2; exit 1 ;;
     *) echo "FAIL: driver crashed or unexpected rc=$rc" >&2; exit 1 ;;
 esac
 

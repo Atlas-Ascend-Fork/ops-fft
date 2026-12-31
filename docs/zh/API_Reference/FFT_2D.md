@@ -160,6 +160,9 @@ aclfftResult aclfftExecC2C(aclfftHandle     plan,
 ### 通用约束
 
 - 仅支持 FP32。复数以 `aclfftComplex{float x, y}` 实虚交错存储。
+- 正向和反向变换均不做归一化，也不对溢出结果做饱和处理。即使输入全部有限，输出的实部或虚部仍可能超出 FP32 有限范围，产生 `Inf`。
+  例如，在 32×32 全零矩阵的左上角填入 `[[s, s], [-s, -s]]`，正向变换在频点 `(16, 0)` 的实部为 `4s`。当 $s=2^{126}$ 时，该值为 $2^{128}$，超过 FP32 最大有限值。
+  arch32 的 DD 路径对大幅值矩阵按批次独立预缩放，计算完成后恢复原尺度，减少中间溢出对其他频点的影响。含非有限值或缩放后会进入次正规范围的非零分量时，该矩阵保留原尺度。
 - aclfftPlan2d
   - 非正尺寸：`nx` 或 `ny` 小于等于 0 时，`aclfftMakePlan2d` 与 `aclfftPlan2d` 在创建期即返回
     ACLFFT_INVALID_SIZE。
