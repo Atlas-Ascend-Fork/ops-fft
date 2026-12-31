@@ -1150,7 +1150,17 @@ _remove_comm_feature() {
     local _feature="$2"
     local _result
 
-    _result="$(echo "$_feature" | sed 's/comm//g' | sed 's/,,/,/g' | sed 's/^,//g' | sed 's/,$//g')"
+    _result="$(printf '%s\n' "$_feature" | awk -F',' '
+        {
+            out = ""
+            for (i = 1; i <= NF; i++) {
+                if ($i != "" && $i != "comm") {
+                    out = (out == "" ? $i : out "," $i)
+                }
+            }
+            printf "%s", out
+        }
+    ')"
     eval "${_outvar}=\$_result"
 }
 
