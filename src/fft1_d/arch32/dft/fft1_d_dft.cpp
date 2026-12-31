@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "../../fft1_d.h"
+#include "fft_short_c2c_scale.h"
 #include "fft_common_core.h"
 #include "fft_real_root.h"
 #include "fft1_d_dft_tilingdata.h"
@@ -230,7 +231,9 @@ static aclError RunFft1DDftDevice(float* x, float* y, void* stream, uint32_t cor
     std::unique_ptr<void, AclrtFreeDeleter> d_workspace_guard(workspace_ptr);
 
     // Copy inputs to device
-    CHECK_ACL(aclrtMemcpy(dev_a, inputSize, x, inputSize, ACL_MEMCPY_HOST_TO_DEVICE));
+    OpsFft::ShortC2CScale scale;
+    const float* input = scale.Prepare(x, n, batches);
+    CHECK_ACL(aclrtMemcpy(dev_a, inputSize, input, inputSize, ACL_MEMCPY_HOST_TO_DEVICE));
     CHECK_ACL(aclrtMemcpy(dev_b, matrixSize, matrix.data(), matrixSize, ACL_MEMCPY_HOST_TO_DEVICE));
 
     Fft1DDFTTilingData tilingData = {};
@@ -250,7 +253,9 @@ static aclError RunFft1DDftDevice(float* x, float* y, void* stream, uint32_t cor
         (__gm__ float*)dev_a, (__gm__ float*)dev_b, (__gm__ float*)dev_c, (__gm__ uint8_t*)workspace_ptr, tilingData);
     CHECK_ACL(FftReadLaunchStatus());
 
-    return FftSyncCopyOutput(stream, y, dev_c, outputSize, d_a_guard, d_b_guard, d_c_guard, d_workspace_guard);
+    CHECK_ACL(FftSyncCopyOutput(stream, y, dev_c, outputSize, d_a_guard, d_b_guard, d_c_guard, d_workspace_guard));
+    scale.Restore(y);
+    return ACL_SUCCESS;
 }
 
 extern "C" aclError aclfftFft1DDft(float* x, float* y, uint32_t n, int32_t norm, uint32_t batches, int isForward,

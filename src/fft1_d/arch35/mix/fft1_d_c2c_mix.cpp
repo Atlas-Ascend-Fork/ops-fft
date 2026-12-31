@@ -19,6 +19,7 @@
 #include <new>
 
 #include "../../fft1_d.h"
+#include "fft_short_c2c_scale.h"
 #include "../fft_c2c_root.h"
 // FftAllMixTilingData 统一取自公共定义（issue #254，原 arch35 本地副本已删除）
 #include "fft_all_mix_tiling_data.h"
@@ -168,7 +169,6 @@ static aclError RunFft1DC2CMixDevice(
     const size_t twSize = allTwiddleFactors.size() * sizeof(float);
     const size_t radixListSize = radixListHost.size() * sizeof(int32_t);
     const size_t workspaceSize = 2 * static_cast<size_t>(batches) * n * sizeof(float) * 2;
-    const uint32_t tilingSize = sizeof(FftAllMixTilingData);
 
     void* dev_input = nullptr;
     void* dev_output = nullptr;
@@ -190,16 +190,18 @@ static aclError RunFft1DC2CMixDevice(
     std::unique_ptr<void, AclrtFreeDeleter> d_radix_guard(dev_radix_list);
     CHECK_ACL(aclrtMalloc(&dev_workspace, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST));
     std::unique_ptr<void, AclrtFreeDeleter> d_ws_guard(dev_workspace);
-    CHECK_ACL(aclrtMalloc(&dev_tiling, tilingSize, ACL_MEM_MALLOC_HUGE_FIRST));
+    CHECK_ACL(aclrtMalloc(&dev_tiling, sizeof(tilingData), ACL_MEM_MALLOC_HUGE_FIRST));
     std::unique_ptr<void, AclrtFreeDeleter> d_tiling_guard(dev_tiling);
 
-    CHECK_ACL(aclrtMemcpy(dev_input, inputSize, x, inputSize, ACL_MEMCPY_HOST_TO_DEVICE));
+    OpsFft::ShortC2CScale scale;
+    const float* input = scale.Prepare(x, n, batches);
+    CHECK_ACL(aclrtMemcpy(dev_input, inputSize, input, inputSize, ACL_MEMCPY_HOST_TO_DEVICE));
     CHECK_ACL(
         aclrtMemcpy(dev_dft_matrix, dftMatrixSize, allDftMatrices.data(), dftMatrixSize, ACL_MEMCPY_HOST_TO_DEVICE));
     CHECK_ACL(aclrtMemcpy(dev_tw_matrix, twSize, allTwiddleFactors.data(), twSize, ACL_MEMCPY_HOST_TO_DEVICE));
     CHECK_ACL(
         aclrtMemcpy(dev_radix_list, radixListSize, radixListHost.data(), radixListSize, ACL_MEMCPY_HOST_TO_DEVICE));
-    CHECK_ACL(aclrtMemcpy(dev_tiling, tilingSize, &tilingData, tilingSize, ACL_MEMCPY_HOST_TO_DEVICE));
+    CHECK_ACL(aclrtMemcpy(dev_tiling, sizeof(tilingData), &tilingData, sizeof(tilingData), ACL_MEMCPY_HOST_TO_DEVICE));
 
     // 发射状态检查（issue #715）：预清线程残留错误，发射后经 CHECK_ACL(FftReadLaunchStatus()) 消费发射状态
     (void)aclrtGetLastError(ACL_RT_THREAD_LEVEL);
@@ -209,8 +211,11 @@ static aclError RunFft1DC2CMixDevice(
         (__gm__ uint8_t*)dev_tiling);
     CHECK_ACL(FftReadLaunchStatus());
 
-    return FftSyncCopyOutput(stream, y, dev_output, outputSize, d_input_guard, d_output_guard, d_dft_guard, d_tw_guard,
-                             d_radix_guard, d_ws_guard, d_tiling_guard);
+    CHECK_ACL(FftSyncCopyOutput(
+        stream, y, dev_output, outputSize, d_input_guard, d_output_guard, d_dft_guard, d_tw_guard, d_radix_guard,
+        d_ws_guard, d_tiling_guard));
+    scale.Restore(y);
+    return ACL_SUCCESS;
 }
 
 static aclError AclfftFft1DC2CMixInner(
