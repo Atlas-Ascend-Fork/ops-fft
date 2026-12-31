@@ -47,6 +47,8 @@
 #ifndef RFFT1_D_R2C_FFT3_2_KERNEL_H
 #define RFFT1_D_R2C_FFT3_2_KERNEL_H
 
+#include <stdint.h>
+
 #include "../rfft1_d_r2c_schedule_common.h"
 
 namespace Rfft1DR2CFft32Kernel {
@@ -72,31 +74,43 @@ __aicore__ inline void UnpackFft3_2Output(
     CrossCoreSetFlag<0x0, PIPE_MTE3>(0x3);
     CrossCoreWaitFlag(0x3);
 
+    if (blockN == 0 || blockNum == 0) {
+        return;
+    }
     int o = i / blockN % (warmupIter + 2) * blockN;
     int calcN = min(blockN, batch / 2 - i);
+    const int64_t workStride = static_cast<int64_t>(N);
+    const int64_t yStride = static_cast<int64_t>(N) + 2;
+    const int64_t workPlane = workStride * halfBatchCeil;
+    const int64_t yPlane = yStride * halfBatchCeil;
     op.LoadGather(gatherGlobal);
-    op.SetMatrix(workGlobal[o * N], workGlobal[o * N + N * halfBatchCeil], yGlobal[i * (N + 2)],
-                 yGlobal[i * (N + 2) + (halfN + 1) * 2 * halfBatchCeil]);
+    op.SetMatrix(workGlobal[static_cast<int64_t>(o) * workStride],
+                 workGlobal[static_cast<int64_t>(o) * workStride + workPlane],
+                 yGlobal[static_cast<int64_t>(i) * yStride],
+                 yGlobal[static_cast<int64_t>(i) * yStride + yPlane]);
     op.UnPack2(N, calcN, N, N + 2, blockNum * 2, blockIdx);
     int averageNum = calcN / (blockNum * 2);
     int remainderNum = calcN % (blockNum * 2);
     int startIdx = blockIdx * averageNum + min(blockIdx, remainderNum);
     int calcNum = averageNum + (blockIdx < remainderNum);
     if (calcNum > 0) {
-        op.SetValueBatch(workGlobal[(startIdx + o) * N + halfN], yGlobal[(i + startIdx) * (halfN + 1) * 2 + N],
-                         calcNum, N, N + 2);
+        const int64_t workRow = (static_cast<int64_t>(startIdx) + o) * workStride + halfN;
+        const int64_t yRow = (static_cast<int64_t>(i) + startIdx) * yStride + workStride;
+        op.SetValueBatch(workGlobal[workRow], yGlobal[yRow], calcNum, N, N + 2);
         // 第二段行数与第一段对齐（issue #295）：原先写死 1，calcNum>=2 时
         // startIdx+1 至 startIdx+calcNum-1 的配对行 Nyquist 实部缺失写入；
         // 兄弟实现 fft2/fft3_1 两段均传 calcNumVec
-        op.SetValueBatch(workGlobal[(startIdx + o) * N + N * halfBatchCeil + halfN],
-                         yGlobal[(i + startIdx) * (halfN + 1) * 2 + (halfN + 1) * 2 * halfBatchCeil + N],
-                         calcNum, N, N + 2);
+        op.SetValueBatch(workGlobal[workRow + workPlane], yGlobal[yRow + yPlane], calcNum, N, N + 2);
     }
-    if (batch &1 &&calcN < blockN) {
+    if ((batch & 1) && calcN < blockN) {
         int j = batch / 2;
-        op.SetMatrix(workGlobal[(calcN + o) * N], workGlobal3, yGlobal[j * (N + 2)], yGlobal[j * (N + 2)]);
+        const int64_t tailWork = (static_cast<int64_t>(calcN) + o) * workStride;
+        const int64_t tailY = static_cast<int64_t>(j) * yStride;
+        op.SetMatrix(workGlobal[tailWork], workGlobal3, yGlobal[tailY], yGlobal[tailY]);
         op.UnPack2(N, 1, N, N + 2, blockNum * 2, blockIdx);
-        if (!blockIdx) op.SetValueBatch(workGlobal[(calcN + o) * N + halfN], yGlobal[j * (N + 2) + N], 1, N, N + 2);
+        if (!blockIdx) {
+            op.SetValueBatch(workGlobal[tailWork + halfN], yGlobal[tailY + workStride], 1, N, N + 2);
+        }
     }
     op.FreeGather();
 }
@@ -181,20 +195,30 @@ __aicore__ inline void ComputeFft3_2Dft3Tail(
     GlobalTensor<float> &workGlobal2, int calcN, int o, int32_t N, int halfBatchCeil,
     GlobalTensor<float> &workGlobal, GlobalTensor<float> &workGlobal3)
 {
-    if (blockNum <= 0 || _n1 <= 0 || n3 <= 0) {
+    (void)batch;
+    if (blockNum == 0 || _n1 == 0 || n3 == 0) {
         return;
     }
-    int j = batch / 2;
+    if (blockNum < 0 || _n1 < 0 || n3 < 0) {
+        return;
+    }
+    if (_n2 <= 0 || blockIdx < 0 || blockIdx >= blockNum) {
+        return;
+    }
     int averageNum = _n2 / blockNum;
     int remainderNum = _n2 % blockNum;
     int startIdx = blockIdx * averageNum + min(blockIdx, remainderNum);
     int calcNum = averageNum + (blockIdx < remainderNum);
+    int64_t tailBase = (static_cast<int64_t>(calcN) + o) * N;
+    int64_t imagOffset = static_cast<int64_t>(N) * halfBatchCeil;
     for (int i2 = startIdx; i2 < startIdx + calcNum; ) {
         int compBatch = min(startIdx + calcNum - i2, 8192 / _n1 / n3);
         compBatch = max(compBatch, 1);
-        opmm.SetMatrix(workGlobal2[(calcN + o) * N + i2 * _n1 * n3],
-                       workGlobal2[(calcN + o) * N + i2 * _n1 * n3 + N * halfBatchCeil],
-                       workGlobal[(calcN + o) * N + i2 * _n1], workGlobal3[i2 * _n1], n3, n3, _n1 * _n2, _n1 * n3, _n1);
+        int64_t inOffset = tailBase + static_cast<int64_t>(i2) * _n1 * n3;
+        int64_t outOffset = tailBase + static_cast<int64_t>(i2) * _n1;
+        opmm.SetMatrix(workGlobal2[inOffset], workGlobal2[inOffset + imagOffset],
+                       workGlobal[outOffset], workGlobal3[static_cast<int64_t>(i2) * _n1],
+                       n3, n3, _n1 * _n2, _n1 * n3, _n1);
         opmm.ProcessWithTranspose(0, 0, 0, n3, _n1, n3, compBatch);
         i2 += compBatch;
     }
@@ -209,30 +233,47 @@ __aicore__ inline void ComputeFft3_2Dft3(
     int32_t N, int halfBatchCeil, GlobalTensor<float> &workGlobal, int32_t batch, int blockN,
     GlobalTensor<float> &workGlobal3)
 {
-    int _n1 = 128, _n2 = n1 * n2 / 128;
-    int averageNum = calcN * _n2 / blockNum;
-    int remainderNum = calcN * _n2 % blockNum;
-    int startIdx = blockIdx * averageNum + min(blockIdx, remainderNum);
-    int calcNum = averageNum + (blockIdx < remainderNum);
-    opmm.CopyInAReside(twiddleGlobal[n1 * n1 * 3 + n1 * n2 * n2 * 3], n3, n3);
-    int idx = 0;
-    for (int j = i + startIdx / _n2; idx < calcNum; ++j) {
-        for (int i2 = (!idx ? startIdx % _n2 : 0); i2 < _n2; ) {
-            int compBatch = min(_n2 - i2, 8192 / _n1 / n3);
-            compBatch = min(compBatch, calcNum - idx);
-            compBatch = max(compBatch, 1);
-            opmm.SetMatrix(workGlobal2[(j - i + o) * N + i2 * _n1 * n3],
-                           workGlobal2[(j - i + o) * N + i2 * _n1 * n3 + N * halfBatchCeil],
-                           workGlobal[(j - i + o) * N + i2 * _n1],
-                           workGlobal[(j - i + o) * N + i2 * _n1 + N * halfBatchCeil],
-                           n3, n3, _n1 * _n2, _n1 * n3, _n1);
-            opmm.ProcessWithTranspose(0, 0, 0, n3, _n1, n3, compBatch);
-            i2 += compBatch;
-            idx += compBatch;
-            if (idx == calcNum) break;
+    int _n1 = 128;
+    int _n2 = n1 * n2 / 128;
+    if (_n2 == 0 || blockNum == 0 || n3 == 0) {
+        return;
+    }
+    if (_n2 < 0 || blockNum < 0 || n3 < 0) {
+        return;
+    }
+    if (blockIdx < 0 || blockIdx >= blockNum) {
+        return;
+    }
+    int64_t twiddleOffset = static_cast<int64_t>(n1) * n1 * 3 + static_cast<int64_t>(n1) * n2 * n2 * 3;
+    int64_t imagOffset = static_cast<int64_t>(N) * halfBatchCeil;
+    opmm.CopyInAReside(twiddleGlobal[twiddleOffset], n3, n3);
+    if (calcN > 0) {
+        int averageNum = calcN * _n2 / blockNum;
+        int remainderNum = calcN * _n2 % blockNum;
+        int startIdx = blockIdx * averageNum + min(blockIdx, remainderNum);
+        int calcNum = averageNum + (blockIdx < remainderNum);
+        int idx = 0;
+        for (int j = i + startIdx / _n2; idx < calcNum; ++j) {
+            for (int i2 = (!idx ? startIdx % _n2 : 0); i2 < _n2; ) {
+                int compBatch = min(_n2 - i2, 8192 / _n1 / n3);
+                compBatch = min(compBatch, calcNum - idx);
+                compBatch = max(compBatch, 1);
+                int64_t rowBase = (static_cast<int64_t>(j) - i + o) * N;
+                int64_t inOffset = rowBase + static_cast<int64_t>(i2) * _n1 * n3;
+                int64_t outOffset = rowBase + static_cast<int64_t>(i2) * _n1;
+                opmm.SetMatrix(workGlobal2[inOffset], workGlobal2[inOffset + imagOffset],
+                               workGlobal[outOffset], workGlobal[outOffset + imagOffset],
+                               n3, n3, _n1 * _n2, _n1 * n3, _n1);
+                opmm.ProcessWithTranspose(0, 0, 0, n3, _n1, n3, compBatch);
+                i2 += compBatch;
+                idx += compBatch;
+                if (idx == calcNum) {
+                    break;
+                }
+            }
         }
     }
-    if (batch &1 &&calcN < blockN) {
+    if ((batch & 1) && calcN < blockN) {
         ComputeFft3_2Dft3Tail(batch, _n2, blockNum, blockIdx, _n1, n3, opmm, workGlobal2, calcN, o, N,
             halfBatchCeil, workGlobal, workGlobal3);
     }
