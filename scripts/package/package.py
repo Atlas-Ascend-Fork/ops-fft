@@ -128,7 +128,9 @@ def generate_info_content(target_conf, ext_name) -> List[str]:
     if ext_name and 'llvm' in ext_name and content.setdefault('toolchain', 'llvm') != 'llvm':
         raise ValueError("Conflicting toolchain for LLVM package")
     for key, value in content.items():
-        if "\n" in str(value) or "\r" in str(value):
+        if any(separator in str(key) for separator in ("\n", "\r", "\x00")):
+            raise ValueError(f"Invalid package info field name: {key!r}")
+        if any(separator in str(value) for separator in ("\n", "\r", "\x00")):
             raise ValueError(f"Multiline package info field: {key}")
     return [f'{key}={value}' for key, value in content.items()]
 

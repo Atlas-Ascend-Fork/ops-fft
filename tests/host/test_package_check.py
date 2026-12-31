@@ -50,6 +50,12 @@ def test_version_header_uses_valid_macro_name(filename, guard):
     assert lines[-2] == f"#endif /* {guard} */"
 
 
+@pytest.mark.parametrize("key", ["bad\nkey", "bad\rkey", "bad\x00key"])
+def test_info_key_cannot_create_extra_package_field(key):
+    with pytest.raises(ValueError, match="Invalid package info field name"):
+        PACKAGE.generate_info_content({"content": {key: "value"}}, "")
+
+
 @pytest.mark.parametrize("separator", ["\n", "\r", "\r\n"])
 def test_info_value_cannot_create_extra_toolchain_field(separator):
     config = {"content": {"name": f"fft{separator}toolchain=gcc"}}
