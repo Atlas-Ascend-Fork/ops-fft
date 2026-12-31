@@ -123,6 +123,11 @@ grep -q 'sudo yum install -y pigz' "${tmp_dir}/pigz_cmd.log"
 
 echo "test_install_deps (pigz prompt): PASS"
 
+# --help with extra trailing arguments must fail instead of returning 0 silently
+bash "${repo_root}/install_deps.sh" --help > /dev/null
+! bash "${repo_root}/install_deps.sh" --help --unexpected > /dev/null 2>&1
+echo "test_install_deps (help extra args): PASS"
+
 # A cmake binary whose --version fails (wrapper script / unconfigured toolchain)
 # must not abort the whole dependency install: the probe pipeline runs under
 # `set -euo pipefail`, and an unguarded failing substitution kills install_cmake

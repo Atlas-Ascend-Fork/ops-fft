@@ -512,21 +512,17 @@ install_pigz() {
 }
 
 main() {
-    if [ "$#" -gt 0 ]; then
-        case "$1" in
-            -h|--help)
-                cat <<'EOF'
+    if [ "$#" -eq 1 ] && { [ "$1" = "-h" ] || [ "$1" = "--help" ]; }; then
+        cat <<'EOF'
 Usage: install_deps.sh
 Install build dependencies for ops-fft. No arguments are required.
 EOF
-                return 0
-                ;;
-            *)
-                echo "[ERROR]: Unknown argument: $1" >&2
-                echo "Try 'install_deps.sh --help' for usage." >&2
-                return 1
-                ;;
-        esac
+        return 0
+    fi
+    if [ "$#" -gt 0 ]; then
+        echo "[ERROR]: Unknown argument: $*" >&2
+        echo "Try 'install_deps.sh --help' for usage." >&2
+        return 1
     fi
 
     echo "===================================================="
