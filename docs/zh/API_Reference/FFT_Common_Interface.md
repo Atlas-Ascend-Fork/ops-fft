@@ -1,6 +1,6 @@
 # FFT公共接口
 
-ops-fft 基于 Plan（计划）模型组织 FFT 计算：先创建/初始化一个 Plan，再执行变换，最后销毁 Plan。本文档描述 Plan 生命周期与配置类公共接口（`aclfftCreate`/`aclfftMakePlan1d`/`aclfftMakePlan2d`/`aclfftSetStream`/`aclfftDestroy`/`aclfftGetErrorString`）、数据类型定义以及错误码；对外调用入口 `aclfftPlan1d`/`aclfftPlan2d` 与执行接口（`aclfftExecC2C`/`aclfftExecR2C`/`aclfftExecC2R`）请分别参考 [FFT_1D](./FFT_1D.md)、[FFT_2D](./FFT_2D.md)。
+ops-fft 基于 Plan（计划）模型组织 FFT 计算：先创建/初始化一个 Plan，再执行变换，最后销毁 Plan。本文档描述 Plan 生命周期与配置类公共接口（`aclfftCreate`/`aclfftMakePlan1d`/`aclfftMakePlan2d`/`aclfftSetStream`/`aclfftDestroy`/`aclfftGetErrorString`）、其余导出接口（含当前占位实现的接口）、数据类型定义以及错误码；对外调用入口 `aclfftPlan1d`/`aclfftPlan2d` 与执行接口（`aclfftExecC2C`/`aclfftExecR2C`/`aclfftExecC2R`）请分别参考 [FFT_1D](./FFT_1D.md)、[FFT_2D](./FFT_2D.md)。
 
 > **说明**：ops-fft 的接口风格借鉴 cuFFT，接口前缀为 `aclfft`。`aclfftExecC2C`/`aclfftExecR2C`/`aclfftExecC2R` 的输入输出参数为 **Host 侧指针**（`aclfftComplex*`/`aclfftReal*`），算子内部完成 Host→Device 拷贝、核函数执行、Device→Host 拷贝与流同步，**接口返回即表示计算完成**，无需用户手动管理 Device 内存与 workspace。
 
@@ -318,6 +318,70 @@ const char* aclfftGetErrorString(aclfftResult result);
 
 - **返回值**：指向错误描述字符串的指针。
 
+## 未提供独立条目的导出接口
+
+`include/cann_ops_fft.h` 当前共导出 25 个 `ACLFFT_API` 接口。除前文及 [FFT_1D](./FFT_1D.md)、[FFT_2D](./FFT_2D.md) 已给出完整条目的接口外，以下 14 个接口当前均未提供实际功能：符号已在库内导出，正常入参下最终返回 `ACLFFT_NOT_IMPLEMENTED`。除 `aclfftPlan3d` 会先校验入参外，其余接口不校验入参、也不修改输出参数。各接口的具体行为见下文分类说明；待对应能力实现后，以更新后的文档为准。
+
+### 三维变换接口
+
+- **功能描述**：三维 FFT Plan 的创建与初始化。当前版本尚不支持三维变换。
+- **函数原型**：
+
+```cpp
+aclfftResult aclfftPlan3d(aclfftHandle* plan, int nx, int ny, int nz, aclfftType type);
+aclfftResult aclfftMakePlan3d(aclfftHandle plan, int nx, int ny, int nz, aclfftType type, size_t* workSize);
+```
+
+- **参数说明**：
+  - `plan`：`aclfftPlan3d` 中为输出参数，指向用于接收 Plan 句柄的指针，不能为空；`aclfftMakePlan3d` 中为输入参数，是已创建的 Plan 句柄。
+  - `nx`/`ny`/`nz`：三维变换在 x/y/z 方向的长度。
+  - `type`：变换类型。
+  - `workSize`：输出参数，可为 `nullptr`；占位实现不会修改该值。
+- **返回值**：`aclfftPlan3d` 会校验 `plan` 非空、`nx`/`ny`/`nz > 0` 与 `type` 合法性，校验通过后调用 `aclfftCreate` 和 `aclfftMakePlan3d`；由于 `aclfftMakePlan3d` 恒返回 `ACLFFT_NOT_IMPLEMENTED`，本接口最终返回 `ACLFFT_NOT_IMPLEMENTED`，并销毁刚创建的 Plan、将 `*plan` 置为 `nullptr`。`aclfftMakePlan3d` 恒返回 `ACLFFT_NOT_IMPLEMENTED`。
+
+### 双精度执行接口
+
+- **功能描述**：双精度 FFT 执行接口。当前版本仅支持单精度（FP32），以下三个接口为占位实现。
+- **函数原型**：
+
+```cpp
+aclfftResult aclfftExecZ2Z(aclfftHandle plan, aclfftDoubleComplex* idata, aclfftDoubleComplex* odata, int direction);
+aclfftResult aclfftExecD2Z(aclfftHandle plan, aclfftDoubleReal* idata, aclfftDoubleComplex* odata);
+aclfftResult aclfftExecZ2D(aclfftHandle plan, aclfftDoubleComplex* idata, aclfftDoubleReal* odata);
+```
+
+- **参数说明**：`plan` 为 Plan 句柄；`idata`/`odata` 分别为 Host 侧输入/输出指针；`direction` 为变换方向（`ACLFFT_FORWARD` 或 `ACLFFT_BACKWARD`）。占位实现不读取上述参数。
+- **返回值**：恒返回 `ACLFFT_NOT_IMPLEMENTED`。
+
+### Plan 配置与库信息查询接口
+
+- **函数原型**：
+
+```cpp
+aclfftResult aclfftGetSize1d(aclfftHandle plan, int nx, aclfftType type, int batch, size_t* workSize);
+aclfftResult aclfftGetSize2d(aclfftHandle plan, int nx, int ny, aclfftType type, size_t* workSize);
+aclfftResult aclfftGetSize3d(aclfftHandle plan, int nx, int ny, int nz, aclfftType type, size_t* workSize);
+aclfftResult aclfftGetSize(aclfftHandle plan, size_t* workSize);
+aclfftResult aclfftSetAutoAllocation(aclfftHandle plan, int autoAllocate);
+aclfftResult aclfftSetWorkArea(aclfftHandle plan, void* workArea);
+aclfftResult aclfftSetStride(aclfftHandle plan, int32_t stride);
+aclfftResult aclfftGetVersion(int* version);
+aclfftResult aclfftGetProperty(aclfftLibraryPropertyType type, int* value);
+```
+
+- **接口说明**：
+
+| 接口 | 设计用途 | 当前行为 |
+| :--- | :--- | :--- |
+| `aclfftGetSize1d`/`aclfftGetSize2d`/`aclfftGetSize3d`/`aclfftGetSize` | 查询所需 workspace 大小 | 占位实现，恒返回 `ACLFFT_NOT_IMPLEMENTED`，不修改 `workSize`。 |
+| `aclfftSetAutoAllocation` | 设置 Plan 是否自动分配 workspace | 占位实现，恒返回 `ACLFFT_NOT_IMPLEMENTED`。 |
+| `aclfftSetWorkArea` | 为 Plan 指定 workspace | 占位实现，恒返回 `ACLFFT_NOT_IMPLEMENTED`。 |
+| `aclfftSetStride` | 设置行间步长 | 占位实现，恒返回 `ACLFFT_NOT_IMPLEMENTED`；1D 纵向步长由 `aclfftPlan1d`/`aclfftMakePlan1d` 的 `batch` 形参指定。 |
+| `aclfftGetVersion` | 查询 CANN FFT 版本 | 占位实现，恒返回 `ACLFFT_NOT_IMPLEMENTED`；版本配套请查看 `version.cmake`/`CHANGELOG.md`。 |
+| `aclfftGetProperty` | 查询库属性 | 占位实现，恒返回 `ACLFFT_NOT_IMPLEMENTED`。 |
+
+- **返回值**：以上接口均返回 `aclfftResult`，当前版本恒为 `ACLFFT_NOT_IMPLEMENTED`。
+
 ## 错误码（aclfftResult）
 
 `aclfftResult` 定义于 `include/cann_ops_fft.h`，各取值含义如下：
@@ -345,8 +409,11 @@ const char* aclfftGetErrorString(aclfftResult result);
 
 ## 约束说明
 
-- 当前版本仅支持单精度（FP32）。`aclfftExecZ2Z`/`aclfftExecD2Z`/`aclfftExecZ2D`（双精度）接口已声明但返回 `ACLFFT_NOT_IMPLEMENTED`。
-- `aclfftPlan3d`/`aclfftMakePlan3d`（三维变换）已声明但返回 `ACLFFT_NOT_IMPLEMENTED`。
-- `aclfftGetVersion`/`aclfftGetProperty`/`aclfftSetAutoAllocation`/`aclfftSetWorkArea`/`aclfftSetStride`/`aclfftGetSize`/`aclfftGetSize1d`/`aclfftGetSize2d`/`aclfftGetSize3d` 等接口当前版本暂未实现，调用前请勿依赖。
+- 当前版本仅支持单精度（FP32）。`aclfftExecZ2Z`/`aclfftExecD2Z`/`aclfftExecZ2D`（双精度）当前为占位实现，恒返回 `ACLFFT_NOT_IMPLEMENTED`。
+- `aclfftPlan3d`/`aclfftMakePlan3d`（三维变换）当前为占位实现，返回 `ACLFFT_NOT_IMPLEMENTED`。
+- `aclfftGetVersion`/`aclfftGetProperty`/`aclfftSetAutoAllocation`/`aclfftSetWorkArea`/`aclfftSetStride`/`aclfftGetSize`/`aclfftGetSize1d`/`aclfftGetSize2d`/`aclfftGetSize3d` 当前为占位实现，恒返回 `ACLFFT_NOT_IMPLEMENTED`，调用前请勿依赖；详见[未提供独立条目的导出接口](#未提供独立条目的导出接口)。
+- `aclfftMakePlan1d`/`aclfftMakePlan2d` 成功时会把非空的 `workSize` 写为 0，Plan 所需 workspace 由库内部管理；`aclfftGetSize*` 是占位接口，不能用来查询该 workspace。
+- 一维纵向变换的步长由 `aclfftPlan1d`/`aclfftMakePlan1d` 的 `batch` 形参指定，不是通过 `aclfftSetStride` 设置；详见 [FFT_1D](./FFT_1D.md#约束说明) 的纵向 FFT 约束。
+- CANN 版本配套关系以 README 的版本配套表与 `CHANGELOG.md` 为准，仓库/安装包版本号查看 `version.cmake` 与 `version.info`；不要通过当前为占位实现的 `aclfftGetVersion` 判断。
 - Exec 接口的输入输出为 Host 侧指针，调用方需保证缓冲区大小满足对应变换的 shape 要求（参见 [FFT_1D](./FFT_1D.md)、[FFT_2D](./FFT_2D.md) 的约束说明）。
 - 调用任何 `aclfft*` 接口前需先完成 AscendCL 初始化（`aclInit`、`aclrtSetDevice`）。

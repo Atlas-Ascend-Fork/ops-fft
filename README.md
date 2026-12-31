@@ -32,6 +32,8 @@ ops-fft 是 [CANN](https://www.hiascend.com/software/cann) （Compute Architectu
 上表为已验证配套版本；构建依赖的最低 CANN 版本为 8.5.0（`version.cmake` 中
 `>=8.5`，配套口径见 `CHANGELOG.md` 版本配套表），两者语义不同、互不冲突。
 
+> 版本查询接口 `aclfftGetVersion` 当前为占位实现（恒返回 `ACLFFT_NOT_IMPLEMENTED`）。CANN 版本配套关系请以本文件的版本配套表与 `CHANGELOG.md` 为准，仓库/安装包版本号请查看 `version.cmake` 与安装包中的 `version.info`。
+
 请根据实际 CPU 架构，从上述链接目录中自行选择对应的 `.run` 安装包。
 
 toolkit 安装包文件名格式如下：

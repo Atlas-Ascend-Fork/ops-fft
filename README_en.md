@@ -31,6 +31,8 @@ The CANN Toolkit version verified against this repository is as follows:
 
 The table lists the verified compatible version; the minimum CANN build dependency is 8.5.0 (`>=8.5` in `version.cmake`; see the compatibility table in `CHANGELOG.md`). These two requirements serve different purposes and do not conflict.
 
+> The `aclfftGetVersion` query API is currently a stub that always returns `ACLFFT_NOT_IMPLEMENTED`. For CANN compatibility, use the version table above and `CHANGELOG.md`; for repository/package version numbers, use `version.cmake` and `version.info` in the installation package.
+
 Select the corresponding `.run` installation package from the download directory above based on your CPU architecture.
 
 The toolkit installation package naming format is as follows:

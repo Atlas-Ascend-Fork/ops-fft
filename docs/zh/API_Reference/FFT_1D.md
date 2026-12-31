@@ -260,6 +260,7 @@ aclfftResult aclfftExecC2R(aclfftHandle     plan,
     - 输入的元素个数理论支持[1，$2^{30}$]。
     - 输入的元素不支持inf、-inf和nan，如果输入中包含这些值, 那么结果为未定义。
 
+> **说明**：`aclfftSetStride` 当前为占位实现（恒返回 `ACLFFT_NOT_IMPLEMENTED`）。一维纵向变换的步长由 `aclfftPlan1d`/`aclfftMakePlan1d` 的 `batch` 形参指定，本页表格中的 `stride` 即由该 `batch` 值获得；调用 `aclfftSetStride` 不会改变 Plan 的步长。
 
 ### Ascend 910B（arch32）
 
