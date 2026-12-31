@@ -140,4 +140,12 @@ assert_status 'required_package_runtime_version=",<=9.0"' "8.5.0" "runtime" "FAI
 assert_status 'required_package_runtime_version=">=8.0, ,<=9.0"' "8.5.0" "runtime" "FAIL"
 assert_status 'required_package_runtime_version=""' "8.5.0" "runtime" "SUCC"
 
+assert_status 'required_package_runtime_version=">=8.0.2"' "8.0.RC1" "runtime" "FAIL"
+assert_status 'required_package_runtime_version=">8.0.RC1"' "8.0.2" "runtime" "SUCC"
+assert_status 'required_package_runtime_version="[8.0.RC1,8.0.2)"' "8.0.RC1" "runtime" "SUCC"
+assert_status 'required_package_runtime_version="[8.0.RC1,8.0.2)"' "8.0.2" "runtime" "FAIL"
+
+assert_status 'required_package_runtime_version=">=8.0.RC2"' "8.0.RC10" "runtime" "FAIL"
+assert_status 'required_package_runtime_version=">=8.0.10"' "8.0.2" "runtime" "FAIL"
+
 echo "test_check_pkg_ver_deps: PASS"

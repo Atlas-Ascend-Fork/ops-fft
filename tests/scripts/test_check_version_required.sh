@@ -74,4 +74,10 @@ assert_compat "9.0" "<= 10.0" "T"
 assert_compat "8.0" $'>\t8.0' "F"
 assert_compat "8.5" ">= 8.0, < 9.0" "T"
 
+# Match the ordering used by Version._segment_key in the XML parser.
+assert_compat "8.0.RC1" ">=8.0.2" "F"
+assert_compat "8.0.2" ">8.0.RC1" "T"
+assert_compat "8.0.RC1" ">=8.0.RC1,<8.0.2" "T"
+assert_compat "8.0.RC2" "<8.0.RC1" "F"
+
 echo "test_check_version_required: PASS"

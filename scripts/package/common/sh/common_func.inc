@@ -462,33 +462,42 @@ get_system_info() {
     KernelVersion=$(uname -r)
 }
 
+# Compare segments in the same order as check_version_required.awk.
+_compare_version_parts() {
+    [ -n "$2" ] || return 0
+    LC_ALL=C awk -v left="$1" -v right="$2" -v op="$3" '
+        function key(value) {
+            if (value !~ /^[0-9]+$/) return "a" value
+            sub(/^0+/, "", value)
+            return "b" sprintf("%010d", length(value)) value
+        }
+        BEGIN {
+            n = split(left, a, ".")
+            m = split(right, b, ".")
+            order = n - m
+            for (i = 1; i <= n && i <= m; i++) {
+                x = key(a[i])
+                y = key(b[i])
+                if (x == y) continue
+                order = x < y ? -1 : 1
+                break
+            }
+            exit !((op == "gt" && order > 0) || (op == "ge" && order >= 0) ||
+                   (op == "lt" && order < 0) || (op == "le" && order <= 0))
+        }'
+}
+
 version_gt() {
-    if [ "$2"x = "x" ];then
-        return 0
-    else
-        test "$(echo "$@" | tr " " "\n" | sort -V | head -n 1)" != "$1"
-    fi
+    _compare_version_parts "$1" "$2" gt
 }
 version_le() {
-    if [ "$2"x = "x" ];then
-        return 0
-    else
-        test "$(echo "$@" | tr " " "\n" | sort -V | head -n 1)" = "$1"
-    fi
+    _compare_version_parts "$1" "$2" le
 }
 version_lt() {
-    if [ "$2"x = "x" ];then
-        return 0
-    else
-        test "$(echo "$@" | tr " " "\n" | sort -rV | head -n 1)" != "$1"
-    fi
+    _compare_version_parts "$1" "$2" lt
 }
 version_ge() {
-    if [ "$2"x = "x" ];then
-        return 0
-    else
-        test "$(echo "$@" | tr " " "\n" | sort -rV | head -n 1)" = "$1"
-    fi
+    _compare_version_parts "$1" "$2" ge
 }
 
 version_valid() {
@@ -560,7 +569,9 @@ check_one_version_constraint() {
     operand="${operand#"${operand%%[![:space:]]*}"}"
     operand=$(printf '%s' "${operand}" | cut -d"-" -f1 | cut -d"." -f-3)
     case "${operand}" in
-        ""|*[!0-9.]*) return 1 ;;
+        ""|*[!0-9.]*)
+            printf '%s\n' "$operand" | grep -Eq '^[0-9]+\.[0-9]+\.[A-Za-z][A-Za-z0-9]*$' || return 1
+            ;;
     esac
     case "${op}" in
         gt) version_gt "${provider_ver}" "${operand}" ;;

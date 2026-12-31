@@ -30,6 +30,13 @@ function cmp_version_seg(a, b) {
         }
         return 0
     }
+    # version_info.py orders textual segments before numeric release segments.
+    if (a ~ /^[0-9]+$/) {
+        return 1
+    }
+    if (b ~ /^[0-9]+$/) {
+        return -1
+    }
     if (a < b) {
         return -1
     }
