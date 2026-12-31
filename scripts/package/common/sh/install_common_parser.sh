@@ -973,6 +973,7 @@ do_copy_files() {
     if [ "${USE_MOVE}" = "true" ]; then
         foreach_filelist "NA" "copy_files" "$install_type" "$install_path" "move" "$filelist_path" "${feature_param}" \
                          "no" "$exec_mode" "--move"
+        ret=$? && [ $ret -ne 0 ] && return $ret
         foreach_filelist "NA" "copy_files" "$install_type" "$install_path" "copy copy_entity" "$filelist_path" "${feature_param}" \
                          "no" "$exec_mode"
     else
@@ -1199,6 +1200,18 @@ do_remove() {
         return 1
     fi
 
+    _do_remove_with_tmp_filelist
+    ret=$?
+    rm -f -- $tmp_filelist_path
+    if [ $ret -ne 0 ]; then
+        return $ret
+    fi
+
+    return $?
+}
+
+# 删除安装文件与目录等（内部辅助，由 do_remove 统一清理临时文件）
+_do_remove_with_tmp_filelist() {
     if [ "${package}" != "" ]; then
         # root帐户--uninstall时，存在不调用restoremod，直接调用remove的场景。（toolkit包）
         del_cann_uninstall_package "${install_path}" "${package}"
@@ -1238,9 +1251,6 @@ do_remove() {
         foreach_stashmod "restore_stash_mod" "${install_path}" "reverse" || return $?
         remove_stash_mod "${install_path}" || return $?
     fi
-
-    rm -f "$tmp_filelist_path"
-    ret="$?" && [ $ret -ne 0 ] && return $ret
 
     return 0
 }
