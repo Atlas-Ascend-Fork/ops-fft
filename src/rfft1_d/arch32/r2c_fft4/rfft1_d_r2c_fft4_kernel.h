@@ -9,7 +9,8 @@
  */
 
 /*
- * PACO FFT — An I/O-Efficient Parallel FFT for Heterogeneous Architectures via a Single Global Exchange and Implementation
+ * PACO FFT — An I/O-Efficient Parallel FFT for Heterogeneous Architectures via a Single Global Exchange
+ * and Implementation
  *
  * Copyright (c) 2026 Shina Guo <fs20091003@163.com>, Yuan Tang <yuantang@fudan.edu.cn>
  * All rights reserved.
@@ -31,7 +32,8 @@
  * -------------------------------------------------------------------------
  * 中文版 (Chinese):
  *
- * PACO FFT — An I/O-Efficient Parallel FFT for Heterogeneous Architectures via a Single Global Exchange and Implementation
+ * PACO FFT — An I/O-Efficient Parallel FFT for Heterogeneous Architectures via a Single Global Exchange
+ * and Implementation
  *
  * 本软件采用双重许可（dual licensing）：
  *   1) 社区许可：依据 GNU 通用公共许可证第 3 版或（你选择的）更新版本
@@ -50,6 +52,7 @@
 #include <stdint.h>
 
 #include "../rfft1_d_r2c_schedule_common.h"
+#include "rfft1_d_r2c_fft4_tiling_guard.h"
 
 namespace Rfft1DR2CFft4Kernel {
 
@@ -458,26 +461,6 @@ __aicore__ inline void RunFft4_r2cCube(
     #endif
 }
 
-__aicore__ inline bool IsValidFft4Tiling(
-    int32_t N, int32_t batch, int32_t n1, int32_t n2, int32_t n3, int32_t n4, int blockNum)
-{
-    if (N <= 0 || batch <= 0 || blockNum <= 0) {
-        return false;
-    }
-    if (n1 <= 0 || n2 <= 0) {
-        return false;
-    }
-    if (n3 <= 0 || n4 <= 0) {
-        return false;
-    }
-    int64_t row64 = static_cast<int64_t>(n1) * n2;
-    int64_t col64 = static_cast<int64_t>(n3) * n4;
-    if (row64 > INT32_MAX || col64 > INT32_MAX) {
-        return false;
-    }
-    return row64 * col64 == static_cast<int64_t>(N);
-}
-
 extern "C" __global__ __aicore__ void fft4_r2c(
     __gm__ uint8_t * __restrict__ X_gm,
     __gm__ uint8_t * __restrict__ Y_gm,
@@ -496,7 +479,8 @@ extern "C" __global__ __aicore__ void fft4_r2c(
     int32_t n3 = tiling.n3;
     int32_t n4 = tiling.n4;
     int blockNum = GetBlockNum();
-    if (!IsValidFft4Tiling(N, batch, n1, n2, n3, n4, blockNum)) {
+    const Rfft1DR2CFft4Kernel::Fft4TilingParams tilingParams{N, batch, n1, n2, n3, n4, blockNum};
+    if (!Rfft1DR2CFft4Kernel::IsValidFft4Tiling(tilingParams)) {
         return;
     }
     int blockIdx = GetBlockIdx();
