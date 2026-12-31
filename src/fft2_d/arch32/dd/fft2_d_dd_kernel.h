@@ -12,13 +12,16 @@
 #define FFT2_D_DD_KERNEL_H
 
 #include "kernel/fft_common_kernel.h"
+#include "fft2_d_dd_tiling_guard.h"
 
 #include <stdint.h>
 
+#ifndef __aicore__
 #ifdef __CCE_KT_TEST__
 #define __aicore__
 #else
 #define __aicore__ [aicore]
+#endif
 #endif
 
 namespace FFT2DKernel {
@@ -1316,15 +1319,15 @@ extern "C" __global__ __aicore__ void dd(
     AscendC::SetVectorMask<float>((uint64_t)-1, (uint64_t)-1);
 
     auto tiling_para = reinterpret_cast<__gm__ int32_t *>(tiling_para_gm);
+    const int64_t block_num = static_cast<int64_t>(AscendC::GetBlockNum());
+    const int64_t block_idx = static_cast<int64_t>(AscendC::GetBlockIdx());
+    if (!FFT2DKernel::ValidateFft2DDdTiling(tiling_para, block_num)) {
+        return;
+    }
     const int32_t batch_size = tiling_para[0];
     const int32_t dft_xlength = tiling_para[1];
     const int32_t dft_ylength = tiling_para[2];
     const int32_t batch_nums_per_loop = tiling_para[3];
-    const int64_t block_num = static_cast<int64_t>(AscendC::GetBlockNum());
-    const int64_t block_idx = static_cast<int64_t>(AscendC::GetBlockIdx());
-    if (batch_size <= 0 || dft_xlength <= 0 || dft_ylength <= 0 || batch_nums_per_loop <= 0 || block_num <= 0) {
-        return;
-    }
 
     const int32_t loop_count = CeilDiv<int64_t>(batch_size, batch_nums_per_loop);
     const int32_t batch_remain = batch_size % batch_nums_per_loop;
@@ -1443,15 +1446,15 @@ extern "C" __global__ __aicore__ void dd(
     AscendC::SetVectorMask<float>((uint64_t)-1, (uint64_t)-1);
 
     auto tiling_para = reinterpret_cast<__gm__ int32_t *>(tiling_para_gm);
+    const int64_t block_num = static_cast<int64_t>(AscendC::GetBlockNum());
+    const int64_t block_idx = static_cast<int64_t>(AscendC::GetBlockIdx());
+    if (!FFT2DKernel::ValidateFft2DDdTiling(tiling_para, block_num)) {
+        return;
+    }
     const int32_t batch_size = tiling_para[0];
     const int32_t dft_xlength = tiling_para[1];
     const int32_t dft_ylength = tiling_para[2];
     const int32_t batch_nums_per_loop = tiling_para[3];
-    const int64_t block_num = static_cast<int64_t>(AscendC::GetBlockNum());
-    const int64_t block_idx = static_cast<int64_t>(AscendC::GetBlockIdx());
-    if (batch_size <= 0 || dft_xlength <= 0 || dft_ylength <= 0 || batch_nums_per_loop <= 0 || block_num <= 0) {
-        return;
-    }
 
     const int32_t loop_count = CeilDiv<int64_t>(batch_size, batch_nums_per_loop);
     const int32_t batch_remain = batch_size % batch_nums_per_loop;
