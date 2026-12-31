@@ -466,3 +466,24 @@ def test_expanded_delete_rows_do_not_own_parent_links(tmp_path):
     original, = PACKAGE.parse_install_info([parent], "copy", [])
     assert original.softlink == ["latest/lib"]
     assert original.pkg_inner_softlink == ["current/lib"]
+
+
+@pytest.mark.parametrize("existing_file", [False, True])
+def test_independent_manifest_requires_a_script_directory(tmp_path, monkeypatch, existing_file):
+    from types import SimpleNamespace
+
+    target = tmp_path / "share/info/fft/script"
+    target.parent.mkdir(parents=True)
+    if existing_file:
+        target.write_bytes(b"previous")
+    args = SimpleNamespace(independent_pkg=True, pkg_name="fft", pkg_output_dir=str(tmp_path))
+    monkeypatch.setattr(PACKAGE, "TOP_DIR", str(tmp_path))
+    monkeypatch.setattr(PACKAGE, "DELIVERY_PATH", ".")
+    monkeypatch.setattr(
+        PACKAGE, "get_pkg_xml_relative_path", lambda _: pytest.fail("invalid output tree")
+    )
+    assert PACKAGE.main("fft", main_args=args) == PACKAGE.FAIL
+    if existing_file:
+        assert target.read_bytes() == b"previous"
+    else:
+        assert not target.exists()

@@ -616,6 +616,17 @@ def generate_config_inc(package_attr: Dict):
     os.chmod(config_inc, 0o500)
 
 
+def _manifest_directory(args):
+    if not args.pkg_name or not args.pkg_output_dir:
+        CommLog.cilog_error("Missing independent package name or output directory")
+        return None
+    directory = os.path.join(args.pkg_output_dir, "share", "info", args.pkg_name, "script")
+    if not os.path.isdir(directory):
+        CommLog.cilog_error("Missing manifest destination directory: %s", directory)
+        return None
+    return directory
+
+
 def main(pkg_name='', xml_file='', main_args=None):
     """
     功能描述: 执行打包流程(解析配置--->生成文件列表--->执行拷贝/打包动作)
@@ -629,6 +640,11 @@ def main(pkg_name='', xml_file='', main_args=None):
     delivery_dir = os.path.join(TOP_DIR, DELIVERY_PATH)
     if not os.path.exists(delivery_dir):
         return FAIL
+
+    if getattr(main_args, "independent_pkg", False):
+        script_dir = _manifest_directory(main_args)
+        if script_dir is None:
+            return FAIL
 
     config_relative_path = get_pkg_xml_relative_path(main_args)
     pkg_xml_file = os.path.join(pkg_utils.TOP_SOURCE_DIR, config_relative_path)
@@ -670,8 +686,7 @@ def main(pkg_name='', xml_file='', main_args=None):
 
     if main_args.independent_pkg:
         src_file_path = os.path.join(TOP_DIR, "build", "filelist.csv")
-        dst_file_path = os.path.join(main_args.pkg_output_dir, "share", "info", main_args.pkg_name, "script")
-        shutil.copy(src_file_path, dst_file_path)
+        shutil.copy(src_file_path, os.path.join(script_dir, "filelist.csv"))
 
     package_option = PackageOption(
         main_args.os_arch, main_args.package_suffix, main_args.not_in_name, main_args.pkg_version, main_args.ext_name,
