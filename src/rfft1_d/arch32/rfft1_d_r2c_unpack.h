@@ -397,6 +397,44 @@ private:
         outQueueDst.FreeTensor(zLocalRealTmp);
     }
 
+    // For a packed pair, compute (x + y)/2 and either (x - y)/2 or (y - x)/2.
+    // Pre-scale only lanes at risk of overflow. Halving all inputs would flush
+    // small normal values before the addition. Keep x intact for the DC bin.
+    template<bool ReverseDiff>
+    __aicore__ inline void HalfSumDiff(LocalTensor<T> x, LocalTensor<T> y, LocalTensor<T> other,
+        LocalTensor<T> scale, LocalTensor<T> scratch, int calcN)
+    {
+        // The queues occupy the entire 192 KiB UB. Avoid Select, whose
+        // temporary buffer can overlap the second output on full tiles.
+        Abs(scale, x, calcN);
+        Abs(scratch, y, calcN);
+        Max(scale, scale, scratch, calcN);
+        Duplicate(scratch, 0x1p127f, calcN);
+        // The FP32 predecessor of 2^127 is 2^127 - 2^103. Clamp the gap
+        // to that one-ULP interval, mapping it exactly to 0.5 or 1.
+        Sub(scale, scratch, scale, calcN);
+        Maxs(scale, scale, 0.f, calcN);
+        Mins(scale, scale, 0x1p103f, calcN);
+        Muls(scale, scale, 0x1p-104f, calcN);
+        Adds(scale, scale, 0.5f, calcN);
+
+        Mul(scratch, x, scale, calcN);
+        Mul(y, y, scale, calcN);
+        if constexpr (ReverseDiff) {
+            Sub(other, y, scratch, calcN);
+            Add(y, scratch, y, calcN);
+        } else {
+            Add(other, scratch, y, calcN);
+            Sub(y, scratch, y, calcN);
+        }
+
+        // The two factors are (0.5, 1) or (1, 0.5), both exact in FP32.
+        Duplicate(scratch, 1.5f, calcN);
+        Sub(scale, scratch, scale, calcN);
+        Mul(y, y, scale, calcN);
+        Mul(other, other, scale, calcN);
+    }
+
     __aicore__ inline void ComputeUnpackPairTile(
         LocalTensor<T> &yLocalReal, int calcN, LocalTensor<T> &yLocalImag, LocalTensor<T> &xLocalImag,
         LocalTensor<T> &xLocalReal, int64_t i, int64_t dstBatchOffset)
@@ -410,17 +448,8 @@ private:
         LocalTensor<T> zLocalRealTmp = outQueueDst.AllocTensor<T>();
         LocalTensor<T> zLocalImagTmp = zLocalRealTmp[TILE_LENGTH];
 
-        Add(zLocalRealTmp, xLocalImag, zLocalImag, calcN);
-        Sub(zLocalImagTmp, zLocalReal, xLocalReal, calcN);
-
-        Add(zLocalReal, xLocalReal, zLocalReal, calcN);
-        Sub(zLocalImag, xLocalImag, zLocalImag, calcN);
-
-        Muls(zLocalReal, zLocalReal, 0.5f, calcN);
-        Muls(zLocalImag, zLocalImag, 0.5f, calcN);
-
-        Muls(zLocalRealTmp, zLocalRealTmp, 0.5f, calcN);
-        Muls(zLocalImagTmp, zLocalImagTmp, 0.5f, calcN);
+        HalfSumDiff<true>(xLocalReal, zLocalReal, zLocalImagTmp, yLocalReal, yLocalImag, calcN);
+        HalfSumDiff<false>(xLocalImag, zLocalImag, zLocalRealTmp, yLocalReal, yLocalImag, calcN);
 
         if (!i) {
             Adds(zLocalReal, xLocalReal, 0.f, 1);
