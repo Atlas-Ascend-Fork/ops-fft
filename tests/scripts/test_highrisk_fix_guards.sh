@@ -63,24 +63,29 @@ STUB
 done
 
 # ---- eval 注入守卫（#425/#454/#456）----
-# __set_userpath：用户名含命令替换时不得被执行
+# __set_userpath：用户名含命令替换时不得被执行，且回退路径按字面量赋值
 marker_user="${root}/pwned_user"
-(
+bad_user="nosuchuser\$(touch ${marker_user})"
+user_out=$(
     . "${repo_root}/scripts/package/common/sh/script_operator.inc"
-    __set_userpath "nosuchuser\$(touch ${marker_user})" ""
-) >/dev/null 2>&1 || true
+    __set_userpath "${bad_user}" ""
+    printf '%s' "${userpath}"
+)
 [ ! -e "${marker_user}" ] || { echo "FAIL: __set_userpath eval'd command substitution in username"; exit 1; }
+[ "${user_out}" = "/home/${bad_user}" ] || { echo "FAIL: __set_userpath unexpected userpath=${user_out}"; exit 1; }
 
 # _get_required_package_info：version.info 派生值含命令替换时按数据赋值
 marker_req="${root}/pwned_req"
+expected_req="1.0.0\$(touch ${marker_req})"
 ver_dir="${root}/verinfo"
 mkdir -p "${ver_dir}"
-printf 'required_package_foo_version="1.0.0$(touch %s)"\n' "${marker_req}" > "${ver_dir}/version.info"
-(
+printf 'required_package_foo_version="%s"\n' "${expected_req}" > "${ver_dir}/version.info"
+req_out=$(
     . "${repo_root}/scripts/package/common/sh/version_compatiable.inc"
     _get_required_package_info result "${ver_dir}/version.info" foo
     printf '%s' "${result}"
-) > "${root}/req_out" 2>/dev/null || true
+)
 [ ! -e "${marker_req}" ] || { echo "FAIL: _get_required_package_info eval'd file-derived value"; exit 1; }
+[ "${req_out}" = "${expected_req}" ] || { echo "FAIL: _get_required_package_info unexpected result=${req_out}"; exit 1; }
 
 echo "test_highrisk_fix_guards: PASS"

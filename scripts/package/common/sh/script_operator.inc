@@ -34,7 +34,7 @@ __set_userpath() {
         # issue #454/#455：原 eval echo "~${username}" 经 eval 二次展开，username
         # 含 shell 元字符时构成命令注入面（同 #425 eval 展开 ~ 模式）。改用 getent
         # 查询家目录，失败时回退 /home/${username}，移除 eval。
-        userpath="$(getent passwd "${username}" 2>/dev/null | cut -d: -f6)"
+        userpath="$({ getent passwd "${username}" 2>/dev/null || true; } | cut -d: -f6)"
         if [ -z "${userpath}" ]; then
             userpath="/home/${username}"
         fi
