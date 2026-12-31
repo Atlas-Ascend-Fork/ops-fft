@@ -32,4 +32,42 @@ get_version_cfg_path out_path "${dir}"
 get_version_cfg_new_path out_new_path "${dir}"
 [[ "${out_new_path}" == "${dir}/version.cfg.new" ]]
 
+# multi-token values must survive indirect assignment without eval word-splitting.
+cfg_line=""
+parse_cfg_line cfg_line "ops_fft_running_version=[1.0:1.0]"
+[[ ${cfg_line} == 'ops_fft running [1.0:1.0]' ]]
+
+vers=""
+unpack_versions vers "[1.79:CANN-1.79][1.80:CANN-1.80]"
+[[ ${vers} == '1.79:CANN-1.79 1.80:CANN-1.80' ]]
+
+tmp_dir=$(mktemp -d)
+cleanup_tmp_dir() {
+    rm -rf -- "${tmp_dir}"
+}
+trap cleanup_tmp_dir EXIT
+cat > "${tmp_dir}/version.cfg" <<'EOF'
+# version: 1.0
+runtime_running_version=[1.80:CANN-1.80]
+compiler_running_version=[1.80:CANN-1.80]
+runtime_installed_version=[1.79:CANN-1.79][1.80:CANN-1.80]
+compiler_installed_version=[1.79:CANN-1.79][1.80:CANN-1.80]
+EOF
+
+inst_vers=""
+get_installed_package_versions inst_vers "${tmp_dir}" "runtime"
+[[ ${inst_vers} == '1.80:CANN-1.80 1.79:CANN-1.79' ]]
+
+run_pkgs=""
+get_running_packages run_pkgs "${tmp_dir}"
+[[ ${run_pkgs} == 'runtime compiler' ]]
+
+ver_pkgs=""
+get_installed_packages_by_version_version_dir ver_pkgs "${tmp_dir}" "1.80" "CANN-1.80"
+[[ ${ver_pkgs} == 'runtime compiler' ]]
+
+inst_pkgs=""
+get_installed_packages inst_pkgs "${tmp_dir}"
+[[ ${inst_pkgs} == 'runtime compiler' ]]
+
 echo "test_version_cfg_helpers: PASS"
