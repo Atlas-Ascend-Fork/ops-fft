@@ -166,7 +166,7 @@ namespace Fft1DApiIntegrationTest {
         // 1) n==0 拒绝（Mix/R2CFft/C2RFft 家族，issue #164/#165/#166）
         if (aclfftFft1DMix(&dummy, &dummy, 0, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftRfft1DR2CFft(&dummy, &dummy, 0, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
-        if (aclfftIrfft1DC2RFft(&dummy, &dummy, 0, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftIrfft1DC2RFft(&dummy, &dummy, 0, 0, 1, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         // 2) n > 2^27 上界拒绝（Fft1DN/Mix/R2CFft/C2RFft，issue #161/#187）
         if (aclfftFft1DN(&dummy, &dummy, (1u << 27) + 1, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftFft1DMix(&dummy, &dummy, (1u << 27) + 1, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
@@ -185,7 +185,7 @@ namespace Fft1DApiIntegrationTest {
         if (aclfftRfft1DR2CFft(&dummy, &dummy, 210, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) {
             all_ok = false;
         }
-        if (aclfftIrfft1DC2RFft(&dummy, &dummy, 210, 0, 0x80000000u, 1, nullptr) != ACL_ERROR_INVALID_PARAM) {
+        if (aclfftIrfft1DC2RFft(&dummy, &dummy, 210, 0, 0x80000000u, 0, nullptr) != ACL_ERROR_INVALID_PARAM) {
             all_ok = false;
         }
         // 5) isForward 非法值拒绝（issue #147/#167/#168/#169）
@@ -240,7 +240,7 @@ namespace Fft1DApiIntegrationTest {
         if (aclfftFft1DMix(&dummy, &dummy, 210, 1, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftFft1DStride(&dummy, &dummy, 256, 1, 128, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         if (aclfftRfft1DR2CFft(&dummy, &dummy, 2048, 1, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
-        if (aclfftIrfft1DC2RFft(&dummy, &dummy, 2048, 1, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
+        if (aclfftIrfft1DC2RFft(&dummy, &dummy, 2048, 1, 1, 0, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
         // norm=0 正常语义不受影响（校验仅拒绝非 0 值，n 域内不应被 norm 检查拦截，
         // 此处以 n=0 既有拒绝路径佐证 norm=0 已越过 norm 门）
         if (aclfftFft1DB(&dummy, &dummy, 0, 0, 1, 1, nullptr) != ACL_ERROR_INVALID_PARAM) all_ok = false;
