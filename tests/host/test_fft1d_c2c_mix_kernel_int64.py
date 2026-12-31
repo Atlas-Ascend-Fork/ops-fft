@@ -40,6 +40,7 @@ STUB_HEADERS = {
         "#pragma once\n"
         "#include <cstdint>\n"
         "#define __simt_vf__\n"
+        "#define __simt_callee__\n"
         "#define __launch_bounds__(x)\n"
         "struct dim3 { unsigned int x; explicit dim3(unsigned int v) : x(v) {} };\n"
         "struct SimtCoord { int64_t x; };\n"
