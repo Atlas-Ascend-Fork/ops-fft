@@ -125,6 +125,19 @@ _check_version_required() {
     return 1
 }
 
+_log_version_compatiable_warnings() {
+    local err_msgs="$1"
+    local err_msg
+
+    if [ "$err_msgs" != "" ]; then
+        while read err_msg; do
+            comm_log "WARNING" "$err_msg"
+        done <<EOF
+$err_msgs
+EOF
+    fi
+}
+
 # 检查版本兼容性。
 _check_version_compatiable() {
     local package="$1"
@@ -142,19 +155,16 @@ _check_version_compatiable() {
             ls "$install_path/share/info" | grep -Fxv -- "${package}" | while read src_pkg; do
                 get_formal_package_name "src_pkg_formal" "$src_pkg"
                 installed_version_info="$install_path/share/info/$src_pkg/version.info"
+                if [ ! -f "$installed_version_info" ]; then
+                    continue
+                fi
                 awk -F '=' -v key="required_package_${package_formal}_version" \
                     '$1 == key {print substr($0, index($0, "=") + 1)}' "$installed_version_info" | tr -d '"' | while read required; do
                     _check_version_required "$self_version" "$required" "$script_dir" "$src_pkg_formal" "$package_formal"
                 done
             done
     )"
-        if [ "$err_msgs" != "" ]; then
-            while read err_msg; do
-                comm_log "WARNING" "$err_msg"
-            done <<EOF
-$err_msgs
-EOF
-        fi
+        _log_version_compatiable_warnings "$err_msgs"
     fi
     err_msgs="$(
         _get_required_packages "${version_info_path}" | while read dst_pkg_formal; do
@@ -170,12 +180,6 @@ EOF
             fi
         done
     )"
-    if [ "$err_msgs" != "" ]; then
-        while read err_msg; do
-            comm_log "WARNING" "$err_msg"
-        done <<EOF
-$err_msgs
-EOF
-    fi
+    _log_version_compatiable_warnings "$err_msgs"
     return 0
 }
