@@ -93,4 +93,13 @@ grep -q "please input correct path" "${tmpdir}/unrelated.log" || {
     exit 1
 }
 
+# Path containing '=' must not be truncated by cut -d"=" -f2.
+eq_atc_dir="${tmpdir}/target=v1/atc"
+mkdir -p "${eq_atc_dir}"
+cat > "${eq_atc_dir}/version.info" <<'EOF'
+Version=1.0.0
+EOF
+eq_output=$(bash "${pkg_script_dir}/ver_check.sh" "--checkpath=${eq_atc_dir}" < /dev/null 2>&1)
+echo "${eq_output}" | grep -q "check successfully" || { echo "FAIL: checkpath containing '=' failed: ${eq_output}"; exit 1; }
+
 echo "test_ver_check_version_info_path: PASS"
