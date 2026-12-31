@@ -168,12 +168,13 @@ echo "test_install_deps (broken cmake probe): PASS"
 # not kill its caller. Unguarded, the ver=$(...) pipe fails under
 # `set -euo pipefail`, and any shell with errexit active (e.g. a direct call
 # instead of a command substitution) aborts silently with no diagnostic. The
-# || true guard makes the probe total: it always returns a version string
+# fallback keeps the probe total: it always returns a version string
 # (0.0.0 on total probe failure), so the designed fallback always runs.
 broken_gcc_bin="${tmp_dir}/gccbin"
 mkdir -p "${broken_gcc_bin}"
 cat > "${broken_gcc_bin}/gcc" <<'BROKEN_GCC'
 #!/usr/bin/env bash
+echo '12.2.0'
 exit 1
 BROKEN_GCC
 chmod +x "${broken_gcc_bin}/gcc"
@@ -188,6 +189,29 @@ set -e
 [[ "$(cat "${tmp_dir}/gcc_broken.log")" == "0.0.0" ]]
 
 echo "test_install_deps (broken gcc probe): PASS"
+
+(
+    python3() { echo "Python 3.11.0"; return 1; }
+    pigz() { echo "pigz 2.8"; return 1; }
+    run_command() { :; }
+    OS=debian
+    PKG_MANAGER=apt
+    if (install_python) > "$tmp_dir/python_failed.log"; then
+        echo "failed Python probe accepted"
+        cat "$tmp_dir/python_failed.log"
+        exit 1
+    fi
+    grep -q 'does not meet requirements' "$tmp_dir/python_failed.log" || {
+        cat "$tmp_dir/python_failed.log"
+        exit 1
+    }
+    install_pigz <<< Y > "$tmp_dir/pigz_failed.log"
+    grep -q 'pigz installation failed' "$tmp_dir/pigz_failed.log" || {
+        cat "$tmp_dir/pigz_failed.log"
+        exit 1
+    }
+)
+echo "test_install_deps (failed Python and pigz probes): PASS"
 
 # macOS keg-only 复探：带版本号/keg-only 的 formula（gawk、python@3.9、gcc@11、cmake）
 # 按设计不链接进 PATH，brew install 成功后 command -v 复探永远落空，安装器曾对实际

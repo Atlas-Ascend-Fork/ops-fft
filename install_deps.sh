@@ -127,15 +127,15 @@ brew_use_keg_gcc11() {
 # “gcc (GCC) 8.3.1 20190507 ...”第 4 段为日期、无日期后缀时为空串，取错值后
 # version_ge 误判触发安装分支。改为对首行提取首个 x.y.z 版本串，无 x.y.z 时
 # 回退 -dumpfullversion（GCC 7+ 恒输出完整版本），仍无则回 0.0.0 走安装分支。
-# 两处探测管道统一 `|| true` 兜底（对齐 python/pigz/cmake 探测口径）：编译器
+# 两处探测管道失败时清空输出，避免误用失败命令打印的版本。编译器
 # 存在但 --version 失败时，裸管道在 set -euo pipefail 下会静默终止调用方，
 # 丢弃失败后空版本落入下方 -dumpfullversion / 0.0.0 回退走设计路径
 parse_gcc_version() {
     local compiler="$1"
     local ver
-    ver=$("$compiler" --version 2>/dev/null | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || true)
+    ver=$("$compiler" --version 2>/dev/null | awk 'NR == 1' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | awk 'NR == 1') || ver=""
     if [ -z "$ver" ]; then
-        ver=$("$compiler" -dumpfullversion 2>/dev/null | head -n 1 || true)
+        ver=$("$compiler" -dumpfullversion 2>/dev/null | awk 'NR == 1') || ver=""
     fi
     if [ -z "$ver" ]; then
         ver="0.0.0"
@@ -218,7 +218,7 @@ install_python() {
         # 字段位解析遇额外行会取错令 version_ge 的 10# 算术崩溃；而保留 2>&1 时，损坏
         # python3 的报错文案（如 libpython3.11.so.1.0）会把 3.11 误提成版本号造成假通过。
         # python3 >= 3.7 的 --version 恒走 stdout，无输出时 curr_ver 为空、照旧走安装分支
-        curr_ver=$(python3 --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1 || true)
+        curr_ver=$(python3 --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | awk 'NR == 1') || curr_ver=""
         echo "Current Python version: $curr_ver"
         if version_ge "$curr_ver" "$req_ver" && version_lt "$curr_ver" "$max_ver"; then
             echo "Python version meets requirements"
@@ -276,7 +276,7 @@ install_python() {
     esac
 
     if command -v python3 &> /dev/null; then
-        curr_ver=$(python3 --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1 || true)
+        curr_ver=$(python3 --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | awk 'NR == 1') || curr_ver=""
         if version_ge "$curr_ver" "$req_ver" && version_lt "$curr_ver" "$max_ver"; then
             echo "Python installed successfully ($curr_ver)"
         else
@@ -397,7 +397,7 @@ install_cmake() {
     local curr_ver=""
 
     if command -v cmake &> /dev/null; then
-        # 探测失败不得终止整个依赖安装（对齐 python/pigz 探测的 || true 口径）：
+        # 探测失败不得终止整个依赖安装（与 python/pigz 探测一致）：
         # cmake 存在但 --version 失败（包装器/工具链未配置）时，裸管道在
         # set -euo pipefail 下令子壳直接退出——无安装尝试、无终态诊断，且跳过
         # 后续全部依赖；丢弃失败后空版本自然落入下方安装分支走设计路径
@@ -469,7 +469,7 @@ install_pigz() {
 
     if command -v pigz &> /dev/null; then
         # 同 install_python：按模式取首个版本号且丢弃 stderr，避免报错文案中的数字被误当版本号
-        curr_ver=$(pigz --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1 || true)
+        curr_ver=$(pigz --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | awk 'NR == 1') || curr_ver=""
         echo "Current pigz version: $curr_ver"
         if version_ge "$curr_ver" "$req_ver"; then
             echo "pigz meets requirements"
@@ -502,7 +502,7 @@ install_pigz() {
     esac
 
     if command -v pigz &> /dev/null; then
-        curr_ver=$(pigz --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1 || true)
+        curr_ver=$(pigz --version 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+' | awk 'NR == 1') || curr_ver=""
         if version_ge "$curr_ver" "$req_ver"; then
             echo "pigz installed successfully ($curr_ver)"
             return
