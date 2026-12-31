@@ -1116,6 +1116,7 @@ add_latest_common_script() {
 
     # 保存bin目录的权限
     get_file_mod "mod" "-L" "${latest_path}/bin"
+    ret="$?" && [ $ret -ne 0 ] && return $ret
 
     # 给latest/bin目录提升权限到750
     chmod "750" "${latest_path}/bin"
@@ -1123,11 +1124,19 @@ add_latest_common_script() {
 
     # 设置setenv
     add_setenv "${latest_path}" "${package}" "NA" "${username}" "${usergroup}" "true" "${docker_root}"
-    ret="$?" && [ $ret -ne 0 ] && return $ret
+    ret="$?"
+    if [ $ret -ne 0 ]; then
+        chmod "${mod}" "${latest_path}/bin"
+        return $ret
+    fi
 
     # 给latest目录添加prereq_check条目
     add_prereq_check "${latest_path}" "${package}" "${username}" "${usergroup}" "${docker_root}"
-    ret="$?" && [ $ret -ne 0 ] && return $ret
+    ret="$?"
+    if [ $ret -ne 0 ]; then
+        chmod "${mod}" "${latest_path}/bin"
+        return $ret
+    fi
 
     # 恢复bin目录的权限
     chmod "${mod}" "${latest_path}/bin"
@@ -1142,7 +1151,7 @@ del_latest_common_script() {
     local package="$2"
     local username="$3"
     local docker_root="$4"
-    local ret
+    local ret mod
 
     if [ ! -d "${latest_path}/bin" ]; then
         return 0
@@ -1150,6 +1159,7 @@ del_latest_common_script() {
 
     # 保存bin目录的权限
     get_file_mod "mod" "-L" "${latest_path}/bin"
+    ret="$?" && [ $ret -ne 0 ] && return $ret
 
     # 给latest/bin目录提升权限到750
     chmod "750" "${latest_path}/bin"
@@ -1157,11 +1167,19 @@ del_latest_common_script() {
 
     # unsetenv
     del_setenv "${latest_path}" "${package}" "${username}" "${docker_root}"
-    ret="$?" && [ $ret -ne 0 ] && return $ret
+    ret="$?"
+    if [ $ret -ne 0 ]; then
+        chmod "${mod}" "${latest_path}/bin"
+        return $ret
+    fi
 
     # 给latest目录删除prereq_check条目
     del_prereq_check "${latest_path}" "${package}" "${docker_root}"
-    ret="$?" && [ $ret -ne 0 ] && return $ret
+    ret="$?"
+    if [ $ret -ne 0 ]; then
+        chmod "${mod}" "${latest_path}/bin"
+        return $ret
+    fi
 
     # 恢复bin目录的权限
     chmod "${mod}" "${latest_path}/bin"
