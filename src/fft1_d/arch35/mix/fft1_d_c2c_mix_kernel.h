@@ -23,7 +23,7 @@ using namespace AscendC;
 
 constexpr int THREAD_NUM_RAD2 = 1024;
 constexpr int THREAD_NUM_RAD3 = 512;
-constexpr int THREAD_NUM = 256;
+constexpr int THREAD_NUM = 512;
 constexpr int32_t MAX_FFT_STAGES_TILING = 32;
 constexpr int64_t MAX_STOCKHAM_GENERAL_RADIX = 19;
 constexpr int64_t MAX_GENERAL_RADIX = 20;
