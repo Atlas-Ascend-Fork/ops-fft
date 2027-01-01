@@ -34,7 +34,10 @@ endfunction()
 
 # 脚本模式：cmake -DSOC_NAME=<名称> -P soc_map.cmake → stdout 输出 arch；
 # 未识别的 SoC 输出 UNSUPPORTED_SOC 并以非零码退出（build.sh 据此报错）
-if(DEFINED SOC_NAME AND "${CMAKE_SCRIPT_MODE_FILE}" STREQUAL "${CMAKE_CURRENT_LIST_FILE}")
+if("${CMAKE_SCRIPT_MODE_FILE}" STREQUAL "${CMAKE_CURRENT_LIST_FILE}")
+    if("${SOC_NAME}" STREQUAL "")
+        message(FATAL_ERROR "SOC_NAME is required for a direct SoC query")
+    endif()
     fft_soc_to_npu_arch("${SOC_NAME}" _RES)
     if(_RES STREQUAL "")
         execute_process(COMMAND ${CMAKE_COMMAND} -E echo "UNSUPPORTED_SOC")

@@ -66,3 +66,13 @@ esac
     else:
         assert result.returncode == 0, result.stderr
         assert "-DASCEND_NPU_ARCH=dav-3510" in log.read_text(encoding="utf-8")
+
+
+def test_direct_query_requires_soc_name():
+    cmake = shutil.which("cmake") or pytest.skip("CMake is required")
+    mapper = Path(__file__).resolve().parents[2] / "cmake/soc_map.cmake"
+    result = subprocess.run(
+        [cmake, "-P", str(mapper)], capture_output=True, text=True, timeout=10,
+    )
+    assert result.returncode != 0
+    assert "SOC_NAME is required" in result.stderr
