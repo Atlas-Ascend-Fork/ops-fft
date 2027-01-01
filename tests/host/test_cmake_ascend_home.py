@@ -72,3 +72,17 @@ def test_package_architecture_ignores_processor_case(tmp_path, processor, expect
     result = subprocess.run([cmake, "-P", str(script)], capture_output=True, check=True)
     assert f"ARCH_RESULT={expected}".encode() in result.stderr
     assert b"Unknown architecture" not in result.stderr
+
+
+@pytest.mark.parametrize("processor", ["armv7l", "riscv64"])
+def test_package_rejects_unsupported_processor(tmp_path, processor):
+    cmake = shutil.which("cmake") or pytest.skip("CMake is required")
+    script = tmp_path / "arch.cmake"
+    script.write_text(
+        f'set(CMAKE_SYSTEM_PROCESSOR "{processor}")\n'
+        f'include("{ROOT.as_posix()}/cmake/variables.cmake")\n',
+        encoding="utf-8",
+    )
+    result = subprocess.run([cmake, "-P", str(script)], capture_output=True, text=True)
+    assert result.returncode != 0
+    assert f"Unsupported package architecture: {processor}" in result.stderr

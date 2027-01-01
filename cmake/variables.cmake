@@ -14,13 +14,12 @@ set(PKG_NAME "ops_fft")
 
 # 架构检测
 string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _fft_processor)
-if(_fft_processor MATCHES "x86_64|amd64")
+if(_fft_processor MATCHES "^(x86_64|amd64)$")
     set(ARCH x86_64)
-elseif(_fft_processor MATCHES "aarch64|arm64|arm")
+elseif(_fft_processor MATCHES "^(aarch64|arm64)$")
     set(ARCH aarch64)
 else()
-    message(WARNING "Unknown architecture: ${CMAKE_SYSTEM_PROCESSOR}")
-    set(ARCH x86_64)
+    message(FATAL_ERROR "Unsupported package architecture: ${CMAKE_SYSTEM_PROCESSOR}")
 endif()
 
 # Built-in 算子包安装路径 (简化版: lib64 和 include)
