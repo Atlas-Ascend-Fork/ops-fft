@@ -17,16 +17,17 @@ set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 
-if ! command -v python3 >/dev/null 2>&1; then
+python_bin=${PYTHON:-python3}
+if ! command -v "${python_bin}" >/dev/null 2>&1; then
     echo "test_golden_registry_consistency: SKIP (python3 not found)"
     exit 0
 fi
-if ! TORCH_DEVICE_BACKEND_AUTOLOAD=0 python3 -c "import numpy, torch" >/dev/null 2>&1; then
+if ! TORCH_DEVICE_BACKEND_AUTOLOAD=0 "${python_bin}" -c "import numpy, torch" >/dev/null 2>&1; then
     echo "test_golden_registry_consistency: SKIP (numpy/torch not importable)"
     exit 0
 fi
 
-REPO_ROOT="${repo_root}" TORCH_DEVICE_BACKEND_AUTOLOAD=0 python3 - <<'PY_CHECK'
+REPO_ROOT="${repo_root}" TORCH_DEVICE_BACKEND_AUTOLOAD=0 "${python_bin}" - <<'PY_CHECK'
 import importlib.util
 import math
 import os
@@ -118,6 +119,10 @@ for op in ops:
             fail(f"{op}: compare config {name!r} must be a dict")
             continue
         check_tolerance(name, cfg)
+        if "expected_count" in cfg:
+            count = cfg["expected_count"]
+            if type(count) is not int or count <= 0:
+                fail(f"{op}/{name}: expected_count must be a positive integer")
 
 if failures:
     print("GOLDEN REGISTRY CONSISTENCY FAIL:")
