@@ -14,7 +14,13 @@ set -euo pipefail
 # 须在仓库根目录下执行：pre-commit hook 从仓库根目录调用，路径按相对路径解析。
 
 status=0
-for script in tests/scripts/test_*.sh tests/ci/test_*.sh; do
+shopt -s nullglob
+scripts=(tests/scripts/test_*.sh tests/ci/test_*.sh)
+if [ "${#scripts[@]}" -eq 0 ]; then
+    echo "[ERROR] No Bash regression scripts found" >&2
+    exit 1
+fi
+for script in "${scripts[@]}"; do
     bash "$script" || status=1
 done
 exit "${status}"

@@ -17,6 +17,26 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def test_bash_regressions_allow_absent_optional_ci_directory(tmp_path):
+    bash = shutil.which("bash") or pytest.skip("bash is required")
+    scripts = tmp_path / "tests/scripts"
+    scripts.mkdir(parents=True)
+    runner = scripts / "run_bash_tests.sh"
+    shutil.copyfile(ROOT / "tests/scripts/run_bash_tests.sh", runner)
+    result = subprocess.run(
+        [bash, str(runner)], cwd=tmp_path,
+        capture_output=True, text=True, timeout=10,
+    )
+    assert result.returncode != 0
+    assert "No Bash regression scripts found" in result.stderr
+    (scripts / "test_fixture.sh").write_text("exit 0\n", encoding="utf-8")
+    result = subprocess.run(
+        [bash, str(runner)], cwd=tmp_path,
+        capture_output=True, text=True, timeout=10,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 @pytest.mark.parametrize(
     "skips,expected",
     [("", 1), ("fft1_d", 1), ("rfft1_d", 1), ("fft1_d fft2_d", 0)],
