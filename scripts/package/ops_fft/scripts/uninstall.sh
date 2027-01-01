@@ -22,13 +22,13 @@ fi
 
 # ==================== Argument Parsing ====================
 IS_QUIET=n
-QUIET_PARAMETER=""
+QUIET_ARGS=()
 RET_STATUS=""
 
 if [ "$#" != "0" ]; then
   if [ "$1" = "--quiet" ] && [ "$#" = "1" ]; then
       IS_QUIET=y
-      QUIET_PARAMETER="--quiet"
+      QUIET_ARGS=("--quiet")
   else
       logandprint "Please use correct parameters, only support input nothing or only --quiet parameter."
       exit 1
@@ -49,7 +49,7 @@ if [ -f "${INSTALL_SHELL}" ]; then
 
   # install.sh 使用 [[ ... =~ ... ]] 等 bash 语法识别版本目录，须经 bash 调用；
   # 经 sh 调用在 /bin/sh 为 dash 的系统上版本目录识别失效，卸载静默无效却报告成功
-  bash "${INSTALL_SHELL}" "--aa" "--aa" "--uninstall" "--install-path=${INSTALLED_PATH}" "${QUIET_PARAMETER}"
+  bash "${INSTALL_SHELL}" "--aa" "--aa" "--uninstall" "--install-path=${INSTALLED_PATH}" "${QUIET_ARGS[@]}"
   RET_STATUS="$?"
 
   if [ "${RET_STATUS}" != "0" ]; then
