@@ -26,6 +26,29 @@ def run_cmake(*args):
     )
 
 
+@pytest.mark.parametrize("prefix", [None, "/usr/local", "/opt/fft"])
+def test_install_prefix_survives_configure_and_reconfigure(
+    tmp_path, monkeypatch, prefix
+):
+    monkeypatch.delenv("CMAKE_INSTALL_PREFIX", raising=False)
+    variables = ROOT / "cmake/variables.cmake"
+    (tmp_path / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 3.16)\n"
+        "project(PrefixProbe NONE)\n"
+        f'include("{variables.as_posix()}")\n'
+        'file(WRITE "${CMAKE_BINARY_DIR}/prefix.txt" "${CMAKE_INSTALL_PREFIX}")\n',
+        encoding="utf-8",
+    )
+    build = tmp_path / "build"
+    args = ["-S", str(tmp_path), "-B", str(build)]
+    options = [f"-DCMAKE_INSTALL_PREFIX={prefix}"] if prefix else []
+    expected = prefix or (tmp_path / "build_out").as_posix()
+    for configure in (args + options, args):
+        result = run_cmake(*configure)
+        assert result.returncode == 0, result.stderr
+        assert (build / "prefix.txt").read_text(encoding="utf-8") == expected
+
+
 def test_soc_map_include_leaves_parent_soc_name_alone(tmp_path):
     wrapper = tmp_path / "parent.cmake"
     wrapper.write_text(

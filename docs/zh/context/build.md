@@ -146,7 +146,11 @@ build/
 
 ### 打包输出
 
-打包成功后，默认会在源码根目录的 `build_out/` 目录生成 .run 文件（未显式传入 `CMAKE_INSTALL_PREFIX` 或其值为 `/usr/local` 时指向该目录；显式指定自定义 `CMAKE_INSTALL_PREFIX` 时输出至对应目录）：
+新建构建目录时，默认在源码根目录的 `build_out/` 下生成 .run 文件；显式指定 `CMAKE_INSTALL_PREFIX` 时输出至指定目录，包括 `/usr/local`。
+
+旧构建目录升级时，缓存中的 `/usr/local` 无法区分是旧版本的默认值还是用户显式设置的值。
+若希望继续使用源码目录下的 `build_out`，请使用新的构建目录，或重新配置时显式传入
+`-DCMAKE_INSTALL_PREFIX=/absolute/path/to/ops-fft/build_out`。打包前请确认配置输出中的 `Install Prefix`。
 
 ```
 build_out/cann-{soc}-ops-fft_{version}_linux-{arch}.run

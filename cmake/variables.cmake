@@ -31,13 +31,9 @@ set(OPS_FFT_INC_INSTALL_DIR           ops_fft/include)
 # 库文件安装到 ops_fft/lib64/
 set(OPS_FFT_LIB_INSTALL_DIR           ops_fft/lib64)
 
-# 输出路径
-# CMAKE_INSTALL_PREFIX 尊重用户传参（issue #315）：原无条件覆盖使
-# -DCMAKE_INSTALL_PREFIX=... 被静默丢弃、产物恒落源码树 build_out。CMake 对
-# 该变量恒有预定义（未传参时初始化为 /usr/local，NOT DEFINED 恒假），故按
-# “等于内置默认值即视为未传参”判定；显式传 /usr/local 的场景按默认口径处理
-if(NOT DEFINED CMAKE_INSTALL_PREFIX OR CMAKE_INSTALL_PREFIX STREQUAL "/usr/local")
-    set(CMAKE_INSTALL_PREFIX ${CMAKE_SOURCE_DIR}/build_out)
+# 仅在 CMake 使用内置默认值时切换到 build_out；显式指定 /usr/local 也应保留。
+if(NOT DEFINED CMAKE_INSTALL_PREFIX OR CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+    set(CMAKE_INSTALL_PREFIX "${CMAKE_SOURCE_DIR}/build_out" CACHE PATH "Install prefix" FORCE)
 endif()
 
 # 打包相关路径
